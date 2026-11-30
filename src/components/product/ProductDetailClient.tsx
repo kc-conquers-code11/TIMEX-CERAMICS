@@ -548,7 +548,13 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
   useEffect(() => {
     const urlColor = searchParams?.get("color");
     if (availableColors.length > 0) {
-      const norm = (c: string) => c.replace(/\s+/g, "").toLowerCase();
+      const norm = (c: string) => {
+        const s = c.replace(/\s+/g, "").toLowerCase();
+        if (s === "colorful") return "colourful";
+        if (s === "gray") return "grey";
+        if (s === "beigh") return "beige";
+        return s;
+      };
       const matchedUrlColor = urlColor
         ? availableColors.find((c: string) => norm(c) === norm(urlColor))
         : null;
@@ -635,13 +641,25 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
       return resolveProductImage(comboImg, product.categoryId, 0);
     }
 
-    // 2. Color image fallback
-    if (c && product.colorImages && product.colorImages[c]) {
-      const colVal = product.colorImages[c];
-      const targetImg = Array.isArray(colVal)
-        ? colVal.find((x: any) => typeof x === "string" && x.trim())
-        : colVal;
-      if (targetImg) return resolveProductImage(targetImg, product.categoryId, 0);
+    // 2. Color image fallback (exact, case-insensitive, or spelling alias e.g. Colourful/Colorful)
+    if (c && product.colorImages && typeof product.colorImages === "object") {
+      const normAlias = (val: string) => {
+        const l = val.trim().toLowerCase();
+        if (l === "colorful") return "colourful";
+        if (l === "gray") return "grey";
+        if (l === "beigh") return "beige";
+        return l;
+      };
+      const targetAlias = normAlias(c);
+      const directVal =
+        product.colorImages[c] ??
+        Object.entries(product.colorImages).find(([k]) => normAlias(k) === targetAlias)?.[1];
+      if (directVal) {
+        const targetImg = Array.isArray(directVal)
+          ? directVal.find((x: any) => typeof x === "string" && x.trim())
+          : directVal;
+        if (targetImg) return resolveProductImage(targetImg, product.categoryId, 0);
+      }
     }
     if (c && Array.isArray(product.images)) {
       const match = product.images.find((img: string) => img.toLowerCase().includes(c.toLowerCase()));
@@ -663,7 +681,13 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     if (urlColor && selectedColor) {
       const urlKey = `${product?.id || product?.slug}:${selectedColor.toLowerCase()}:${productImages.length}`;
       if (appliedUrlColorRef.current !== urlKey) {
-        const norm = (c: string) => c.replace(/\s+/g, "").toLowerCase();
+        const norm = (c: string) => {
+        const s = c.replace(/\s+/g, "").toLowerCase();
+        if (s === "colorful") return "colourful";
+        if (s === "gray") return "grey";
+        if (s === "beigh") return "beige";
+        return s;
+      };
         if (norm(urlColor) === norm(selectedColor)) {
           const target = resolveActiveProductImage(selectedSize, selectedColor);
           if (target) {

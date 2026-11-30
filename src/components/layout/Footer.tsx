@@ -142,7 +142,6 @@ export function Footer() {
                   </Link>
                 </li>
                 <li><Link href="/product-category/colorful" className="hover:text-[#C95745] transition-colors">Colorful</Link></li>
-                <li><Link href="/product-category/terrazzo" className="hover:text-[#C95745] transition-colors">Terrazzo</Link></li>
                 <li><Link href="/product-category/tropical" className="hover:text-[#C95745] transition-colors">Tropical</Link></li>
                 <li><Link href="/product-category/metallic" className="hover:text-[#C95745] transition-colors">Metallic</Link></li>
               </ul>
@@ -150,7 +149,6 @@ export function Footer() {
               {/* Column 3 */}
               <ul className="space-y-2">
                 <li><Link href="/product-category/highlighter" className="hover:text-[#C95745] transition-colors">Highlighter</Link></li>
-                <li><Link href="/product-category/white" className="hover:text-[#C95745] transition-colors">White</Link></li>
                 <li><Link href="/product-category/mosaic" className="hover:text-[#C95745] transition-colors">Mosaic</Link></li>
                 <li><Link href="/product-category/boutique" className="hover:text-[#C95745] transition-colors">Boutique</Link></li>
                 <li><Link href="/product-category/french-frames" className="hover:text-[#C95745] transition-colors">French Frames</Link></li>

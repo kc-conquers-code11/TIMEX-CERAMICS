@@ -406,14 +406,24 @@ export function getProductColorImage(product: any, colorName?: string): string |
     return null;
   };
 
+  const normalizeColorAlias = (c: string): string => {
+    const lower = c.trim().toLowerCase();
+    if (lower === "colorful") return "colourful";
+    if (lower === "gray") return "grey";
+    if (lower === "beigh") return "beige";
+    return lower;
+  };
+
   if (map && typeof map === "object") {
     if (map[targetTrimmed] !== undefined) {
       const first = extractFirst(map[targetTrimmed]);
       if (first) return first;
     }
     const lowerTarget = targetTrimmed.toLowerCase();
+    const aliasTarget = normalizeColorAlias(targetTrimmed);
     for (const [k, v] of Object.entries(map)) {
-      if (k.toLowerCase() === lowerTarget) {
+      const lowerKey = k.toLowerCase();
+      if (lowerKey === lowerTarget || normalizeColorAlias(k) === aliasTarget) {
         const first = extractFirst(v);
         if (first) return first;
       }
