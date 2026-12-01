@@ -61,7 +61,7 @@ import {
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
-import { resolveProductImage } from "@/utils/productImages";
+import { resolveProductImage, isAmbienceImage } from "@/utils/productImages";
 import { isValidSpec } from "@/utils/productSpecs";
 import { resolveProductCollection, getCleanCollectionName } from "@/utils/productCollection";
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl, getYouTubeEmbedUrl } from "@/utils/youtube";
@@ -1367,7 +1367,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                 priority
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className={`transition-transform duration-500 ease-out group-hover:scale-125 ${
-                  activeItem.url.includes("ambience")
+                  isAmbienceImage(activeItem.url)
                     ? "object-cover object-center"
                     : "object-contain object-center p-4 sm:p-6"
                 }`}
@@ -1473,7 +1473,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                       fill
                       sizes="96px"
                       className={`transition-transform duration-300 group-hover:scale-110 ${
-                        item.url.includes("ambience") ? "object-cover" : "object-contain p-1.5"
+                        isAmbienceImage(item.url) ? "object-cover" : "object-contain p-1.5"
                       }`}
                     />
                   </button>
@@ -2041,13 +2041,20 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                   <div>
                     {/* Tile Image */}
                     <div className="relative aspect-square w-full bg-[#FCFBF8] overflow-hidden border-b border-[#EDEAE4]">
-                      <Image
-                        src={resolveProductImage(relProduct.images?.[0] || relProduct.thumbnail, relProduct.categoryId, 0)}
-                        alt={relProduct.name}
-                        fill
-                        sizes="260px"
-                        className="object-cover group-hover/card:scale-105 transition-transform duration-500"
-                      />
+                      {(() => {
+                        const relImg = resolveProductImage(relProduct.images?.[0] || relProduct.thumbnail, relProduct.categoryId, 0);
+                        return (
+                          <Image
+                            src={relImg}
+                            alt={relProduct.name}
+                            fill
+                            sizes="260px"
+                            className={`${
+                              isAmbienceImage(relImg) ? "object-cover" : "object-contain p-2"
+                            } group-hover/card:scale-105 transition-transform duration-500`}
+                          />
+                        );
+                      })()}
                       {/* Active Badges */}
                       {Boolean(relProduct.isNewArrival || relProduct.is_new_arrival) && (
                         <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1 pointer-events-none">

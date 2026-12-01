@@ -107,7 +107,10 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/uploads/:path*",
-        destination: `${backendUrl}/uploads/:path*`,
+        destination:
+          process.env.NODE_ENV === "development"
+            ? "https://timexceramic.com/uploads/:path*"
+            : `${backendUrl}/uploads/:path*`,
       },
       {
         source: "/catalogue/:path*",

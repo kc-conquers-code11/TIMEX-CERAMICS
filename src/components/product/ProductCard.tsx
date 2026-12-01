@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Heart } from "lucide-react";
 import { useWishlist } from "@/store/useWishlist";
-import { resolveProductImage, getProductSpaceImage, getProductColorImage } from "@/utils/productImages";
+import { resolveProductImage, getProductSpaceImage, getProductColorImage, isAmbienceImage } from "@/utils/productImages";
 import { resolveProductCollection } from "@/utils/productCollection";
 import { TileOfSpainBadge } from "./TileOfSpainBadge";
 
@@ -73,14 +73,16 @@ export function ProductCard({ product, priority = false, space, color }: Product
   return (
     <div className="group flex flex-col bg-[#FCFBF8] border border-[#EDEAE4] rounded-[2px] overflow-hidden hover:shadow-lg hover:border-[#C95745]/40 transition-all duration-300 h-full relative">
       {/* Product Image Area */}
-      <Link href={productHref} className="block relative aspect-[4/3] w-full bg-[#EDEAE4]/40 overflow-hidden">
+      <Link href={productHref} className="block relative aspect-[4/3] w-full bg-[#FCFBF8] overflow-hidden">
         <Image
           src={displayImage}
           alt={product.name}
           fill
           priority={priority}
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+          className={`${
+            isAmbienceImage(displayImage) ? "object-cover" : "object-contain p-2"
+          } group-hover:scale-105 transition-transform duration-700 ease-out`}
         />
         {/* Subtle overlay gradient */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/15 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />

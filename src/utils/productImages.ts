@@ -489,3 +489,14 @@ export function getProductColorImages(product: any, colorName?: string): string[
 
   return [];
 }
+
+/**
+ * Determine whether a product image is a full-bleed room/ambience shot
+ * (should use object-cover) vs a tile/cutout photo (should use object-contain
+ * so rectangular or portrait tiles are never cropped).
+ */
+export function isAmbienceImage(url?: string | null): boolean {
+  if (!url || typeof url !== "string") return false;
+  const filename = (url.split("/").pop() || url).toLowerCase();
+  return /ambience|(^|[-_.\s])amb([-_.\s\d]|$)/.test(filename);
+}

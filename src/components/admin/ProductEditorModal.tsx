@@ -26,6 +26,7 @@ import {
   Tag,
   FolderPlus,
   RotateCcw,
+  RotateCw,
   Video,
   Play,
   Palette,
@@ -834,6 +835,7 @@ export function ProductEditorModal({
   // Drag & drop reordering states
   const [draggedImageIndex, setDraggedImageIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [rotatingImageIdx, setRotatingImageIdx] = useState<number | null>(null);
 
   // Batch image upload states
   const [isUploadingImages, setIsUploadingImages] = useState(false);
@@ -1536,6 +1538,82 @@ export function ProductEditorModal({
       arr.splice(toIdx, 0, moved);
       return { ...prev, images: arr };
     });
+  };
+
+  const handleRotateImage = async (idx: number) => {
+    const oldUrl = form.images?.[idx];
+    if (!oldUrl || rotatingImageIdx !== null) return;
+    setRotatingImageIdx(idx);
+    try {
+      const img = new window.Image();
+      img.crossOrigin = "anonymous";
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("Could not load image for rotation."));
+        img.src = oldUrl.startsWith("http") ? oldUrl : `${oldUrl}${oldUrl.includes("?") ? "&" : "?"}_r=${Date.now()}`;
+      });
+
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalHeight || img.height;
+      canvas.height = img.naturalWidth || img.width;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas context unavailable.");
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/webp", 0.92)
+      );
+      if (!blob) throw new Error("Failed to encode rotated image.");
+
+      const baseName = (oldUrl.split("/").pop() || "tile").replace(/\.[^.]+$/, "");
+      const file = new File([blob], `${baseName}-rot.webp`, { type: "image/webp" });
+      const formData = new FormData();
+      formData.append("files", file);
+      formData.append("uploadedBy", "admin");
+
+      const res = await fetch("/api/v1/media/upload", { method: "POST", body: formData });
+      const data = await res.json();
+      const newUrl =
+        (data.success && Array.isArray(data.urls) && data.urls[0]) ||
+        (data.success && data.media?.url) ||
+        null;
+      if (!newUrl) throw new Error("Upload failed after rotation.");
+
+      setForm((prev) => {
+        const nextImages = [...(prev.images || [])];
+        nextImages[idx] = newUrl;
+
+        const nextColorImages: Record<string, string | string[]> = { ...(prev.colorImages || {}) };
+        Object.entries(nextColorImages).forEach(([k, v]) => {
+          if (typeof v === "string" && v === oldUrl) nextColorImages[k] = newUrl;
+          else if (Array.isArray(v)) nextColorImages[k] = v.map((item) => (item === oldUrl ? newUrl : item));
+        });
+
+        const nextSizeImages: Record<string, string> = { ...(prev.sizeImages || {}) };
+        Object.entries(nextSizeImages).forEach(([k, v]) => {
+          if (v === oldUrl) nextSizeImages[k] = newUrl;
+        });
+
+        const nextSpaceImages: Record<string, string> = { ...(prev.spaceImages || {}) };
+        Object.entries(nextSpaceImages).forEach(([k, v]) => {
+          if (v === oldUrl) nextSpaceImages[k] = newUrl;
+        });
+
+        return {
+          ...prev,
+          images: nextImages,
+          colorImages: nextColorImages,
+          sizeImages: nextSizeImages,
+          spaceImages: nextSpaceImages,
+        };
+      });
+    } catch (err: any) {
+      alert(err?.message || "Failed to rotate image.");
+    } finally {
+      setRotatingImageIdx(null);
+    }
   };
 
   const handleImageDrop = (targetIdx: number) => {
@@ -3804,18 +3882,36 @@ export function ProductEditorModal({
                             })()}
                           </div>
 
-                          {/* Top-Right Remove Button */}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleRemoveImage(idx);
-                            }}
-                            className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/70 hover:bg-red-600 text-white transition-all opacity-0 group-hover:opacity-100 z-10 cursor-pointer shadow-md"
-                            title="Remove image"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {/* Top-Right Rotate 90° & Remove Buttons */}
+                          <div className="absolute top-2 right-2 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all z-10">
+                            <button
+                              type="button"
+                              disabled={rotatingImageIdx !== null}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRotateImage(idx);
+                              }}
+                              className="p-1.5 rounded-lg bg-black/70 hover:bg-[#c5a880] hover:text-black text-white transition-all cursor-pointer shadow-md disabled:opacity-50"
+                              title="Rotate 90° clockwise"
+                            >
+                              {rotatingImageIdx === idx ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <RotateCw className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRemoveImage(idx);
+                              }}
+                              className="p-1.5 rounded-lg bg-black/70 hover:bg-red-600 text-white transition-all cursor-pointer shadow-md"
+                              title="Remove image"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
 
                           {/* Overlay Action Bar at Bottom of Image Card */}
                           <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity z-10">
