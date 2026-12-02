@@ -384,16 +384,13 @@ export function EnquiryDrawer() {
                           {/* Item Details */}
                           <div className="flex-1 flex flex-col justify-between min-w-0 pr-6">
                             <div>
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-[2px] bg-[#EDEAE4] text-[#101B38]">
-                                  {item.code || "TMX-TILE"}
-                                </span>
-                                {item.finish && (
+                              {item.finish && (
+                                <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className="text-[10px] font-medium px-2 py-0.5 rounded-[2px] bg-[#C95745]/10 text-[#C95745]">
                                     {item.finish?.trim().toLowerCase() === "matte" ? "Matt" : item.finish}
                                   </span>
-                                )}
-                              </div>
+                                </div>
+                              )}
                               <h4 className="text-sm font-serif font-bold text-[#101B38] mt-1 truncate">
                                 {item.name}
                               </h4>

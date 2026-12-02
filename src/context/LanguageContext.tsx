@@ -15,7 +15,7 @@ const DICTIONARY: Record<Locale, Record<string, string>> = {
     architect_portal: "Architect Studio",
     wishlist: "Wishlist",
     compare: "Compare",
-    search_placeholder: "Search code, color, or design...",
+    search_placeholder: "Search name, color, or design...",
   },
   hi: {
     hero_title: "हर सतह में भव्यता",
@@ -27,7 +27,7 @@ const DICTIONARY: Record<Locale, Record<string, string>> = {
     architect_portal: "आर्किटेक्ट स्टूडियो",
     wishlist: "पसंदीदा",
     compare: "तुलना करें",
-    search_placeholder: "कोड, रंग या डिज़ाइन खोजें...",
+    search_placeholder: "नाम, रंग या डिज़ाइन खोजें...",
   },
   gu: {
     hero_title: "દરેક સપાટી પર ભવ્યતા",
@@ -39,7 +39,7 @@ const DICTIONARY: Record<Locale, Record<string, string>> = {
     architect_portal: "આર્કિટેક્ટ સ્ટુડિયો",
     wishlist: "પસંદગી",
     compare: "સરખામણી કરો",
-    search_placeholder: "કોડ, રંગ અથવા ડિઝાઇન શોધો...",
+    search_placeholder: "નામ, રંગ અથવા ડિઝાઇન શોધો...",
   },
   mr: {
     hero_title: "प्रत्येक पृष्ठभागावर भव्यता",
@@ -51,7 +51,7 @@ const DICTIONARY: Record<Locale, Record<string, string>> = {
     architect_portal: "आर्किटेक्ट स्टुडिओ",
     wishlist: "आवडते",
     compare: "तुलना करा",
-    search_placeholder: "कोड, रंग किंवा डिझाइन शोधा...",
+    search_placeholder: "नाव, रंग किंवा डिझाइन शोधा...",
   },
   ar: {
     hero_title: "الأناقة في كل مساحة",
@@ -63,7 +63,7 @@ const DICTIONARY: Record<Locale, Record<string, string>> = {
     architect_portal: "استوديو المهندسين",
     wishlist: "المفضلة",
     compare: "مقارنة",
-    search_placeholder: "ابحث عن الرمز، اللون، أو التصميم...",
+    search_placeholder: "ابحث عن الاسم، اللون، أو التصميم...",
   },
 };
 

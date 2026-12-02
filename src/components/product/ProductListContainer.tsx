@@ -39,11 +39,15 @@ export function ProductListContainer({
   const pathname = usePathname();
 
   const currentBasePath = basePath || pathname || "/products";
+  const targetBasePath = currentBasePath.startsWith("/") ? currentBasePath : `/${currentBasePath}`;
 
   const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [showFilters, setShowFilters] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const routeKey = `${targetBasePath}|${initialFilter?.key || ""}|${initialFilter?.value || ""}`;
+  const [clearedRouteKey, setClearedRouteKey] = useState<string | null>(null);
+  const initialFilterCleared = clearedRouteKey === routeKey;
 
   // Zustand Wishlist
   const wishlist = useWishlist();
@@ -66,17 +70,20 @@ export function ProductListContainer({
     );
   }, [searchParams, primaryFilterGroup, initialFilter]);
 
+  const getInitialFallback = (key: string) =>
+    !initialFilterCleared && initialFilter?.key === key ? initialFilter.value : "";
+
   // Read active filters from searchParams with initialFilter fallback
-  const activeCategory = searchParams.get("category") ?? (initialFilter?.key === "category" ? initialFilter.value : "");
-  const activeApplication = searchParams.get("application") ?? (initialFilter?.key === "application" ? initialFilter.value : "");
-  const activeMaterial = searchParams.get("material") ?? (initialFilter?.key === "material" ? initialFilter.value : "");
-  const activeSpace = searchParams.get("space") ?? (initialFilter?.key === "space" ? initialFilter.value : "");
-  const activeFinish = searchParams.get("finish") ?? (initialFilter?.key === "finish" ? initialFilter.value : "");
-  const activeShape = searchParams.get("shape") ?? (initialFilter?.key === "shape" ? initialFilter.value : "");
-  const activeDesign = searchParams.get("design") ?? (initialFilter?.key === "design" ? initialFilter.value : "");
-  const activeColor = searchParams.get("color") ?? (initialFilter?.key === "color" ? initialFilter.value : "");
-  const activeSize = searchParams.get("size") ?? (initialFilter?.key === "size" ? initialFilter.value : "");
-  const activeOrigin = searchParams.get("origin") ?? (initialFilter?.key === "origin" ? initialFilter.value : "");
+  const activeCategory = searchParams.get("category") ?? getInitialFallback("category");
+  const activeApplication = searchParams.get("application") ?? getInitialFallback("application");
+  const activeMaterial = searchParams.get("material") ?? getInitialFallback("material");
+  const activeSpace = searchParams.get("space") ?? getInitialFallback("space");
+  const activeFinish = searchParams.get("finish") ?? getInitialFallback("finish");
+  const activeShape = searchParams.get("shape") ?? getInitialFallback("shape");
+  const activeDesign = searchParams.get("design") ?? getInitialFallback("design");
+  const activeColor = searchParams.get("color") ?? getInitialFallback("color");
+  const activeSize = searchParams.get("size") ?? getInitialFallback("size");
+  const activeOrigin = searchParams.get("origin") ?? getInitialFallback("origin");
   const activeLook = searchParams.get("look") || "";
   const activeTag = searchParams.get("tag") || "";
   const activeSort = (searchParams.get("sort") || "").toLowerCase().trim();
@@ -248,47 +255,52 @@ export function ProductListContainer({
     return products.slice(start, start + pageSize);
   }, [products, safeCurrentPage, pageSize]);
 
-  // Apply filters via router
+  const pushQueryParams = (params: URLSearchParams) => {
+    const currentQs = searchParams.toString();
+    const currentUrl = currentQs ? `${targetBasePath}?${currentQs}` : targetBasePath;
+    const nextQs = params.toString();
+    const nextUrl = nextQs ? `${targetBasePath}?${nextQs}` : targetBasePath;
+    if (nextUrl !== currentUrl) {
+      router.push(nextUrl, { scroll: false });
+    }
+  };
+
+  // Apply or clear an individual filter while remaining on the current page
   const setFilter = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams.toString());
 
-    // If initialFilter was set for this key and we are overriding or clearing it
     if (initialFilter && initialFilter.key === key) {
-      if (!value || value.toLowerCase() === initialFilter.value.toLowerCase()) {
-        // Clearing primary filter from a dedicated route takes user to /products
-        if (!value) {
-          params.delete(key);
-          const fallbackTarget = activeFilter ? `${currentBasePath}?filter=${activeFilter}` : "/products";
-          router.push(params.toString() ? `${fallbackTarget}&${params.toString()}` : fallbackTarget);
-          return;
-        }
+      if (!value) {
+        setClearedRouteKey(routeKey);
+        params.delete(key);
+      } else {
+        setClearedRouteKey(null);
+        params.set(key, value);
       }
-    }
-
-    if (value) {
+    } else if (value) {
       params.set(key, value);
     } else {
       params.delete(key);
     }
 
-    if (searchQuery) {
+    if (key !== "search" && searchQuery) {
       params.set("search", searchQuery);
     }
 
-    const targetBase = currentBasePath.startsWith("/") ? currentBasePath : `/${currentBasePath}`;
-    const qs = params.toString();
-    router.push(qs ? `${targetBase}?${qs}` : targetBase);
+    setCurrentPage(1);
+    pushQueryParams(params);
   };
 
   const clearAllFilters = () => {
     setSearchQuery("");
+    setClearedRouteKey(routeKey);
+    setCurrentPage(1);
+
+    const params = new URLSearchParams();
     if (activeFilter) {
-      router.push(`${currentBasePath}?filter=${activeFilter}`);
-    } else if (currentBasePath.startsWith("/collections")) {
-      router.push("/collections");
-    } else {
-      router.push("/products");
+      params.set("filter", activeFilter);
     }
+    pushQueryParams(params);
   };
 
   // Web Speech API Voice Search
@@ -485,7 +497,7 @@ export function ProductListContainer({
             <Search className="w-4.5 h-4.5 text-gray-400 mr-3 flex-shrink-0" />
             <input
               type="text"
-              placeholder="Search code, color, or design..."
+              placeholder="Search name, color, or design..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full text-xs outline-none text-[#101B38] font-medium placeholder-gray-400 bg-transparent"
@@ -591,9 +603,8 @@ export function ProductListContainer({
                       const params = new URLSearchParams(searchParams.toString());
                       params.delete("sort");
                       if (params.get("tag") === "alphabetic") params.delete("tag");
-                      const targetBase = currentBasePath.startsWith("/") ? currentBasePath : `/${currentBasePath}`;
-                      const qs = params.toString();
-                      router.push(qs ? `${targetBase}?${qs}` : targetBase);
+                      setCurrentPage(1);
+                      pushQueryParams(params);
                     }}
                   />
                 </span>

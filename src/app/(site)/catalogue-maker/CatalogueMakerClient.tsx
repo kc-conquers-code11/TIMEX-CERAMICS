@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import Image from "next/image";
+import { normalizeImageUrl } from "@/utils/imageUrl";
 import {
   Download,
   Plus,
@@ -36,27 +37,370 @@ function extractProductsArray(data: any): any[] {
   return [];
 }
 
+const FALLBACK_PRODUCT_IMAGE = "/images/collections/placeholder.webp";
+
 // Helper to get the best available primary image for a product
 function getProductImage(product: any): string {
-  if (!product) return "/images/hero-bg.jpg";
+  if (!product) return FALLBACK_PRODUCT_IMAGE;
   if (Array.isArray(product.images) && product.images.length > 0 && typeof product.images[0] === "string" && product.images[0].trim()) {
-    return product.images[0].trim();
+    return normalizeImageUrl(product.images[0]) || FALLBACK_PRODUCT_IMAGE;
   }
   if (typeof product.image === "string" && product.image.trim()) {
-    return product.image.trim();
+    return normalizeImageUrl(product.image) || FALLBACK_PRODUCT_IMAGE;
   }
   if (typeof product.imageUrl === "string" && product.imageUrl.trim()) {
-    return product.imageUrl.trim();
+    return normalizeImageUrl(product.imageUrl) || FALLBACK_PRODUCT_IMAGE;
   }
   if (product.images_json) {
     try {
       const parsed = JSON.parse(product.images_json);
       if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === "string" && parsed[0].trim()) {
-        return parsed[0].trim();
+        return normalizeImageUrl(parsed[0]) || FALLBACK_PRODUCT_IMAGE;
       }
     } catch (_) {}
   }
-  return "/images/hero-bg.jpg";
+  return FALLBACK_PRODUCT_IMAGE;
+}
+
+interface PdfLoadedImage {
+  dataUrl: string;
+  width: number;
+  height: number;
+  isFallback?: boolean;
+}
+
+const UNSUPPORTED_COLOR_FN_RE = /(?:^|[^a-zA-Z0-9_-])(oklch|oklab|lch|lab|color-mix|color|light-dark)\(/i;
+
+const COMPUTED_COLOR_PROPS: ReadonlyArray<readonly [keyof CSSStyleDeclaration, string]> = [
+  ["color", "color"],
+  ["backgroundColor", "background-color"],
+  ["backgroundImage", "background-image"],
+  ["borderTopColor", "border-top-color"],
+  ["borderRightColor", "border-right-color"],
+  ["borderBottomColor", "border-bottom-color"],
+  ["borderLeftColor", "border-left-color"],
+  ["outlineColor", "outline-color"],
+  ["textDecorationColor", "text-decoration-color"],
+  ["webkitTextStrokeColor", "-webkit-text-stroke-color"],
+  ["boxShadow", "box-shadow"],
+  ["textShadow", "text-shadow"],
+  ["caretColor", "caret-color"],
+  ["accentColor", "accent-color"],
+  ["fill", "fill"],
+  ["stroke", "stroke"],
+];
+
+/**
+ * Creates a cached CSS Color Level 4 -> rgb()/rgba() converter backed by a 1x1 2D canvas.
+ * Tailwind v4 emits oklch()/oklab()/color-mix() values that html2canvas 1.4.1 cannot parse.
+ */
+function createCssColorConverter(): (expr: string) => string {
+  const cache = new Map<string, string>();
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+  return (expr: string): string => {
+    const cached = cache.get(expr);
+    if (cached) return cached;
+    if (!ctx) return "rgba(0, 0, 0, 0)";
+
+    const sentinel = expr.toLowerCase() === "#010203" ? "#fefefe" : "#010203";
+    ctx.fillStyle = sentinel;
+    ctx.fillStyle = expr;
+    if (ctx.fillStyle === sentinel) {
+      cache.set(expr, "rgba(0, 0, 0, 0)");
+      return "rgba(0, 0, 0, 0)";
+    }
+
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = expr;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    const resolved =
+      a === 0
+        ? "rgba(0, 0, 0, 0)"
+        : a === 255
+          ? `rgb(${r}, ${g}, ${b})`
+          : `rgba(${r}, ${g}, ${b}, ${Number((a / 255).toFixed(4))})`;
+    cache.set(expr, resolved);
+    return resolved;
+  };
+}
+
+/**
+ * Replaces every unsupported CSS color function (balancing nested parentheses) with rgb()/rgba().
+ */
+function replaceUnsupportedColorFunctions(value: string, convertColor: (expr: string) => string): string {
+  const fnPattern = /(oklch|oklab|lch|lab|color-mix|color|light-dark)\(/gi;
+  let result = "";
+  let cursor = 0;
+
+  while (cursor < value.length) {
+    fnPattern.lastIndex = cursor;
+    const match = fnPattern.exec(value);
+    if (!match) {
+      result += value.slice(cursor);
+      break;
+    }
+
+    const start = match.index;
+    if (start > 0 && /[a-zA-Z0-9_-]/.test(value[start - 1])) {
+      result += value.slice(cursor, start + match[0].length);
+      cursor = start + match[0].length;
+      continue;
+    }
+
+    let depth = 0;
+    let end = start + match[0].length - 1;
+    for (; end < value.length; end++) {
+      const ch = value[end];
+      if (ch === "(") depth++;
+      else if (ch === ")") {
+        depth--;
+        if (depth === 0) {
+          end++;
+          break;
+        }
+      }
+    }
+
+    if (depth !== 0) {
+      result += value.slice(cursor);
+      break;
+    }
+
+    result += value.slice(cursor, start);
+    result += convertColor(value.slice(start, end));
+    cursor = end;
+  }
+
+  return result;
+}
+
+function sanitizeClonedSlideColors(clonedDoc: Document, clonedSlide: HTMLElement): void {
+  const win = clonedDoc.defaultView;
+  if (!win) return;
+
+  const convertColor = createCssColorConverter();
+  const elements: Element[] = [
+    clonedDoc.documentElement,
+    clonedDoc.body,
+    clonedSlide,
+    ...Array.from(clonedSlide.querySelectorAll("*")),
+  ].filter(Boolean);
+
+  const overrides: Array<{ el: HTMLElement | SVGElement; prop: string; value: string }> = [];
+
+  for (const el of elements) {
+    if (!el || !("style" in el)) continue;
+    const styledEl = el as HTMLElement | SVGElement;
+    const cs = win.getComputedStyle(styledEl);
+    for (const [jsProp, cssProp] of COMPUTED_COLOR_PROPS) {
+      const rawVal = cs[jsProp];
+      if (typeof rawVal === "string" && rawVal && UNSUPPORTED_COLOR_FN_RE.test(rawVal)) {
+        overrides.push({
+          el: styledEl,
+          prop: cssProp,
+          value: replaceUnsupportedColorFunctions(rawVal, convertColor),
+        });
+      }
+    }
+  }
+
+  for (const { el, prop, value } of overrides) {
+    el.style.setProperty(prop, value, "important");
+  }
+}
+
+async function loadImageElement(src: string, crossOrigin?: string, timeoutMs = 15000): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new window.Image();
+    let settled = false;
+
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error(`Image load timed out after ${timeoutMs}ms: ${src}`));
+    }, timeoutMs);
+
+    const finishSuccess = async () => {
+      if (settled) return;
+      try {
+        if (typeof img.decode === "function") {
+          await img.decode().catch(() => {});
+        }
+      } catch {}
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        resolve(img);
+      } else {
+        reject(new Error(`Decoded image has zero dimensions: ${src}`));
+      }
+    };
+
+    const finishError = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      reject(new Error(`Failed to load image: ${src}`));
+    };
+
+    img.onload = () => {
+      void finishSuccess();
+    };
+    img.onerror = finishError;
+
+    if (crossOrigin && !src.startsWith("data:") && !src.startsWith("blob:")) {
+      img.crossOrigin = crossOrigin;
+    }
+
+    img.src = src;
+
+    if (img.complete && img.naturalWidth > 0) {
+      void finishSuccess();
+    }
+  });
+}
+
+function rasterizeImageToDataUrl(img: HTMLImageElement, maxDimension = 2000): PdfLoadedImage {
+  const natW = img.naturalWidth || img.width;
+  const natH = img.naturalHeight || img.height;
+  const maxSide = Math.max(natW, natH);
+  const scale = maxSide > maxDimension ? maxDimension / maxSide : 1;
+  const outW = Math.max(1, Math.round(natW * scale));
+  const outH = Math.max(1, Math.round(natH * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Unable to allocate 2D canvas for image rasterization.");
+  }
+  ctx.drawImage(img, 0, 0, outW, outH);
+  return {
+    dataUrl: canvas.toDataURL("image/png"),
+    width: outW,
+    height: outH,
+  };
+}
+
+function createUnavailablePlaceholderImage(): PdfLoadedImage {
+  const size = 400;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#F7F5F0";
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = "#DED9D0";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, size - 4, size - 4);
+    ctx.fillStyle = "#888888";
+    ctx.font = "600 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("IMAGE UNAVAILABLE", size / 2, size / 2);
+  }
+  return {
+    dataUrl: canvas.toDataURL("image/png"),
+    width: size,
+    height: size,
+    isFallback: true,
+  };
+}
+
+async function fetchImageAsDataUrl(rawSrc: string, timeoutMs = 15000): Promise<PdfLoadedImage> {
+  const normalized = normalizeImageUrl(rawSrc) || rawSrc;
+
+  if (normalized.startsWith("data:")) {
+    const img = await loadImageElement(normalized, undefined, timeoutMs);
+    return {
+      dataUrl: normalized,
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+    };
+  }
+
+  const absoluteUrl = new URL(normalized, window.location.href);
+  const isSameOrigin = absoluteUrl.origin === window.location.origin;
+
+  // Prefer fetch -> Blob -> ObjectURL so images load cleanly without CORS tainting
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    let blobUrl: string | null = null;
+    try {
+      const res = await fetch(absoluteUrl.href, {
+        mode: isSameOrigin ? "same-origin" : "cors",
+        credentials: isSameOrigin ? "same-origin" : "omit",
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const blob = await res.blob();
+      if (!blob || blob.size === 0) {
+        throw new Error("Empty image response");
+      }
+      blobUrl = URL.createObjectURL(blob);
+      const img = await loadImageElement(blobUrl, undefined, timeoutMs);
+      return rasterizeImageToDataUrl(img);
+    } finally {
+      window.clearTimeout(timer);
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    }
+  } catch {
+    // Fallback to Image() with crossOrigin="anonymous"
+    const img = await loadImageElement(absoluteUrl.href, "anonymous", timeoutMs);
+    return rasterizeImageToDataUrl(img);
+  }
+}
+
+async function cropCoverImageDataUrl(
+  loaded: PdfLoadedImage,
+  boxWidth: number,
+  boxHeight: number
+): Promise<string> {
+  const targetRatio = boxWidth / boxHeight;
+  const sourceRatio = loaded.width / loaded.height;
+  if (!Number.isFinite(targetRatio) || !Number.isFinite(sourceRatio) || Math.abs(targetRatio - sourceRatio) <= 0.02) {
+    return loaded.dataUrl;
+  }
+
+  const img = await loadImageElement(loaded.dataUrl);
+  const srcW = img.naturalWidth;
+  const srcH = img.naturalHeight;
+
+  let sx = 0;
+  let sy = 0;
+  let sw = srcW;
+  let sh = srcH;
+
+  if (sourceRatio > targetRatio) {
+    sw = srcH * targetRatio;
+    sx = (srcW - sw) / 2;
+  } else {
+    sh = srcW / targetRatio;
+    sy = (srcH - sh) / 2;
+  }
+
+  const targetOutW = Math.min(Math.round(sw), Math.max(Math.round(boxWidth * 3), 1200));
+  const targetOutH = Math.max(1, Math.round(targetOutW / targetRatio));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = targetOutW;
+  canvas.height = targetOutH;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return loaded.dataUrl;
+
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetOutW, targetOutH);
+  return canvas.toDataURL("image/png");
 }
 
 // Helper to extract available real specifications for a product
@@ -64,8 +408,6 @@ function getProductSpecs(product: any): { label: string; value: string }[] {
   if (!product) return [];
   const specs: { label: string; value: string }[] = [];
 
-  if (product.code) specs.push({ label: "Product Code", value: String(product.code).trim() });
-  if (product.sku && product.sku !== product.code) specs.push({ label: "SKU", value: String(product.sku).trim() });
   if (product.size) specs.push({ label: "Size", value: String(product.size).trim() });
   if (product.thickness) specs.push({ label: "Thickness", value: String(product.thickness).trim() });
 
@@ -364,6 +706,64 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
         import("html2canvas"),
       ]);
 
+      const pages = Array.from(document.querySelectorAll(".catalog-page-slide")) as HTMLElement[];
+      const totalPages = pages.length;
+      if (totalPages === 0) {
+        throw new Error("No catalogue pages available to compile.");
+      }
+
+      setCompileProgress("Preparing fonts & product images...");
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready.catch(() => {});
+      }
+
+      // Load fallback placeholder once so individual broken images never fail the entire export
+      let fallbackImage: PdfLoadedImage;
+      try {
+        fallbackImage = await fetchImageAsDataUrl(FALLBACK_PRODUCT_IMAGE, 10000);
+        fallbackImage.isFallback = true;
+      } catch {
+        fallbackImage = createUnavailablePlaceholderImage();
+      }
+
+      // Collect all unique image URLs used inside the lookbook slides
+      const uniqueSrcSet = new Set<string>();
+      pages.forEach((slide) => {
+        slide.querySelectorAll("img").forEach((img) => {
+          const src = img.getAttribute("src") || img.src || "";
+          if (src.trim()) uniqueSrcSet.add(src.trim());
+        });
+      });
+
+      const uniqueSrcs = Array.from(uniqueSrcSet);
+      const preloadedImages = new Map<string, PdfLoadedImage>();
+      let loadedCount = 0;
+
+      // Preload & rasterize images in small concurrent batches so all assets are decoded before capture
+      const BATCH_SIZE = 4;
+      for (let start = 0; start < uniqueSrcs.length; start += BATCH_SIZE) {
+        const batch = uniqueSrcs.slice(start, start + BATCH_SIZE);
+        await Promise.all(
+          batch.map(async (rawSrc) => {
+            try {
+              const loaded = await fetchImageAsDataUrl(rawSrc, 15000);
+              preloadedImages.set(rawSrc, loaded);
+              const normalized = normalizeImageUrl(rawSrc);
+              if (normalized) preloadedImages.set(normalized, loaded);
+            } catch (imgErr) {
+              console.warn(`Catalogue PDF image load fallback for "${rawSrc}":`, imgErr);
+              preloadedImages.set(rawSrc, fallbackImage);
+              const normalized = normalizeImageUrl(rawSrc);
+              if (normalized) preloadedImages.set(normalized, fallbackImage);
+            } finally {
+              loadedCount++;
+              setCompileProgress(`Loading product images (${loadedCount}/${uniqueSrcs.length})...`);
+            }
+          })
+        );
+      }
+
+      const croppedCoverCache = new Map<string, string>();
       const doc = new jsPDF({
         orientation: "p",
         unit: "mm",
@@ -371,27 +771,129 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
         compress: true,
       });
 
-      const pages = document.querySelectorAll(".catalog-page-slide");
-      const totalPages = pages.length;
-
       for (let i = 0; i < totalPages; i++) {
         setCompileProgress(`Rendering high-resolution page ${i + 1} of ${totalPages}...`);
-        const page = pages[i] as HTMLElement;
+        const page = pages[i];
 
         const canvas = await html2canvas(page, {
           scale: 2, // 300 DPI high resolution
           useCORS: true,
-          allowTaint: true,
+          allowTaint: false,
           logging: false,
           imageTimeout: 15000,
+          windowWidth: Math.max(window.innerWidth, 1440),
+          scrollX: 0,
+          scrollY: 0,
+          onclone: async (clonedDoc, clonedSlide) => {
+            const clonedWin = clonedDoc.defaultView;
+            if (!clonedWin || !clonedSlide || !("style" in clonedSlide)) return;
+
+            // Ensure slide and hidden ancestors (e.g. mobile preview tab) are visible for capture
+            let ancestor: HTMLElement | null = clonedSlide;
+            while (ancestor && ancestor !== clonedDoc.body) {
+              const disp = clonedWin.getComputedStyle(ancestor).display;
+              if (disp === "none" || ancestor.classList.contains("hidden")) {
+                const useFlex = ancestor.className.includes("flex");
+                ancestor.style.setProperty("display", useFlex ? "flex" : "block", "important");
+              }
+              ancestor = ancestor.parentElement;
+            }
+
+            // Lock standard A4 slide dimensions in the clone so exports match desktop lookbook layout
+            clonedSlide.style.setProperty("width", "794px", "important");
+            clonedSlide.style.setProperty("min-width", "794px", "important");
+            clonedSlide.style.setProperty("max-width", "794px", "important");
+            clonedSlide.style.setProperty("min-height", "1123px", "important");
+            clonedSlide.style.setProperty("flex-shrink", "0", "important");
+            clonedSlide.style.setProperty("margin", "0", "important");
+
+            // Convert modern Tailwind v4 color functions (oklch/oklab/color-mix) to rgb()/rgba()
+            sanitizeClonedSlideColors(clonedDoc, clonedSlide);
+
+            // Prevent html2canvas from vertically clipping descenders on single-line .truncate elements
+            clonedSlide.querySelectorAll("*").forEach((node) => {
+              if (!("style" in node)) return;
+              const el = node as HTMLElement;
+              const cs = clonedWin.getComputedStyle(el);
+              if (cs.overflow === "hidden" && cs.whiteSpace === "nowrap") {
+                el.style.setProperty("padding-bottom", "4px", "important");
+                el.style.setProperty("margin-bottom", "-4px", "important");
+              }
+            });
+
+            // Swap every slide image to its preloaded CORS-safe data URL and preserve object-cover framing
+            const clonedImgs = Array.from(clonedSlide.querySelectorAll("img"));
+            await Promise.all(
+              clonedImgs.map(async (clonedImg) => {
+                const attrSrc = (clonedImg.getAttribute("src") || clonedImg.src || "").trim();
+                const normSrc = normalizeImageUrl(attrSrc) || attrSrc;
+                const loaded = preloadedImages.get(attrSrc) || preloadedImages.get(normSrc) || fallbackImage;
+
+                let finalDataUrl = loaded.dataUrl;
+                const fit = clonedWin.getComputedStyle(clonedImg).objectFit;
+                const rect = clonedImg.getBoundingClientRect();
+                if (fit === "cover" && rect.width > 0 && rect.height > 0) {
+                  const cacheKey = `${attrSrc}|${Math.round(rect.width)}x${Math.round(rect.height)}`;
+                  let cropped = croppedCoverCache.get(cacheKey);
+                  if (!cropped) {
+                    cropped = await cropCoverImageDataUrl(loaded, rect.width, rect.height);
+                    croppedCoverCache.set(cacheKey, cropped);
+                  }
+                  finalDataUrl = cropped;
+                }
+
+                clonedImg.removeAttribute("crossOrigin");
+                clonedImg.removeAttribute("crossorigin");
+                clonedImg.loading = "eager";
+
+                if (clonedImg.src !== finalDataUrl) {
+                  await new Promise<void>((res) => {
+                    let doneCalled = false;
+                    const done = () => {
+                      if (doneCalled) return;
+                      doneCalled = true;
+                      res();
+                    };
+                    clonedImg.addEventListener("load", done, { once: true });
+                    clonedImg.addEventListener("error", done, { once: true });
+                    clonedImg.src = finalDataUrl;
+                    if (clonedImg.complete && clonedImg.naturalWidth > 0) {
+                      done();
+                    } else {
+                      window.setTimeout(done, 3000);
+                    }
+                  });
+                }
+
+                if (typeof clonedImg.decode === "function") {
+                  await clonedImg.decode().catch(() => {});
+                }
+              })
+            );
+          },
         });
+
+        if (!canvas.width || !canvas.height) {
+          throw new Error(`Slide ${i + 1} rendered with empty dimensions.`);
+        }
 
         const imgData = canvas.toDataURL("image/jpeg", 0.95);
         const pageWidth = 210; // A4 mm
         const pageHeight = 297; // A4 mm
+        const a4Ratio = pageWidth / pageHeight;
+        const canvasRatio = canvas.width / canvas.height;
 
         if (i > 0) doc.addPage("a4", "p");
-        doc.addImage(imgData, "JPEG", 0, 0, pageWidth, pageHeight, undefined, "FAST");
+        if (Math.abs(canvasRatio - a4Ratio) <= 0.02) {
+          doc.addImage(imgData, "JPEG", 0, 0, pageWidth, pageHeight, undefined, "FAST");
+        } else if (canvasRatio < a4Ratio) {
+          const renderWidth = pageHeight * canvasRatio;
+          const offsetX = (pageWidth - renderWidth) / 2;
+          doc.addImage(imgData, "JPEG", offsetX, 0, renderWidth, pageHeight, undefined, "FAST");
+        } else {
+          const renderHeight = pageWidth / canvasRatio;
+          doc.addImage(imgData, "JPEG", 0, 0, pageWidth, renderHeight, undefined, "FAST");
+        }
       }
 
       setCompileProgress("Finalizing & saving catalogue PDF...");
@@ -649,7 +1151,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search by product name or code (e.g. TMX-101)..."
+                    placeholder="Search by product name or collection..."
                     className="w-full pl-8 pr-3 py-2 bg-white border border-[#DED9D0] rounded-[2px] text-xs outline-none focus:border-[#101B38] text-[#101B38]"
                   />
                   {searchQuery && (
@@ -736,9 +1238,6 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                             <span className="text-[11px] font-serif font-bold text-[#101B38] block truncate leading-tight">
                               {p.name}
                             </span>
-                            <span className="text-[9.5px] text-[#666666] font-mono block mt-0.5">
-                              {p.code || "NO-CODE"}
-                            </span>
                           </div>
 
                           <div className="mt-2 pt-1.5 border-t border-[#F0EDE6] flex items-center justify-between text-[9px] text-[#777777]">
@@ -786,7 +1285,6 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                         />
                         <div className="truncate">
                           <span className="font-serif font-bold text-[#101B38] block truncate">{p.name}</span>
-                          <span className="text-[9px] text-[#666666] font-mono">{p.code}</span>
                         </div>
                       </div>
 
@@ -937,7 +1435,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                   {selectedProducts.map((p, index) => (
                     <div key={p.id} className={`flex justify-between border-b pb-2 ${themeClasses.specRow}`}>
                       <span className="font-semibold truncate mr-4">
-                        {index + 3}. {p.name} {p.code ? `(${p.code})` : ""}
+                        {index + 3}. {p.name}
                       </span>
                       <span className="font-mono text-xs shrink-0">Page {index + 3}</span>
                     </div>
@@ -996,17 +1494,6 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                             crossOrigin="anonymous"
                             className="w-full h-full object-cover"
                           />
-                        </div>
-
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-mono font-semibold px-2.5 py-1 rounded-[2px] bg-[#C95745] text-white">
-                            CODE: {p.code || "TMX-CERAMIC"}
-                          </span>
-                          {p.sku && (
-                            <span className="text-[10px] text-[#666666] font-mono">
-                              SKU: {p.sku}
-                            </span>
-                          )}
                         </div>
                       </div>
 

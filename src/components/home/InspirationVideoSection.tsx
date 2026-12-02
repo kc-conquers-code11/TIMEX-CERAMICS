@@ -320,7 +320,7 @@ export function InspirationVideoSection() {
         {/* Section Bottom CTA Link */}
         <div className="mt-10 sm:mt-12 text-center">
           <a
-            href="https://www.instagram.com/timexceramic/"
+            href="https://www.instagram.com/timexceramic_/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-6 py-3 bg-transparent border border-[#101B38] text-[#101B38] hover:bg-[#101B38] hover:text-[#FCFBF8] text-xs font-semibold uppercase tracking-widest rounded-[2px] transition-all duration-300"

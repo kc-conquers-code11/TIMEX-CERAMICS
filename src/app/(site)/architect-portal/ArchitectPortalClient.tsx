@@ -235,7 +235,6 @@ export function ArchitectPortalClient() {
                 {BIM_LIBRARY.map((item) => (
                   <div key={item.code} className="border border-[#EDEAE4] rounded-[2px] p-5 flex flex-col justify-between gap-4 group hover:border-[#101B38]/30 transition-all">
                     <div className="space-y-1">
-                      <span className="text-[10px] font-medium text-[#C95745] tracking-widest uppercase">{item.code}</span>
                       <h4 className="font-serif text-lg font-bold text-[#101B38]">{item.name}</h4>
                     </div>
 

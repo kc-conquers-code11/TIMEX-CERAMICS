@@ -208,13 +208,6 @@ export function WishlistClient() {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                     />
                     
-                    {/* Top Badges & Actions */}
-                    <div className="absolute top-3 left-3 flex items-center space-x-2">
-                      <span className="bg-[#101B38] text-[9px] font-medium text-[#FCFBF8] px-2.5 py-1 rounded-[2px] tracking-widest uppercase">
-                        {prod.code || prod.sku || "TMX"}
-                      </span>
-                    </div>
-
                     {/* Tile of Spain Badge */}
                     {Boolean(prod.showTileOfSpainBadge || prod.show_tile_of_spain_badge) && (
                       <TileOfSpainBadge size="md" />
@@ -339,9 +332,6 @@ export function WishlistClient() {
 
               <div className="p-8 flex flex-col justify-between space-y-6">
                 <div className="space-y-3">
-                  <span className="text-[9px] bg-[#C95745]/10 text-[#C95745] font-semibold px-3 py-1 rounded-[2px] uppercase tracking-wider inline-block">
-                    {quickViewProduct.code || quickViewProduct.sku || "TMX"}
-                  </span>
                   <h3 className="font-serif text-2xl font-bold text-[#101B38]">
                     {quickViewProduct.name}
                   </h3>

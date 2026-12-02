@@ -52,8 +52,7 @@ export function DealerPortalClient() {
 
   const filteredStock = WAREHOUSE_INVENTORY.filter(
     (item) =>
-      item.name.toLowerCase().includes(stockSearch.toLowerCase()) ||
-      item.code.toLowerCase().includes(stockSearch.toLowerCase())
+      item.name.toLowerCase().includes(stockSearch.toLowerCase())
   );
 
   if (!isLoggedIn) {
@@ -226,7 +225,7 @@ export function DealerPortalClient() {
                   <Search className="w-4 h-4 text-[#333333]/50 mr-2 flex-shrink-0" />
                   <input
                     type="text"
-                    placeholder="Search SKU or slab design..."
+                    placeholder="Search slab design..."
                     value={stockSearch}
                     onChange={(e) => setStockSearch(e.target.value)}
                     className="outline-none bg-transparent w-full text-[#101B38] font-light"
@@ -238,7 +237,6 @@ export function DealerPortalClient() {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-[#EDEAE4] border-b border-[#DED9D0] text-[#101B38] font-bold">
-                      <th className="p-4">SKU Code</th>
                       <th className="p-4">Design Name</th>
                       <th className="p-4 flex items-center space-x-1"><MapPin className="w-3.5 h-3.5 text-[#C95745]" /><span>Ahmedabad</span></th>
                       <th className="p-4"><MapPin className="w-3.5 h-3.5 text-[#C95745]" /><span>Mumbai</span></th>
@@ -248,7 +246,6 @@ export function DealerPortalClient() {
                   <tbody className="divide-y divide-[#EDEAE4] text-[#333333] font-light">
                     {filteredStock.map((item) => (
                       <tr key={item.code} className="hover:bg-[#F7F5F0] transition-colors">
-                        <td className="p-4 font-medium text-[#101B38]">{item.code}</td>
                         <td className="p-4">{item.name}</td>
                         <td className={`p-4 font-semibold ${item.ahmedabad > 400 ? "text-green-600" : "text-yellow-600"}`}>
                           {item.ahmedabad} boxes

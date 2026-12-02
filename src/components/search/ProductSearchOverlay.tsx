@@ -186,7 +186,7 @@ export function ProductSearchOverlay({ isOpen, onClose }: ProductSearchOverlayPr
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search tiles by name, series, category, code, or keyword..."
+                placeholder="Search tiles by name, series, category, finish, or keyword..."
                 aria-label="Search tiles"
                 className="w-full bg-transparent text-[#101B38] placeholder-[#888888] text-base md:text-xl font-medium focus:outline-none tracking-normal"
               />
@@ -273,9 +273,7 @@ export function ProductSearchOverlay({ isOpen, onClose }: ProductSearchOverlayPr
                       can search by <span className="text-[#101B38] font-medium">Product Name</span>{" "}
                       (e.g., <em>Rusty Metal</em>, <em>Veranda</em>),{" "}
                       <span className="text-[#101B38] font-medium">Series / Collection</span> (e.g.,{" "}
-                      <em>Marble Collection</em>, <em>Moroccan</em>),{" "}
-                      <span className="text-[#101B38] font-medium">Tile Code</span> (e.g.,{" "}
-                      <em>TMX-589</em>), or surface finish and space.
+                      <em>Marble Collection</em>, <em>Moroccan</em>), or surface finish and space.
                     </p>
                   </div>
                 </div>
@@ -359,23 +357,20 @@ export function ProductSearchOverlay({ isOpen, onClose }: ProductSearchOverlayPr
                               {product.name}
                             </h4>
 
-                            {/* Code / Specs */}
-                            <div className="flex items-center gap-2 text-xs text-[#666666] mt-1">
-                              {product.code && (
-                                <span className="font-mono text-[11px] bg-[#EDEAE4]/50 px-1.5 py-0.5 rounded">
-                                  {product.code}
-                                </span>
-                              )}
-                              {product.size && (
-                                <span className="truncate">{product.size}</span>
-                              )}
-                              {product.finish && (
-                                <>
-                                  <span>•</span>
-                                  <span className="truncate">{product.finish}</span>
-                                </>
-                              )}
-                            </div>
+                            {/* Specs */}
+                            {(product.size || product.finish) && (
+                              <div className="flex items-center gap-2 text-xs text-[#666666] mt-1">
+                                {product.size && (
+                                  <span className="truncate">{product.size}</span>
+                                )}
+                                {product.finish && (
+                                  <>
+                                    {product.size && <span>•</span>}
+                                    <span className="truncate">{product.finish}</span>
+                                  </>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                           {/* Card Footer Link */}

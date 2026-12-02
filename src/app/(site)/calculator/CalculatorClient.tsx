@@ -550,9 +550,6 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
 
                   <div className="flex-1 text-center sm:text-left space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 bg-[#101B38] text-[#FCFBF8] rounded-[2px]">
-                        {selectedProduct.code || "TMX"}
-                      </span>
                       {selectedProduct.category_name || selectedProduct.category ? (
                         <span className="text-[10px] px-2 py-0.5 bg-[#EDEAE4] text-[#333333] rounded-[2px] font-medium">
                           {selectedProduct.category_name || (typeof selectedProduct.category === "string" ? selectedProduct.category : selectedProduct.category?.name)}
@@ -624,7 +621,7 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
                       const pSize = parseTileSize(p.size)?.displayMm || p.size || "";
                       return (
                         <option key={p.id} value={p.id}>
-                          {p.name} ({p.code || "Tile"}) — {pSize}
+                          {p.name} — {pSize}
                           {p.price && p.price > 0 ? ` [₹${p.price}/box]` : ""}
                         </option>
                       );
@@ -645,7 +642,7 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
                       <Search className="w-3.5 h-3.5 text-[#333333]/50 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
-                        placeholder="Search by name, code (e.g. TMX-118), finish, or size..."
+                        placeholder="Search by name, finish, or size..."
                         value={tileSearch}
                         onChange={(e) => setTileSearch(e.target.value)}
                         className="w-full bg-[#FCFBF8] border border-[#333333]/30 rounded-[2px] pl-9 pr-3 py-2 text-xs text-[#101B38] outline-none focus:border-[#101B38]"
@@ -704,9 +701,6 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
                             )}
                           </div>
                           <div>
-                            <span className="text-[9px] font-mono opacity-70 block truncate">
-                              {p.code || "TMX"}
-                            </span>
                             <span className="font-bold text-xs block truncate leading-tight">
                               {p.name}
                             </span>
@@ -976,7 +970,7 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
                 <div className="flex justify-between text-xs">
                   <span className="text-[#EDEAE4]/70">Selected Tile:</span>
                   <span className="font-semibold text-[#FCFBF8] text-right truncate max-w-[200px]">
-                    {selectedProduct?.name} ({selectedProduct?.code || "TMX"})
+                    {selectedProduct?.name}
                   </span>
                 </div>
 

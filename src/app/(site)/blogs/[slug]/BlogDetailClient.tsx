@@ -275,7 +275,6 @@ export function BlogDetailClient({ post: initialPost, relatedPosts }: BlogDetail
                     <Image src={prod.image} alt={prod.name} fill className="object-cover" />
                   </div>
                   <div className="flex-1 space-y-1">
-                    <span className="text-[9px] text-[#101B38] font-mono font-medium uppercase">{prod.code}</span>
                     <h4 className="font-serif text-base font-bold text-[#101B38]">{prod.name}</h4>
                     <p className="text-[10px] text-[#C95745] font-semibold uppercase tracking-wider">Price on Request</p>
                     <Link
