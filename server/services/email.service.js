@@ -14,7 +14,7 @@ function getFromEmail() {
   if (process.env.SMTP_FROM_EMAIL) return process.env.SMTP_FROM_EMAIL;
   if (process.env.SMTP_USER) return `"Timex Ceramic" <${process.env.SMTP_USER}>`;
   if (process.env.RESEND_FROM_EMAIL) return process.env.RESEND_FROM_EMAIL;
-  return "Timex Ceramic <info@timexceramic.com>";
+  return "Timex Ceramic <timexwebsite@timexceramic.com>";
 }
 
 const TIMEX_PUBLIC_EMAIL = "info@timexceramic.com";
@@ -32,9 +32,11 @@ function extractProducts(enquiry) {
       index: idx + 1,
       name: p.name || `Product ${idx + 1}`,
       code: p.code || "—",
+      color: p.color || "—",
       size: p.size || "Standard",
       finish: p.finish || "—",
       quantity: p.quantity || 1,
+      image: p.image || "",
       url: p.productUrl || (p.slug ? `${TIMEX_WEBSITE}/product/${p.slug}` : ""),
     }));
   }
@@ -42,6 +44,7 @@ function extractProducts(enquiry) {
   if (details.productName || enquiry.productName || details.productId) {
     const name = details.productName || enquiry.productName || "Tile Product";
     const code = details.productCode || enquiry.productCode || "";
+    const color = details.color || enquiry.color || "";
     const size = details.size || enquiry.size || "Standard";
     const finish = details.finish || enquiry.finish || "";
     const slug = details.slug || enquiry.slug || "";
@@ -52,9 +55,11 @@ function extractProducts(enquiry) {
         index: 1,
         name,
         code: code || "—",
+        color: color || "—",
         size: size || "Standard",
         finish: finish || "—",
         quantity: details.quantity || 1,
+        image: details.image || "",
         url,
       },
     ];
@@ -161,7 +166,7 @@ function buildAdminHtml(enquiry, products) {
               <tr style="background-color: #101B38; color: #ffffff;">
                 <th style="padding: 10px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">#</th>
                 <th style="padding: 10px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Product</th>
-                <th style="padding: 10px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Code</th>
+                <th style="padding: 10px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Color</th>
                 <th style="padding: 10px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Size</th>
                 <th style="padding: 10px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Finish</th>
                 <th style="padding: 10px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Qty</th>
@@ -175,7 +180,7 @@ function buildAdminHtml(enquiry, products) {
                 <tr style="border-bottom: 1px solid #e5e7eb;">
                   <td style="padding: 10px; color: #64748b; font-weight: bold;">${p.index}</td>
                   <td style="padding: 10px; font-weight: 600; color: #101B38;">${p.name}</td>
-                  <td style="padding: 10px; color: #475569;"><code style="background:#f1f5f9; padding:2px 6px; border-radius:3px;">${p.code}</code></td>
+                  <td style="padding: 10px; color: #101B38; font-weight: 500;">${p.color}</td>
                   <td style="padding: 10px; color: #475569;">${p.size}</td>
                   <td style="padding: 10px; color: #475569;">${p.finish}</td>
                   <td style="padding: 10px; font-weight: 600; color: #101B38;">${p.quantity} Box(es)</td>
@@ -341,6 +346,32 @@ function buildCustomerHtml(enquiry, products) {
             <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #64748b;">Enquiry Reference ID:</div>
             <div style="font-size: 15px; font-weight: 700; color: #101B38; font-family: monospace; margin-top: 3px;">${enquiry.id}</div>
           </div>
+
+          ${products.length > 0 ? `
+          <div style="margin: 20px 0;">
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #C95745; margin-bottom: 8px;">Your Selected Tiles (${products.length})</div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; border: 1px solid #e5e7eb;">
+              <thead>
+                <tr style="background-color: #101B38; color: #ffffff;">
+                  <th style="padding: 8px 10px; text-align: left;">Product</th>
+                  <th style="padding: 8px 10px; text-align: left;">Color</th>
+                  <th style="padding: 8px 10px; text-align: left;">Size</th>
+                  <th style="padding: 8px 10px; text-align: left;">Qty</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${products.map((p) => `
+                  <tr style="border-bottom: 1px solid #e5e7eb;">
+                    <td style="padding: 8px 10px; font-weight: 600; color: #101B38;">${p.name}</td>
+                    <td style="padding: 8px 10px; color: #374151;">${p.color}</td>
+                    <td style="padding: 8px 10px; color: #374151;">${p.size}</td>
+                    <td style="padding: 8px 10px; font-weight: 600; color: #101B38;">${p.quantity} Box(es)</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+          ` : ""}
 
           <!-- Regards & Company Signature -->
           <p style="font-size: 14px; line-height: 1.6; color: #101B38; font-weight: 600; margin: 24px 0 6px 0;">

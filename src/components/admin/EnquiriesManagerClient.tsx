@@ -143,7 +143,7 @@ export function EnquiriesManagerClient() {
       {/* Enquiry Details Modal */}
       {selectedEnquiry && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0d1424] border border-white/10 rounded-3xl p-6 sm:p-8 max-w-lg w-full space-y-6 shadow-2xl relative">
+          <div className="bg-[#0d1424] border border-white/10 rounded-3xl p-6 sm:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto space-y-6 shadow-2xl relative">
             <button
               onClick={() => setSelectedEnquiry(null)}
               className="absolute top-5 right-5 p-2 text-gray-400 hover:text-white rounded-lg cursor-pointer"
@@ -186,6 +186,50 @@ export function EnquiriesManagerClient() {
                 {selectedEnquiry.message || "No specific message provided."}
               </div>
             </div>
+
+            {Array.isArray(selectedEnquiry.details?.products) && selectedEnquiry.details.products.length > 0 && (
+              <div className="space-y-2">
+                <span className="text-[10px] text-[#c5a880] uppercase font-bold tracking-wider">
+                  Selected Products ({selectedEnquiry.details.products.length})
+                </span>
+                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                  {selectedEnquiry.details.products.map((prod: any, idx: number) => (
+                    <div key={idx} className="flex items-center gap-3 p-3 bg-[#111827] border border-white/5 rounded-xl">
+                      {prod.image && (
+                        <img
+                          src={prod.image}
+                          alt={prod.name || "Tile"}
+                          className="w-12 h-12 rounded-lg object-cover border border-white/10 shrink-0"
+                        />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold text-white truncate">{prod.name || "Tile Product"}</p>
+                        <div className="flex flex-wrap gap-2 mt-1 text-[11px] text-gray-300">
+                          {prod.color && (
+                            <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10">
+                              Color: <strong className="text-white">{prod.color}</strong>
+                            </span>
+                          )}
+                          {prod.size && (
+                            <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10">
+                              Size: <strong className="text-white">{prod.size}</strong>
+                            </span>
+                          )}
+                          {prod.finish && prod.finish !== "—" && (
+                            <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10">
+                              Finish: <strong className="text-white">{prod.finish}</strong>
+                            </span>
+                          )}
+                          <span className="px-2 py-0.5 rounded bg-[#c5a880]/15 text-[#c5a880] font-bold">
+                            Qty: {prod.quantity || 1} Box(es)
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center justify-between pt-2 border-t border-white/5">
               <div className="flex items-center gap-2">

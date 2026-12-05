@@ -1030,6 +1030,77 @@ async function initSchemaAndSeed(dbPool) {
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_setting_key (setting_key)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+      -- 16. Abandoned Carts (Enquiry Basket Recovery)
+      CREATE TABLE IF NOT EXISTS abandoned_carts (
+        id VARCHAR(80) NOT NULL PRIMARY KEY,
+        session_id VARCHAR(120) NOT NULL,
+        email VARCHAR(255) NOT NULL,
+        name VARCHAR(255) NULL,
+        phone VARCHAR(60) NULL,
+        items_json LONGTEXT NOT NULL,
+        status VARCHAR(32) NOT NULL DEFAULT 'active',
+        reminder_stage INT NOT NULL DEFAULT 0,
+        last_activity_at DATETIME NOT NULL,
+        next_reminder_at DATETIME NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_abandoned_email (email),
+        INDEX idx_abandoned_session (session_id),
+        INDEX idx_abandoned_due (status, next_reminder_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+      -- 17. Email Templates
+      CREATE TABLE IF NOT EXISTS email_templates (
+        id VARCHAR(80) NOT NULL PRIMARY KEY,
+        slug VARCHAR(100) NOT NULL UNIQUE,
+        name VARCHAR(200) NOT NULL,
+        category VARCHAR(60) NOT NULL DEFAULT 'promotional',
+        subject VARCHAR(500) NOT NULL,
+        preheader VARCHAR(500) NULL,
+        heading VARCHAR(500) NOT NULL,
+        body_html LONGTEXT NOT NULL,
+        cta_text VARCHAR(120) NULL,
+        cta_url VARCHAR(500) NULL,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_email_tpl_slug (slug)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+      -- 18. Email Campaigns
+      CREATE TABLE IF NOT EXISTS email_campaigns (
+        id VARCHAR(80) NOT NULL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        template_id VARCHAR(80) NULL,
+        subject VARCHAR(500) NOT NULL,
+        audience VARCHAR(60) NOT NULL,
+        recipients_count INT NOT NULL DEFAULT 0,
+        sent_count INT NOT NULL DEFAULT 0,
+        failed_count INT NOT NULL DEFAULT 0,
+        status VARCHAR(32) NOT NULL DEFAULT 'sent',
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+      -- 19. Email Delivery Logs
+      CREATE TABLE IF NOT EXISTS email_logs (
+        id VARCHAR(80) NOT NULL PRIMARY KEY,
+        campaign_id VARCHAR(80) NULL,
+        recipient_email VARCHAR(255) NOT NULL,
+        subject VARCHAR(500) NOT NULL,
+        email_type VARCHAR(60) NOT NULL,
+        status VARCHAR(32) NOT NULL,
+        error_message TEXT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_email_log_type (email_type),
+        INDEX idx_email_log_created (created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+      -- 20. Email Unsubscribes
+      CREATE TABLE IF NOT EXISTS email_unsubscribes (
+        email VARCHAR(255) NOT NULL PRIMARY KEY,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
     // Check and seed initial colors if table is empty

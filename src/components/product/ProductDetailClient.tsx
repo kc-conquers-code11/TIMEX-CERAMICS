@@ -952,17 +952,19 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
       code: product.code || product.sku || "TMX-TILE",
       slug: product.slug || "",
       size: selectedSize,
+      color: selectedColor || product.color || "",
       finish: (product.finish?.trim().toLowerCase() === "matte" ? "Matt" : product.finish) || "Glossy",
       image: activeImg || productImages[0] || "",
       price: product.price || 0,
       category: product.category || product.category_name || "",
     }, 1);
 
+    const variantLabel = [selectedColor, selectedSize].filter(Boolean).join(" • ");
     setAddedAnimation(true);
     setAddedToast({
       message: result.wasDuplicate
         ? `Updated quantity (${result.totalQty} boxes) in Enquiry List!`
-        : `Added "${product.name}" (${selectedSize}) to Enquiry!`,
+        : `Added "${product.name}"${variantLabel ? ` (${variantLabel})` : ""} to Enquiry!`,
       visible: true,
     });
 

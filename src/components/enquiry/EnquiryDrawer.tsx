@@ -63,6 +63,44 @@ export function EnquiryDrawer() {
     message: "",
   });
   const [honeypot, setHoneypot] = useState("");
+  const [cartSessionId] = useState(() => {
+    if (typeof window === "undefined") return "sess-ssr";
+    const existing = window.localStorage.getItem("timex-cart-session");
+    if (existing) return existing;
+    const created = `sess-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    window.localStorage.setItem("timex-cart-session", created);
+    return created;
+  });
+
+  // Sync abandoned basket whenever a valid email is entered and items are present
+  useEffect(() => {
+    if (!mounted || items.length === 0) return;
+    const cleanEmail = formData.email.trim();
+    if (!cleanEmail || getEmailError(cleanEmail, true)) return;
+    const timer = setTimeout(() => {
+      fetch("/api/v1/emails/abandoned-cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId: cartSessionId,
+          email: cleanEmail,
+          name: formData.name.trim(),
+          phone: formData.phone.trim(),
+          items: items.map((it) => ({
+            productId: it.productId,
+            name: it.name,
+            slug: it.slug,
+            color: it.color || "",
+            size: it.size || "",
+            finish: it.finish || "",
+            quantity: it.quantity || 1,
+            image: it.image || "",
+          })),
+        }),
+      }).catch(() => {});
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [mounted, items, formData.email, formData.name, formData.phone, cartSessionId]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -165,6 +203,7 @@ export function EnquiryDrawer() {
         name: item.name,
         code: item.code || "—",
         size: item.size || "Standard",
+        color: item.color || "",
         finish: item.finish || "—",
         quantity: item.quantity || 1,
         image: item.image || "",
@@ -215,6 +254,11 @@ export function EnquiryDrawer() {
       const data = await res.json().catch(() => null);
 
       if (res.ok && data?.success) {
+        fetch("/api/v1/emails/abandoned-cart/convert", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId: cartSessionId, email: formData.email.trim() }),
+        }).catch(() => {});
         // Clear cart ONLY AFTER backend confirms success
         clearCart();
         setSuccessInfo({
@@ -394,9 +438,18 @@ export function EnquiryDrawer() {
                               <h4 className="text-sm font-serif font-bold text-[#101B38] mt-1 truncate">
                                 {item.name}
                               </h4>
-                              <p className="text-[11px] text-[#333333]/70 font-light mt-0.5">
-                                Size: <span className="font-medium text-[#101B38]">{item.size}</span>
-                              </p>
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#333333]/70 font-light mt-0.5">
+                                {item.color && (
+                                  <span>
+                                    Color: <span className="font-medium text-[#101B38]">{item.color}</span>
+                                  </span>
+                                )}
+                                {item.size && (
+                                  <span>
+                                    Size: <span className="font-medium text-[#101B38]">{item.size}</span>
+                                  </span>
+                                )}
+                              </div>
                             </div>
 
                             {/* Quantity Stepper */}

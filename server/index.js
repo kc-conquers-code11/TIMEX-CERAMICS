@@ -4,6 +4,7 @@ require("dotenv").config({ path: path.resolve(__dirname, "../.env.local") });
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 
 const app = require("./app");
+const { startAbandonedCartScheduler } = require("./services/emailAutomation.service");
 
 const PORT = process.env.BACKEND_PORT || process.env.PORT || 5001;
 
@@ -24,6 +25,7 @@ if (require.main === module) {
     console.log(` Health: http://localhost:${PORT}/api/v1/health`);
     console.log(` API Base: http://localhost:${PORT}/api/v1`);
     console.log(`=========================================`);
+    startAbandonedCartScheduler();
   });
 
   server.on("error", (err) => {

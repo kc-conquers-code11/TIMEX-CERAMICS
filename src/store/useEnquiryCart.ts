@@ -4,12 +4,13 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export interface EnquiryItem {
-  id: string; // Composite key: `${productId}-${size}`
+  id: string; // Composite key: `${productId}-${size}-${color}`
   productId: string;
   name: string;
   code: string;
   slug: string;
   size: string;
+  color?: string;
   finish: string;
   image: string;
   quantity: number;
@@ -37,7 +38,7 @@ export const useEnquiryCart = create<EnquiryCartState>()(
       isDrawerOpen: false,
 
       addItem: (item, quantity = 1) => {
-        const id = `${item.productId}-${item.size || "default"}`;
+        const id = `${item.productId}-${item.size || "default"}-${(item.color || "default").toLowerCase()}`;
         const existingIndex = get().items.findIndex((i) => i.id === id);
 
         if (existingIndex > -1) {

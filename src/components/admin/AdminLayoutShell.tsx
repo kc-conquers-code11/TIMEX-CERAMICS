@@ -23,6 +23,7 @@ import {
   BookOpen,
   Video,
   Palette,
+  Mail,
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 
@@ -123,6 +124,11 @@ export function AdminLayoutShell({ children }: { children: React.ReactNode }) {
       href: "/admin/enquiries",
       icon: Inbox,
       badge: counts.enquiries,
+    },
+    {
+      label: "Email & Campaigns",
+      href: "/admin/emails",
+      icon: Mail,
     },
     {
       label: "Watch & Choose Videos",
