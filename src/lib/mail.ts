@@ -3,7 +3,7 @@ export const TARGET_RECIPIENT_EMAIL =
   process.env.ENQUIRY_EMAIL ||
   process.env.RECIPIENT_EMAIL ||
   process.env.NEXT_PUBLIC_ENQUIRY_EMAIL ||
-  "info@timexceramic.com";
+  "timexwebsite@timexceramic.com";
 
 export interface SendInquiryEmailParams {
   type: string;

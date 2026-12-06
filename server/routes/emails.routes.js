@@ -129,15 +129,32 @@ router.get("/overview", async (req, res) => {
       const [logRows] = await pool.query("SELECT * FROM email_logs ORDER BY created_at DESC LIMIT 100");
       logs = logRows;
 
-      const [enqRows] = await pool.query("SELECT DISTINCT LOWER(email) AS email, type FROM enquiries WHERE email IS NOT NULL AND email != ''");
+      const [enqRows] = await pool.query("SELECT id, type, name, email, phone, company, message, status, page_source, details_json, created_at FROM enquiries ORDER BY created_at DESC LIMIT 100");
       const allSet = new Set();
       const tradeSet = new Set();
+      var enquiriesList = [];
       for (const r of enqRows) {
+        let parsedDetails = {};
+        try { parsedDetails = r.details_json ? JSON.parse(r.details_json) : {}; } catch (_) {}
+        enquiriesList.push({
+          id: r.id,
+          type: r.type,
+          name: r.name,
+          email: r.email,
+          phone: r.phone,
+          company: r.company,
+          message: r.message,
+          status: r.status,
+          page_source: r.page_source,
+          details: parsedDetails,
+          created_at: r.created_at,
+        });
         if (!r.email) continue;
-        allSet.add(r.email);
+        const em = String(r.email).trim().toLowerCase();
+        allSet.add(em);
         const t = String(r.type || "").toUpperCase();
         if (t.includes("ARCHITECT") || t.includes("DEALER") || t.includes("TRADE")) {
-          tradeSet.add(r.email);
+          tradeSet.add(em);
         }
       }
       audienceCounts = {
@@ -149,6 +166,7 @@ router.get("/overview", async (req, res) => {
       const store = loadFallbackStore();
       campaigns = store.email_campaigns || [];
       logs = store.email_logs || [];
+      var enquiriesList = (store.enquiries || []).slice(0, 100);
     }
 
     return res.json({
@@ -159,6 +177,7 @@ router.get("/overview", async (req, res) => {
       campaigns,
       abandonedCarts,
       logs,
+      enquiries: enquiriesList,
       audienceCounts,
     });
   } catch (err) {
@@ -395,6 +414,136 @@ router.post("/abandoned-cart/:id/send-now", async (req, res) => {
       await pool.query("UPDATE abandoned_carts SET reminder_stage = GREATEST(reminder_stage, 1) WHERE id = ?", [cart.id]);
     }
     return res.status(result.success ? 200 : 500).json(result);
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/v1/emails/enquiry-reply (Send formal Quote / Reply to customer enquiry)
+router.post("/enquiry-reply", async (req, res) => {
+  const { enquiryId, subject, message, quotedItems = [], nextStatus = "IN_PROGRESS" } = req.body || {};
+  if (!enquiryId || !message || !String(message).trim()) {
+    return res.status(400).json({ success: false, error: "Enquiry ID and reply message are required." });
+  }
+
+  try {
+    const store = loadFallbackStore();
+    let enquiry = null;
+
+    if (isMysqlConnected()) {
+      const pool = getPool();
+      const [rows] = await pool.query("SELECT * FROM enquiries WHERE id = ? LIMIT 1", [enquiryId]);
+      if (rows.length > 0) {
+        const r = rows[0];
+        let details = {};
+        try { details = r.details_json ? JSON.parse(r.details_json) : {}; } catch (_) {}
+        enquiry = { ...r, details };
+      }
+    }
+    if (!enquiry) {
+      enquiry = (store.enquiries || []).find((e) => e.id === enquiryId) || null;
+      if (enquiry && !enquiry.details && enquiry.details_json) {
+        try { enquiry.details = JSON.parse(enquiry.details_json); } catch (_) { enquiry.details = {}; }
+      }
+    }
+
+    if (!enquiry) {
+      return res.status(404).json({ success: false, error: "Enquiry not found." });
+    }
+
+    const toEmail = String(enquiry.email || "").trim();
+    if (!toEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail)) {
+      return res.status(400).json({ success: false, error: "Customer enquiry does not have a valid email address." });
+    }
+
+    const itemsList = Array.isArray(quotedItems) && quotedItems.length > 0
+      ? quotedItems
+      : Array.isArray(enquiry.details?.products)
+      ? enquiry.details.products
+      : [];
+
+    const quoteTableHtml = itemsList.length > 0 ? `
+      <div style="margin: 20px 0;">
+        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #C95745; margin-bottom: 8px;">
+          Product Quotation &amp; Specifications
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; border: 1px solid #e5e7eb;">
+          <thead>
+            <tr style="background-color: #101B38; color: #ffffff;">
+              <th style="padding: 8px 10px; text-align: left;">Product</th>
+              <th style="padding: 8px 10px; text-align: left;">Color</th>
+              <th style="padding: 8px 10px; text-align: left;">Size</th>
+              <th style="padding: 8px 10px; text-align: left;">Qty</th>
+              <th style="padding: 8px 10px; text-align: left;">Quote / Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemsList.map((it) => `
+              <tr style="border-bottom: 1px solid #e5e7eb;">
+                <td style="padding: 8px 10px; font-weight: 600; color: #101B38;">${it.name || "Tile Product"}</td>
+                <td style="padding: 8px 10px; color: #374151;">${it.color || "—"}</td>
+                <td style="padding: 8px 10px; color: #374151;">${it.size || "Standard"}</td>
+                <td style="padding: 8px 10px; font-weight: 600; color: #101B38;">${it.quantity || 1} Box(es)</td>
+                <td style="padding: 8px 10px; font-weight: 600; color: #C95745;">${it.quotePrice || it.availability || "Available on Request"}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    ` : "";
+
+    const formattedMsg = String(message).trim().replace(/\n/g, "<br>");
+    const finalSubject = String(subject || `Quotation & Response for Your Enquiry (${enquiry.id}) — Timex Ceramic`).trim();
+
+    const html = renderBrandedEmailHtml({
+      heading: `Response to Your Enquiry (${enquiry.id})`,
+      preheader: finalSubject,
+      bodyHtml: `<p>Dear ${enquiry.name || "Valued Client"},</p><p>${formattedMsg}</p>${quoteTableHtml}`,
+      ctaText: "Explore More Collections",
+      ctaUrl: "https://www.timexceramic.com/collections",
+      recipientEmail: toEmail,
+      name: enquiry.name || "Valued Client",
+    });
+
+    const result = await sendAutomatedEmail({
+      to: toEmail,
+      subject: finalSubject,
+      html,
+      emailType: "enquiry_reply",
+    });
+
+    if (!result.success) {
+      return res.status(500).json({ success: false, error: result.error || "Failed to send reply email." });
+    }
+
+    const replyRecord = {
+      id: `rep-${Date.now()}`,
+      subject: finalSubject,
+      message: String(message).trim(),
+      quotedItems: itemsList,
+      sentAt: new Date().toISOString(),
+    };
+
+    const updatedDetails = {
+      ...(enquiry.details || {}),
+      replies: [replyRecord, ...(Array.isArray(enquiry.details?.replies) ? enquiry.details.replies : [])],
+    };
+    const updatedDetailsJson = JSON.stringify(updatedDetails);
+    const validStatus = ["PENDING", "IN_PROGRESS", "RESOLVED"].includes(nextStatus) ? nextStatus : "IN_PROGRESS";
+
+    if (isMysqlConnected()) {
+      const pool = getPool();
+      await pool.query("UPDATE enquiries SET status = ?, details_json = ? WHERE id = ?", [validStatus, updatedDetailsJson, enquiryId]);
+    }
+    const targetStore = (store.enquiries || []).find((e) => e.id === enquiryId);
+    if (targetStore) {
+      targetStore.status = validStatus;
+      targetStore.details = updatedDetails;
+      targetStore.details_json = updatedDetailsJson;
+      saveFallbackStore(store);
+    }
+
+    return res.json({ success: true, reply: replyRecord, status: validStatus, details: updatedDetails });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }

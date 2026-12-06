@@ -6,7 +6,7 @@ function getAdminEmail() {
     process.env.ADMIN_NOTIFICATION_EMAIL ||
     process.env.ENQUIRY_EMAIL ||
     process.env.RECIPIENT_EMAIL ||
-    "info@timexceramic.com"
+    "timexwebsite@timexceramic.com"
   );
 }
 

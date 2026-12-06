@@ -15,6 +15,7 @@ import {
   Calendar,
   Eye,
 } from "lucide-react";
+import { EnquiryReplyBox } from "./EnquiryReplyBox";
 
 const API_BASE = "/api/v1";
 
@@ -230,6 +231,19 @@ export function EnquiriesManagerClient() {
                 </div>
               </div>
             )}
+
+            <EnquiryReplyBox
+              enquiry={selectedEnquiry}
+              onReplySuccess={({ status, details }) => {
+                setEnquiries((prev) =>
+                  prev.map((item) =>
+                    item.id === selectedEnquiry.id ? { ...item, status: status as any, details } : item
+                  )
+                );
+                setSelectedEnquiry((prev) => (prev ? { ...prev, status: status as any, details } : prev));
+                showToast(`Reply sent to ${selectedEnquiry.email}`);
+              }}
+            />
 
             <div className="flex items-center justify-between pt-2 border-t border-white/5">
               <div className="flex items-center gap-2">

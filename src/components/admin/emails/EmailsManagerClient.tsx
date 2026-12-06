@@ -15,7 +15,9 @@ import {
   Save,
   Sparkles,
   Server,
+  Inbox,
 } from "lucide-react";
+import { EnquiryReplyBox } from "../EnquiryReplyBox";
 
 const API_BASE = "/api/v1/emails";
 
@@ -34,7 +36,7 @@ interface EmailTemplate {
 }
 
 export function EmailsManagerClient() {
-  const [activeTab, setActiveTab] = useState<"campaign" | "templates" | "abandoned" | "logs">("campaign");
+  const [activeTab, setActiveTab] = useState<"enquiries" | "campaign" | "templates" | "abandoned" | "logs">("enquiries");
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ msg: string; type: "ok" | "err" } | null>(null);
 
@@ -51,6 +53,8 @@ export function EmailsManagerClient() {
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [abandonedCarts, setAbandonedCarts] = useState<any[]>([]);
   const [logs, setLogs] = useState<any[]>([]);
+  const [enquiries, setEnquiries] = useState<any[]>([]);
+  const [selectedEnquiry, setSelectedEnquiry] = useState<any | null>(null);
   const [audienceCounts, setAudienceCounts] = useState({ all_leads: 0, architects_dealers: 0, abandoned_carts: 0 });
 
   // Campaign composer state
@@ -96,6 +100,12 @@ export function EmailsManagerClient() {
         setCampaigns(data.campaigns || []);
         setAbandonedCarts(data.abandonedCarts || []);
         setLogs(data.logs || []);
+        if (Array.isArray(data.enquiries)) {
+          setEnquiries(data.enquiries);
+          if (!selectedEnquiry && data.enquiries.length > 0) {
+            setSelectedEnquiry(data.enquiries[0]);
+          }
+        }
         if (data.audienceCounts) setAudienceCounts(data.audienceCounts);
 
         if (!selectedTemplateId && tpls.length > 0) {
@@ -325,6 +335,7 @@ export function EmailsManagerClient() {
       {/* Tabs */}
       <div className="flex flex-wrap gap-2">
         {[
+          { id: "enquiries", label: `Enquiry Quotes (${enquiries.length})`, icon: Inbox },
           { id: "campaign", label: "Send Campaign", icon: Send },
           { id: "templates", label: `Templates (${templates.length})`, icon: FileText },
           { id: "abandoned", label: `Abandoned Carts (${abandonedCarts.filter((c) => c.status === "active").length})`, icon: ShoppingBag },
@@ -348,6 +359,117 @@ export function EmailsManagerClient() {
           );
         })}
       </div>
+
+      {/* TAB 0: ENQUIRY INBOX & QUOTES */}
+      {activeTab === "enquiries" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="bg-[#0d1424] border border-white/10 rounded-2xl p-4 space-y-2 max-h-[680px] overflow-y-auto">
+            <h3 className="text-xs font-bold text-gray-300 uppercase tracking-wider mb-2">
+              Customer Enquiries ({enquiries.length})
+            </h3>
+            {enquiries.length === 0 ? (
+              <p className="text-xs text-gray-500">No enquiries received yet.</p>
+            ) : (
+              enquiries.map((enq) => {
+                const prods = Array.isArray(enq.details?.products) ? enq.details.products : [];
+                const active = selectedEnquiry?.id === enq.id;
+                return (
+                  <button
+                    key={enq.id}
+                    onClick={() => setSelectedEnquiry(enq)}
+                    className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                      active
+                        ? "bg-[#c5a880]/15 border-[#c5a880]/40 text-white"
+                        : "bg-[#111827] border-white/5 text-gray-300 hover:bg-white/5"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold truncate">{enq.name}</span>
+                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-white/10 text-[#c5a880]">
+                        {enq.status}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-mono text-gray-400 truncate mt-0.5">{enq.email}</p>
+                    <p className="text-[10px] text-gray-500 mt-1">
+                      {prods.length > 0 ? `${prods.length} Product(s) • ` : ""}
+                      {new Date(enq.created_at).toLocaleDateString()}
+                    </p>
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          <div className="lg:col-span-2 bg-[#0d1424] border border-white/10 rounded-2xl p-6 space-y-4">
+            {!selectedEnquiry ? (
+              <p className="text-xs text-gray-500">Select an enquiry on the left to view selected tiles and send a quote or reply.</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#c5a880]">
+                      {selectedEnquiry.type || "ENQUIRY"} • {selectedEnquiry.id}
+                    </span>
+                    <h2 className="text-lg font-serif font-bold text-white">{selectedEnquiry.name}</h2>
+                    <p className="text-xs text-gray-400 font-mono">
+                      {selectedEnquiry.email} • {selectedEnquiry.phone}
+                      {selectedEnquiry.company ? ` • ${selectedEnquiry.company}` : ""}
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase bg-white/10 text-[#c5a880]">
+                    {selectedEnquiry.status}
+                  </span>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-[#111827] border border-white/5 text-xs text-gray-300">
+                  <span className="text-[10px] uppercase text-gray-500 font-bold block mb-1">Customer Message</span>
+                  {selectedEnquiry.message || "No message provided."}
+                </div>
+
+                {Array.isArray(selectedEnquiry.details?.products) && selectedEnquiry.details.products.length > 0 && (
+                  <div className="space-y-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#c5a880]">
+                      Selected Tiles ({selectedEnquiry.details.products.length})
+                    </span>
+                    <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                      {selectedEnquiry.details.products.map((p: any, idx: number) => (
+                        <div key={idx} className="flex items-center gap-3 p-2.5 rounded-xl bg-[#111827] border border-white/5">
+                          {p.image && (
+                            <img src={p.image} alt={p.name} className="w-11 h-11 rounded-lg object-cover border border-white/10 shrink-0" />
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-white truncate">{p.name}</p>
+                            <div className="flex flex-wrap gap-2 mt-1 text-[11px] text-gray-300">
+                              {p.color && <span>Color: <strong className="text-white">{p.color}</strong></span>}
+                              {p.size && <span>Size: <strong className="text-white">{p.size}</strong></span>}
+                              {p.finish && p.finish !== "—" && <span>Finish: <strong className="text-white">{p.finish}</strong></span>}
+                              <span className="text-[#c5a880] font-bold">Qty: {p.quantity || 1} Box(es)</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <EnquiryReplyBox
+                  enquiry={selectedEnquiry}
+                  onReplySuccess={({ status, details }) => {
+                    setEnquiries((prev) =>
+                      prev.map((item) =>
+                        item.id === selectedEnquiry.id ? { ...item, status, details } : item
+                      )
+                    );
+                    setSelectedEnquiry((prev: any) => (prev ? { ...prev, status, details } : prev));
+                    showToast(`Quote / Reply sent to ${selectedEnquiry.email}!`);
+                    fetchOverview();
+                  }}
+                />
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* TAB 1: SEND CAMPAIGN */}
       {activeTab === "campaign" && (
