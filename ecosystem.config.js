@@ -12,9 +12,9 @@ module.exports = {
         "NODE_ENV": "production",
         "BACKEND_PORT": 5001,
         "PORT": 5001,
-        "ADMIN_NOTIFICATION_EMAIL": "info@timexceramic.com",
-        "ENQUIRY_EMAIL": "info@timexceramic.com",
-        "RECIPIENT_EMAIL": "info@timexceramic.com"
+        "ADMIN_NOTIFICATION_EMAIL": "timexwebsite@timexceramic.com",
+        "ENQUIRY_EMAIL": "timexwebsite@timexceramic.com",
+        "RECIPIENT_EMAIL": "timexwebsite@timexceramic.com"
       }
     },
     {
