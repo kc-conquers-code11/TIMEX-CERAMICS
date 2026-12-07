@@ -52792,5 +52792,72 @@
       "isActive": true,
       "displayOrder": 18
     }
+  ],
+  "email_templates": [
+    {
+      "id": "tpl-abandoned-1",
+      "slug": "abandoned-cart-stage-1",
+      "name": "Abandoned Basket — Reminder 1 (1 Hour)",
+      "category": "abandoned_cart",
+      "subject": "You left curated tiles in your Timex Ceramic Enquiry Basket",
+      "preheader": "Your selected tile sizes & colours are saved and ready.",
+      "heading": "Your Timex Tile Selection Is Waiting",
+      "bodyHtml": "<p>Hello {{name}},</p><p>We noticed you added these architectural tile surfaces to your Timex Ceramic Enquiry Basket. Our team is ready to share pricing, availability, and sample dispatch details whenever you are ready.</p>",
+      "ctaText": "Complete Your Enquiry",
+      "ctaUrl": "https://www.timexceramic.com/world-of-tiles",
+      "isActive": true
+    },
+    {
+      "id": "tpl-abandoned-2",
+      "slug": "abandoned-cart-stage-2",
+      "name": "Abandoned Basket — Reminder 2 (24 Hours)",
+      "category": "abandoned_cart",
+      "subject": "Still planning your space? Request free guidance on your saved tiles",
+      "preheader": "Talk to our tile specialists or request physical samples.",
+      "heading": "Need Samples or Project Pricing?",
+      "bodyHtml": "<p>Hello {{name}},</p><p>Your curated Timex Ceramic tile list is still saved for you. Whether you are designing a residential bathroom, kitchen, or commercial facade, our surface experts can help with box calculations and sample dispatch.</p>",
+      "ctaText": "View Saved Tiles & Enquire",
+      "ctaUrl": "https://www.timexceramic.com/world-of-tiles",
+      "isActive": true
+    },
+    {
+      "id": "tpl-abandoned-3",
+      "slug": "abandoned-cart-stage-3",
+      "name": "Abandoned Basket — Final Reminder (72 Hours)",
+      "category": "abandoned_cart",
+      "subject": "Final reminder: Your Timex Ceramic tile enquiry basket",
+      "preheader": "Last check-in regarding your selected surfaces.",
+      "heading": "Final Reminder for Your Tile Selection",
+      "bodyHtml": "<p>Hello {{name}},</p><p>This is a gentle final reminder about the tiles you selected on Timex Ceramic. Submit your enquiry anytime to receive priority trade quotes and stock confirmation from our Mumbai showroom team.</p>",
+      "ctaText": "Return to Timex Ceramic",
+      "ctaUrl": "https://www.timexceramic.com/contact",
+      "isActive": true
+    },
+    {
+      "id": "tpl-promo-new-arrivals",
+      "slug": "promo-new-arrivals",
+      "name": "Promotional — New Arrivals Showcase",
+      "category": "promotional",
+      "subject": "New Arrivals: Designer European & Porcelain Tiles | Timex Ceramic",
+      "preheader": "Explore our newest textured, marble, and subway surfaces.",
+      "heading": "Discover Our Latest Tile Collections",
+      "bodyHtml": "<p>Hello {{name}},</p><p>Elevate your upcoming projects with Timex Ceramic's newest imported porcelain, fluted subway, and natural stone-look collections. Browse high-resolution room ambiences and request samples directly online.</p>",
+      "ctaText": "Explore New Arrivals",
+      "ctaUrl": "https://www.timexceramic.com/world-of-tiles?filter=new-arrivals",
+      "isActive": true
+    },
+    {
+      "id": "tpl-promo-trade",
+      "slug": "promo-trade-architect",
+      "name": "Promotional — Architects & Trade Exclusive",
+      "category": "promotional",
+      "subject": "Exclusive Trade Support & Sample Dispatch | Timex Ceramic",
+      "preheader": "Dedicated assistance for architects, interior designers, and dealers.",
+      "heading": "Dedicated Trade & Architect Support",
+      "bodyHtml": "<p>Hello {{name}},</p><p>Planning an upcoming residential, hospitality, or commercial project? Timex Ceramic offers curated sample kits, custom catalogue PDFs, and priority dispatch across India.</p>",
+      "ctaText": "Visit Architect Studio",
+      "ctaUrl": "https://www.timexceramic.com/architect-portal",
+      "isActive": true
+    }
   ]
 }
