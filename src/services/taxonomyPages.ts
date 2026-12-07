@@ -180,6 +180,42 @@ export async function resolveTaxonomyPageServerAsync(
     }
   }
 
+  // Fallback check: dynamic colors added via Admin Colors Manager (MySQL colors table + store.colors)
+  if (isColorRoute || cleanSlug.endsWith("-color")) {
+    const targetColorSlug = strippedColorSlug.toLowerCase().trim();
+    const dbColors = await queryMysqlSafe(
+      `SELECT id, name, slug, hex, is_active
+       FROM colors
+       WHERE (is_active IS NULL OR is_active = TRUE)
+         AND (LOWER(slug) = ? OR LOWER(REPLACE(name, ' ', '-')) = ?)
+       LIMIT 1`,
+      [targetColorSlug, targetColorSlug]
+    );
+    const storeColors: any[] = Array.isArray(store.colors) ? store.colors : [];
+    const matchedStoreColor = storeColors.find((c) => {
+      if (!c || c.isActive === false) return false;
+      const cSlug = String(c.slug || c.name || "").toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/-color$/, "");
+      return cSlug === targetColorSlug;
+    });
+    const matchedColor = (dbColors && dbColors[0]) || matchedStoreColor || null;
+    if (matchedColor && matchedColor.name) {
+      const cName = String(matchedColor.name).trim();
+      return {
+        status: "found",
+        sectionKey: "color",
+        filterKey: "color",
+        filterValue: cName,
+        primaryGroupId: "color",
+        pageTitle: `${cName} Color Tiles`,
+        pageDescription: `Explore Timex Ceramic's curated ${cName} color tile collection engineered with Italian ceramic craftsmanship.`,
+        pageEyebrow: "CHROMATIC PALETTE",
+        pagePath: `/${targetColorSlug}-color`,
+        slug: `${targetColorSlug}-color`,
+        hexCode: matchedColor.hex || matchedColor.hexCode || "",
+      };
+    }
+  }
+
   // Fallback check: static NAVIGATION_FILTER_GROUPS
   if (!isColorRoute) {
     const staticInfo = getFilterRouteInfo(cleanSlug);
