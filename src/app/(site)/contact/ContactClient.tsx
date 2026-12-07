@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Reveal } from "@/components/animations/Reveal";
-import { Mail, Phone, MapPin, Clock, Check, AlertCircle } from "lucide-react";
+import { Mail, Phone, Printer, MapPin, Clock, Check, AlertCircle } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -31,56 +31,79 @@ export function ContactClient() {
   const [success, setSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const officeInfo: {
+  const addressInfo = {
+    icon: <MapPin className="w-4 h-4 text-[#C95745]" />,
+    title: "Address",
+    detail: (
+      <>
+        402, Pratik Avenue, Opp. Shiv Sagar Rest., Nehru Road,
+        <br />
+        Vile Parle (E), Mumbai - 400 057, India
+      </>
+    ),
+  };
+
+  const phoneFaxItems: {
     icon: React.ReactNode;
     title: string;
     detail: React.ReactNode;
   }[] = [
     {
-      icon: <MapPin className="w-5 h-5 text-[#C95745]" />,
-      title: "Corporate Address",
-      detail:
-        "402, Pratik Avenue, Opp. Shiv Sagar Rest., Nehru Road, Vile Parle (E), Mumbai - 400 057, India",
-    },
-    {
-      icon: <Phone className="w-5 h-5 text-[#C95745]" />,
-      title: "Call Inquiries",
-      detail: (
-        <>
-          <a
-            href="tel:+912226122960"
-            className="hover:text-[#C95745] transition-colors"
-          >
-            +91 - 22 - 2612 2960
-          </a>
-          <br />
-          <a
-            href="tel:+919820045678"
-            className="hover:text-[#C95745] transition-colors"
-          >
-            +91 - 98200 45678
-          </a>
-        </>
-      ),
-    },
-    {
-      icon: <Mail className="w-5 h-5 text-[#C95745]" />,
-      title: "Email Address",
+      icon: <Phone className="w-4 h-4 text-[#C95745]" />,
+      title: "Call",
       detail: (
         <a
-          href="mailto:info@timexceramic.com"
-          className="hover:text-[#C95745] transition-colors"
+          href="tel:+912226122960"
+          className="hover:text-[#C95745] transition-colors whitespace-nowrap"
         >
-          info@timexceramic.com
+          +91 - 22 - 2612 2960
         </a>
       ),
     },
     {
-      icon: <Clock className="w-5 h-5 text-[#C95745]" />,
-      title: "Showroom Hours",
-      detail: "Mon - Sat: 10:00 AM to 7:00 PM (Sunday Closed)",
+      icon: <Printer className="w-4 h-4 text-[#C95745]" />,
+      title: "Fax",
+      detail: (
+        <span
+          className="hover:text-[#C95745] transition-colors whitespace-nowrap"
+        >
+          +91 - 22 - 2612 2930
+        </span>
+      ),
     },
   ];
+
+  const emailInfo = {
+    icon: <Mail className="w-4 h-4 text-[#C95745]" />,
+    title: "Email",
+    detail: (
+      <a
+        href="mailto:info@timexceramic.com"
+        className="hover:text-[#C95745] transition-colors"
+      >
+        info@timexceramic.com
+      </a>
+    ),
+  };
+
+  const renderContactItem = (
+    info: { icon: React.ReactNode; title: string; detail: React.ReactNode },
+    extraClassName = ""
+  ) => (
+    <div key={info.title} className={extraClassName}>
+      <div className="flex items-center gap-2.5">
+        <div className="p-2 bg-[#EDEAE4] rounded-[2px] w-fit shrink-0">
+          {info.icon}
+        </div>
+        <h4 className="font-serif text-base font-bold text-[#101B38] leading-snug">
+          {info.title}
+        </h4>
+      </div>
+      <div className="text-sm text-[#333333]/70 font-light leading-relaxed mt-1.5">
+        {info.detail}
+      </div>
+    </div>
+  );
 
   const handleBlur = (field: string) => {
     const errors = { ...fieldErrors };
@@ -158,49 +181,74 @@ export function ContactClient() {
       {/* Header section */}
       <section className="py-20 md:py-28 relative z-10 bg-[#EDEAE4] border-b border-[#DED9D0]">
         <div className="max-w-5xl mx-auto px-6 text-center space-y-4">
-          <span className="text-[10px] tracking-[0.3em] text-[#C95745] font-semibold uppercase block">Connect With Us</span>
-          <h1 className="font-serif text-4xl md:text-6xl font-bold text-[#101B38] leading-tight tracking-tight">Contact Us</h1>
+          <span className="text-[10px] tracking-[0.3em] text-[#C95745] font-semibold uppercase block">CONNECT WITH TIMEX CERAMIC</span>
+          <h1 className="font-serif text-[45px] font-bold text-[#101B38] leading-tight tracking-tight">Contact Us</h1>
+          <p className="text-base md:text-lg text-[#333333]/80 font-light leading-relaxed">
+              Explore Premium Imported Tiles in Mumbai
+            </p>
           <div className="w-16 h-[2px] bg-[#C95745] mx-auto my-4" />
           <p className="text-sm md:text-base text-[#333333]/80 font-light max-w-2xl mx-auto leading-relaxed">
-            Reach out to our project consultation team to request physical tile samples, get wholesale price sheets, or resolve technical specs.
+            Looking for designer imported tiles for your next project? Connect with Timex Ceramic to explore premium ceramic and porcelain tile collections, request product information and discuss your residential or commercial requirements.
           </p>
         </div>
       </section>
 
       {/* Grid section */}
-      <section className="py-24 max-w-6xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-24 items-start relative z-10">
-        {/* Contact Coordinates */}
-        <Reveal direction="left" className="space-y-10">
-          <div className="space-y-4">
-            <span className="text-[10px] tracking-[0.25em] text-[#C95745] font-semibold uppercase block">Visit Showrooms</span>
-            <h2 className="font-serif text-3xl md:text-4xl font-bold tracking-tight text-[#101B38]">Timex Ceramic HQ</h2>
+      <section className="py-14 md:py-20 max-w-6xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-start lg:items-stretch relative z-10">
+        {/* Left Column: Contact Information & Location Map */}
+        <Reveal direction="left" className="min-w-0 flex flex-col gap-5 lg:h-full">
+          <div className="space-y-2">
+            <span className="text-[10px] tracking-[0.25em] text-[#C95745] font-semibold uppercase block">Discover Timex Ceramic</span>
+            <h2 className="font-serif text-2xl font-bold tracking-tight text-[#101B38]">Let's Connect. Let's Create.</h2>
             <p className="text-sm text-[#333333]/80 font-light leading-relaxed">
-              Located in the heart of Mumbai, our head office houses an extensive selection of porcelain tile boards, mosaics, and bathware concepts. Contact us to schedule an appointment.
+              Looking for premium imported tiles in Mumbai? Connect with <span className="text-[#C95745]">Timex Ceramic.</span>
             </p>
           </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {officeInfo.map((info) => (
-              <Card key={info.title} className="p-8 bg-[#FCFBF8] border border-[#DED9D0] rounded-[2px] shadow-xs flex flex-col justify-between min-h-[200px] hover:border-[#101B38]/30 transition-all">
-                <div className="space-y-4">
-                  <div className="p-3 bg-[#EDEAE4] rounded-[2px] w-fit">
-                    {info.icon}
-                  </div>
-                  <h4 className="font-serif text-base font-bold text-[#101B38]">{info.title}</h4>
+
+          <div className="flex flex-col gap-3.5">
+            <Card className="p-4 bg-[#FCFBF8] border border-[#DED9D0] rounded-[2px] shadow-xs flex flex-col justify-start hover:border-[#101B38]/30 transition-all">
+              {renderContactItem(addressInfo)}
+            </Card>
+            <Card className="p-4 bg-[#FCFBF8] border border-[#DED9D0] rounded-[2px] shadow-xs hover:border-[#101B38]/30 transition-all">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-0">
+                <div className="flex flex-col gap-4 sm:pr-6">
+                  {phoneFaxItems.map((item) => renderContactItem(item))}
                 </div>
-                <div className="text-xs text-[#333333]/70 font-light leading-relaxed mt-4">{info.detail}</div>
-              </Card>
-            ))}
+                <div className="border-t border-[#DED9D0] pt-4 sm:border-t-0 sm:pt-0 sm:border-l sm:pl-6 flex flex-col justify-start">
+                  {renderContactItem(emailInfo)}
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          {/* Left-Column Embedded Google Map */}
+          <div
+            aria-label="Timex Ceramic Location Map"
+            className="w-full bg-[#FCFBF8] border border-[#DED9D0] shadow-xs rounded-[2px] overflow-hidden lg:flex-1 flex flex-col"
+          >
+            <iframe
+              title="Timex Ceramic Location Map"
+              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3769.98!2d72.8461817!3d19.098663!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3be7c9b3e533a15f%3A0x187d9dba2b1a4f6b!2sTimex%20Ceramic!5e0!3m2!1sen!2sin!4v1700000000000!5m2!1sen!2sin"
+              loading="lazy"
+              allowFullScreen
+              referrerPolicy="no-referrer-when-downgrade"
+              className="w-full h-[240px] sm:h-[260px] lg:h-full lg:min-h-[210px] border-0 block"
+            />
           </div>
         </Reveal>
 
-        {/* Contact Form */}
-        <Reveal direction="right">
-          <Card className="p-8 md:p-12 bg-[#FCFBF8] border border-[#DED9D0] shadow-xs rounded-[2px] relative overflow-hidden">
-            <h3 className="font-serif text-2xl font-bold text-[#101B38] mb-8 tracking-tight">Send an Inquiry</h3>
+        {/* Right Column: Contact Form */}
+        <Reveal direction="right" className="min-w-0 lg:flex lg:flex-col lg:h-full">
+          <Card className="p-6 md:p-8 bg-[#FCFBF8] border border-[#DED9D0] shadow-xs rounded-[2px] relative overflow-hidden lg:flex-1 lg:flex lg:flex-col">
+            <div className="mb-6 space-y-2 text-left">
+              <h3 className="font-serif text-2xl font-bold tracking-tight text-[#101B38]">Discuss Your Project With Us</h3>
+              <p className="text-sm text-[#333333]/80 font-light leading-relaxed">
+                Looking for the right tiles for your project? Share your requirements and our team will help you explore suitable collections.
+              </p>
+            </div>
 
             {success ? (
-              <div className="py-12 text-center space-y-4">
+              <div className="py-12 lg:my-auto text-center space-y-4">
                 <div className="w-16 h-16 bg-[#EDEAE4] text-[#101B38] rounded-[2px] flex items-center justify-center mx-auto">
                   <Check className="w-8 h-8 text-[#101B38]" />
                 </div>
@@ -216,7 +264,7 @@ export function ContactClient() {
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+              <form onSubmit={handleSubmit} className="space-y-5 lg:flex-1 lg:flex lg:flex-col" noValidate>
                 {/* Honeypot field for bot protection */}
                 <input
                   type="text"
@@ -235,7 +283,7 @@ export function ContactClient() {
                     <span>{errorMsg}</span>
                   </div>
                 )}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <Input
                     label="Your Name *"
                     placeholder="John Doe"
@@ -260,7 +308,7 @@ export function ContactClient() {
                     className="focus:border-[#101B38] focus:ring-[#101B38]/30 rounded-[2px]"
                   />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <Input
                     label="Phone Number *"
                     type="tel"
@@ -289,16 +337,18 @@ export function ContactClient() {
                     ]}
                   />
                 </div>
-                <Input
-                  label="Your Message *"
-                  textarea
-                  rows={4}
-                  placeholder="Detail your project dimensions, looks required, and sample requirements..."
-                  required
-                  value={formData.message}
-                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                  className="focus:border-[#101B38] focus:ring-[#101B38]/30 rounded-[2px]"
-                />
+                <div className="lg:flex-1 lg:flex lg:flex-col [&>div]:lg:flex-1 [&>div]:lg:flex [&>div]:lg:flex-col">
+                  <Input
+                    label="Your Message *"
+                    textarea
+                    rows={5}
+                    placeholder="Detail your project dimensions, looks required, and sample requirements..."
+                    required
+                    value={formData.message}
+                    onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                    className="focus:border-[#101B38] focus:ring-[#101B38]/30 rounded-[2px] lg:flex-1 lg:min-h-[120px]"
+                  />
+                </div>
                 <Button
                   type="submit"
                   disabled={loading}

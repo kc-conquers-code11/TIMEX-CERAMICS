@@ -59,7 +59,7 @@ export function Footer() {
 
               {/* Instagram */}
               <a
-                href="https://www.instagram.com/timexceramic"
+                href="https://www.instagram.com/timexceramic_"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
@@ -69,19 +69,6 @@ export function Footer() {
                   <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
                   <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
                   <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-                </svg>
-              </a>
-
-              {/* LinkedIn */}
-              <a
-                href="https://www.linkedin.com/company/timex-ceramic"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="LinkedIn"
-                className="w-8 h-8 rounded-[2px] border border-white/20 text-[#EDEAE4] hover:bg-[#C95745] hover:border-[#C95745] hover:text-[#FCFBF8] flex items-center justify-center transition-all duration-300"
-              >
-                <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                  <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.779-1.75-1.75s.784-1.75 1.75-1.75 1.75.779 1.75 1.75-.784 1.75-1.75 1.75zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
                 </svg>
               </a>
 
@@ -138,7 +125,7 @@ export function Footer() {
                 <li>
                   <Link href="/product-category/texture" className="hover:text-[#C95745] transition-colors flex items-center space-x-1">
                     <span>Texture</span>
-                    <span className="bg-[#C95745] text-[#FCFBF8] text-[8px] font-bold px-1 rounded-[2px] uppercase">NEW</span>
+                    {/* <span className="bg-[#C95745] text-[#FCFBF8] text-[8px] font-bold px-1 rounded-[2px] uppercase">NEW</span> */}
                   </Link>
                 </li>
                 <li><Link href="/product-category/colorful" className="hover:text-[#C95745] transition-colors">Colorful</Link></li>
@@ -196,7 +183,7 @@ export function Footer() {
               <li>
                 <Link href="/watch-and-choose" className="hover:text-[#C95745] transition-colors flex items-center gap-1.5">
                   <span>Watch &amp; Choose</span>
-                  <span className="bg-[#C95745] text-white text-[8px] font-bold px-1 rounded-[2px] uppercase">VIDEOS</span>
+                  {/* <span className="bg-[#C95745] text-white text-[8px] font-bold px-1 rounded-[2px] uppercase">VIDEOS</span> */}
                 </Link>
               </li>
               <li>

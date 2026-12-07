@@ -1194,6 +1194,20 @@ async function initSchemaAndSeed(dbPool) {
       await dbPool.query("ALTER TABLE products ADD COLUMN extra_specs_json LONGTEXT NULL");
     } catch (_) {}
 
+    // Alter migrations for categories table
+    try {
+      await dbPool.query("ALTER TABLE categories ADD COLUMN url VARCHAR(255) NULL");
+    } catch (_) {}
+    try {
+      await dbPool.query("ALTER TABLE categories ADD COLUMN robots_index BOOLEAN NOT NULL DEFAULT TRUE");
+    } catch (_) {}
+    try {
+      await dbPool.query("ALTER TABLE categories ADD COLUMN robots_follow BOOLEAN NOT NULL DEFAULT TRUE");
+    } catch (_) {}
+    try {
+      await dbPool.query("ALTER TABLE categories ADD COLUMN secondary_keywords TEXT NULL");
+    } catch (_) {}
+
     // Check and seed initial products if table is empty
     const [prodRows] = await dbPool.query("SELECT COUNT(*) AS count FROM products");
     if (prodRows[0].count === 0) {

@@ -3,7 +3,7 @@ import { getSpaceBySlug, getProductsForSpace, generateSpaceMetadata } from "@/se
 import { Suspense } from "react";
 import { SpaceTilesPage } from "@/components/space/SpaceTilesPage";
 
-export const revalidate = 10;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata() {
   return generateSpaceMetadata("bedroom-tiles");

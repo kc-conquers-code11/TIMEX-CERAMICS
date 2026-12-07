@@ -5,16 +5,18 @@ import { getProducts } from "@/services/product";
 import { SpaceTilesPage } from "@/components/space/SpaceTilesPage";
 import { ProductListContainer } from "@/components/product/ProductListContainer";
 import {
-  getFilterRouteInfo,
   NAVIGATION_FILTER_GROUPS,
 } from "@/data/navigationFilters";
+import { getCategoryByUrl } from "@/services/categories";
+import { resolveTaxonomyPageServerAsync } from "@/services/taxonomyPages";
+import { getSeoMetadata, buildPageMetadata, hasValidSchemaPayload } from "@/services/seo";
 
 interface PageProps {
   params: Promise<{ spaceSlug: string }>;
 }
 
+export const dynamic = "force-dynamic";
 export const dynamicParams = true;
-export const revalidate = 10;
 
 const EXISTING_STATIC_SLUGS = new Set([
   "bathroom-tiles",
@@ -92,36 +94,29 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return {};
   }
 
+  // 0. Check if route matches a custom Product Category URL edited in Admin
+  const customCat = getCategoryByUrl(`/${spaceSlug}`);
+  if (customCat) {
+    const seo = await getSeoMetadata(`/${spaceSlug}`);
+    return buildPageMetadata(seo);
+  }
+
+  // Resolve taxonomy pages (checking deletions & dynamic additions)
+  const taxResolved = await resolveTaxonomyPageServerAsync(`/${spaceSlug}`);
+  if (taxResolved.status === "deleted") {
+    return {};
+  }
+
   // 1. Check if this slug matches a space
   const space = await getSpaceBySlug(spaceSlug);
   if (space) {
     return generateSpaceMetadata(spaceSlug);
   }
 
-  // 2. Check if this slug matches a filter landing route
-  const filterInfo = getFilterRouteInfo(spaceSlug);
-  if (filterInfo && filterInfo.group.id !== "space") {
-    const title = `${filterInfo.pageTitle} | Timex Ceramic`;
-    const description = filterInfo.pageDescription;
-    const canonical = filterInfo.canonicalUrl;
-    return {
-      title,
-      description,
-      alternates: {
-        canonical,
-      },
-      openGraph: {
-        title,
-        description,
-        url: canonical,
-        type: "website",
-      },
-      twitter: {
-        card: "summary_large_image",
-        title,
-        description,
-      },
-    };
+  // 2. Check if this slug matches any managed or static taxonomy/filter landing route
+  if (taxResolved.status === "found") {
+    const seo = await getSeoMetadata(`/${spaceSlug}`);
+    return buildPageMetadata(seo);
   }
 
   return {};
@@ -135,34 +130,105 @@ export default async function DynamicSpaceOrFilterPage({ params }: PageProps) {
     notFound();
   }
 
+  // 0. Custom Product Category URL (e.g. edited URL in Product Categories Admin)
+  const customCat = getCategoryByUrl(`/${spaceSlug}`);
+  if (customCat && customCat.status !== "draft") {
+    const [allProducts, pageSeo] = await Promise.all([
+      getProducts(),
+      getSeoMetadata(`/${spaceSlug}`),
+    ]);
+    const hasCustomSchema = hasValidSchemaPayload(pageSeo.schemaData);
+    const fallbackSchema = {
+      "@context": "https://schema.org",
+      "@type": pageSeo.schemaType || "CollectionPage",
+      name: pageSeo.title || `${customCat.name} Tiles`,
+      description: pageSeo.description || customCat.description,
+      url: pageSeo.canonicalUrl,
+    };
+    return (
+      <div className="bg-[#F7F5F0] min-h-screen">
+        {!hasCustomSchema && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(fallbackSchema) }}
+          />
+        )}
+        <Suspense fallback={<div className="min-h-screen bg-[#F7F5F0]" />}>
+          <ProductListContainer
+            initialProducts={allProducts}
+            primaryFilterGroup="category"
+            initialFilter={{
+              key: "category",
+              value: customCat.slug,
+            }}
+            pageTitle={`${customCat.name} Tiles`}
+            pageDescription={customCat.description || `Explore ${customCat.name} curated architectural surfaces.`}
+            pageEyebrow="CURATED COLLECTION"
+            basePath={`/${spaceSlug}`}
+          />
+        </Suspense>
+      </div>
+    );
+  }
+
+  // Resolve taxonomy/filter route + deletion guard
+  const taxResolved = await resolveTaxonomyPageServerAsync(`/${spaceSlug}`);
+  if (taxResolved.status === "deleted") {
+    notFound();
+  }
+
   // 1. Check Space Route (e.g. featured-wall-tiles or dynamic spaces)
   const space = await getSpaceBySlug(spaceSlug);
   if (space) {
     const products = await getProductsForSpace(space);
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#F7F5F0]" />}>
-        <SpaceTilesPage space={space} initialProducts={products} />
+        <SpaceTilesPage
+          space={space}
+          initialProducts={products}
+          pageTitleOverride={taxResolved.status === "found" ? taxResolved.pageTitle : undefined}
+          pageDescriptionOverride={taxResolved.status === "found" ? taxResolved.pageDescription : undefined}
+          pageEyebrowOverride={taxResolved.status === "found" ? taxResolved.pageEyebrow : undefined}
+          bodyContent={taxResolved.status === "found" ? taxResolved.bodyContent : undefined}
+        />
       </Suspense>
     );
   }
 
-  // 2. Check Filter Route (Application, Material, Finish, Shape, Design, Color, Size, Origin)
-  const filterInfo = getFilterRouteInfo(spaceSlug);
-  if (filterInfo && filterInfo.group.id !== "space") {
-    const allProducts = await getProducts();
+  // 2. Check Filter / Taxonomy Page (Tiles From, Material, Finish, Shape, Size, Uses, Color)
+  if (taxResolved.status === "found" && taxResolved.sectionKey !== "space") {
+    const [allProducts, pageSeo] = await Promise.all([
+      getProducts(),
+      getSeoMetadata(`/${spaceSlug}`),
+    ]);
+    const hasCustomSchema = hasValidSchemaPayload(pageSeo.schemaData);
+    const fallbackSchema = {
+      "@context": "https://schema.org",
+      "@type": pageSeo.schemaType || "CollectionPage",
+      name: pageSeo.title || taxResolved.pageTitle || spaceSlug,
+      description: pageSeo.description || taxResolved.pageDescription,
+      url: pageSeo.canonicalUrl,
+    };
     return (
       <div className="bg-[#F7F5F0] min-h-screen">
+        {!hasCustomSchema && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(fallbackSchema) }}
+          />
+        )}
         <Suspense fallback={<div className="min-h-screen bg-[#F7F5F0]" />}>
           <ProductListContainer
             initialProducts={allProducts}
-            primaryFilterGroup={filterInfo.group.id}
+            primaryFilterGroup={taxResolved.primaryGroupId || taxResolved.filterKey || "category"}
             initialFilter={{
-              key: filterInfo.item.filterKey,
-              value: filterInfo.item.filterValue,
+              key: taxResolved.filterKey || "category",
+              value: taxResolved.filterValue || "",
             }}
-            pageTitle={filterInfo.pageTitle}
-            pageDescription={filterInfo.pageDescription}
-            pageEyebrow={filterInfo.pageEyebrow}
+            pageTitle={taxResolved.pageTitle}
+            pageDescription={taxResolved.pageDescription}
+            pageEyebrow={taxResolved.pageEyebrow}
+            pageBodyContent={taxResolved.bodyContent}
             basePath={`/${spaceSlug}`}
           />
         </Suspense>

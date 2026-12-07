@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { BlogItem } from "@/types/admin";
 import { BlogEditorModal } from "./BlogEditorModal";
+import { AdminCheckbox, BulkActionBar, BulkActionType, BulkConfirmModal } from "./BulkActionsControls";
 
 const API_BASE = "/api/v1";
 
@@ -36,11 +37,24 @@ export function BlogsManagerClient() {
   const [formSaving, setFormSaving] = useState(false);
   const [blogToDelete, setBlogToDelete] = useState<{ id: string; title: string } | null>(null);
 
+  // Selection & Bulk Actions state
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkAction, setBulkAction] = useState<BulkActionType>("");
+  const [bulkConfirmMode, setBulkConfirmMode] = useState<"draft" | "delete" | null>(null);
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
   const showToast = (msg: string) => {
+    setErrorToast(null);
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 4000);
+  };
+  const showError = (msg: string) => {
+    setToastMessage(null);
+    setErrorToast(msg);
+    setTimeout(() => setErrorToast(null), 5000);
   };
 
   const fetchBlogs = async () => {
@@ -177,6 +191,66 @@ export function BlogsManagerClient() {
     });
   }, [blogs, categoryFilter, search]);
 
+  const visibleBlogIds = useMemo(
+    () => filteredBlogs.map((b) => String(b.id || b.slug)).filter(Boolean),
+    [filteredBlogs]
+  );
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const allVisibleSelected =
+    visibleBlogIds.length > 0 && visibleBlogIds.every((id) => selectedSet.has(id));
+  const someVisibleSelected =
+    visibleBlogIds.some((id) => selectedSet.has(id)) && !allVisibleSelected;
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(visibleBlogIds);
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleBlogIds])));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkConfirm = async () => {
+    if (!bulkConfirmMode || selectedIds.length === 0) return;
+    setBulkProcessing(true);
+    try {
+      const endpoint =
+        bulkConfirmMode === "draft"
+          ? `${API_BASE}/blogs/bulk-status`
+          : `${API_BASE}/blogs/bulk-delete`;
+      const payload =
+        bulkConfirmMode === "draft"
+          ? { ids: selectedIds, status: "Draft" }
+          : { ids: selectedIds };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showError(data.error || "Bulk action failed.");
+      } else {
+        showToast(data.message || "Bulk operation completed.");
+        setSelectedIds([]);
+        setBulkAction("");
+        await fetchBlogs();
+      }
+    } catch (err: any) {
+      showError(err.message || "Bulk operation failed.");
+    } finally {
+      setBulkProcessing(false);
+      setBulkConfirmMode(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Toast Notification */}
@@ -186,6 +260,27 @@ export function BlogsManagerClient() {
           <span>{toastMessage}</span>
         </div>
       )}
+      {errorToast && (
+        <div className="fixed top-5 right-5 z-50 bg-red-600 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-white shrink-0" />
+          <span>{errorToast}</span>
+        </div>
+      )}
+
+      <BulkConfirmModal
+        isOpen={Boolean(bulkConfirmMode)}
+        mode={bulkConfirmMode || "draft"}
+        entityLabel="blog post(s)"
+        count={selectedIds.length}
+        loading={bulkProcessing}
+        note={
+          bulkConfirmMode === "delete"
+            ? "Selected blog posts will be moved to the Recycle Bin and hidden from the public journal."
+            : undefined
+        }
+        onCancel={() => setBulkConfirmMode(null)}
+        onConfirm={handleBulkConfirm}
+      />
 
       {/* Delete Confirmation Modal */}
       {blogToDelete && (
@@ -288,6 +383,21 @@ export function BlogsManagerClient() {
         </div>
       </div>
 
+      {/* Bulk Actions Bar */}
+      <BulkActionBar
+        selectedCount={selectedIds.length}
+        supportsDraft={true}
+        action={bulkAction}
+        onActionChange={setBulkAction}
+        onApply={() => {
+          if (bulkAction === "draft" || bulkAction === "delete") {
+            setBulkConfirmMode(bulkAction);
+          }
+        }}
+        onClearSelection={() => setSelectedIds([])}
+        disabled={bulkProcessing}
+      />
+
       {/* Blog Posts Table */}
       <div className="bg-[#111827] border border-white/10 rounded-2xl overflow-hidden shadow-xl">
         {loading ? (
@@ -305,6 +415,14 @@ export function BlogsManagerClient() {
             <table className="w-full text-left text-xs">
               <thead className="bg-[#0c1220] border-b border-white/10 text-gray-400 uppercase tracking-wider text-[10px]">
                 <tr>
+                  <th className="pl-4 pr-2 py-3.5 w-10">
+                    <AdminCheckbox
+                      checked={allVisibleSelected}
+                      indeterminate={someVisibleSelected}
+                      onChange={toggleSelectAllVisible}
+                      ariaLabel="Select all visible blog posts"
+                    />
+                  </th>
                   <th className="px-4 py-3.5">Article</th>
                   <th className="px-4 py-3.5">Category</th>
                   <th className="px-4 py-3.5">Slug</th>
@@ -316,6 +434,8 @@ export function BlogsManagerClient() {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {filteredBlogs.map((b) => {
+                  const rowId = String(b.id || b.slug);
+                  const isSelected = selectedSet.has(rowId);
                   const cover =
                     b.coverImage ||
                     b.cover_image ||
@@ -331,7 +451,14 @@ export function BlogsManagerClient() {
                       : b.author || "Editorial Team";
 
                   return (
-                    <tr key={b.id || b.slug} className="hover:bg-white/[0.02] transition-colors group">
+                    <tr key={rowId} className={`hover:bg-white/[0.02] transition-colors group ${isSelected ? "bg-[#c5a880]/5" : ""}`}>
+                      <td className="pl-4 pr-2 py-3.5">
+                        <AdminCheckbox
+                          checked={isSelected}
+                          onChange={() => toggleSelectOne(rowId)}
+                          ariaLabel={`Select ${b.title}`}
+                        />
+                      </td>
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className="w-12 h-12 rounded-lg overflow-hidden bg-black/40 border border-white/10 shrink-0 relative">
@@ -365,7 +492,7 @@ export function BlogsManagerClient() {
                           className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
                             isActive
                               ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                              : "bg-gray-500/10 text-gray-400 border border-gray-500/20"
+                              : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
                           }`}
                         >
                           {isActive ? "Published" : "Draft"}

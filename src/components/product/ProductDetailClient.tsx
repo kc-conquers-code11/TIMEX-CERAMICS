@@ -335,7 +335,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     if (!identifier) return;
 
     const refreshProduct = () => {
-      fetch(`/api/v1/products/${identifier}?_t=` + Date.now())
+      fetch(`/api/v1/products/${identifier}?activeOnly=true&_t=` + Date.now())
         .then((res) => res.json())
         .then((data) => {
           if (data.success && data.product) {
@@ -344,15 +344,23 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
         })
         .catch(() => {});
 
-      fetch(`/api/v1/products?_t=` + Date.now())
+      fetch(`/api/v1/products?activeOnly=true&_t=` + Date.now())
         .then((res) => res.json())
         .then((data) => {
           if (data.success && Array.isArray(data.products)) {
+            const activeList = data.products.filter(
+              (p: any) =>
+                !p.is_trashed &&
+                p.isActive !== false &&
+                p.is_active !== false &&
+                String(p.status || "").toLowerCase() !== "draft" &&
+                String(p.status || "").toLowerCase() !== "inactive"
+            );
             const currentId = initialProduct?.id;
             const catId = initialProduct?.categoryId || initialProduct?.category_id;
             const collId = initialProduct?.collectionId;
             const catName = initialProduct?.category;
-            let rel = data.products
+            let rel = activeList
               .filter(
                 (p: any) =>
                   p.id !== currentId &&
@@ -363,11 +371,9 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
               )
               .slice(0, 10);
             if (rel.length === 0) {
-              rel = data.products.filter((p: any) => p.id !== currentId).slice(0, 8);
+              rel = activeList.filter((p: any) => p.id !== currentId).slice(0, 8);
             }
-            if (rel.length > 0) {
-              setRelatedProducts(rel);
-            }
+            setRelatedProducts(rel);
           }
         })
         .catch(() => {});
@@ -411,19 +417,6 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
       })
       .catch(() => {});
   }, []);
-
-  // Dynamically update document title & meta description if updated in /admin
-  useEffect(() => {
-    if (product?.meta_title || product?.metaTitle || product?.name) {
-      document.title = product.meta_title || product.metaTitle || `${product.name} | Timex Ceramic`;
-    }
-    if (product?.meta_description || product?.metaDescription || product?.description) {
-      const meta = document.querySelector('meta[name="description"]');
-      if (meta) {
-        meta.setAttribute("content", product.meta_description || product.metaDescription || product.description);
-      }
-    }
-  }, [product?.meta_title, product?.metaTitle, product?.name, product?.meta_description, product?.metaDescription, product?.description]);
 
   // Gallery states
   const productImages = useMemo(() => {

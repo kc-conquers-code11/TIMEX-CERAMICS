@@ -5,6 +5,7 @@ const path = require("path");
 const fs = require("fs");
 const { getPool, isMysqlConnected, loadFallbackStore, saveFallbackStore } = require("../config/db");
 const {
+  loadMediaUsageStoreSnapshot,
   calculateMediaUsage,
   buildMediaUsageIndex,
   getUsageFromIndex,
@@ -180,23 +181,62 @@ router.get("/thumbnail/:filename", async (req, res) => {
 let _cachedUsageIndex = null;
 let _lastUsageIndexBuild = 0;
 
-function getCachedUsageIndex(store) {
+function invalidateMediaUsageCache() {
+  _cachedUsageIndex = null;
+  _lastUsageIndexBuild = 0;
+}
+
+async function getCachedUsageIndex(store) {
   const now = Date.now();
   if (_cachedUsageIndex && now - _lastUsageIndexBuild < 15000) {
     return _cachedUsageIndex;
   }
-  _cachedUsageIndex = buildMediaUsageIndex(store);
+  const snapshot = await loadMediaUsageStoreSnapshot(store);
+  _cachedUsageIndex = buildMediaUsageIndex(snapshot);
   _lastUsageIndexBuild = now;
   return _cachedUsageIndex;
 }
 
 // GET /api/v1/media
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   try {
     const store = loadFallbackStore();
     seedInitialMedia(store);
 
-    let mediaList = Array.isArray(store.media) ? store.media : [];
+    let mediaList = Array.isArray(store.media) ? [...store.media] : [];
+
+    // Merge live MySQL media rows if available
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        const [rows] = await pool.query("SELECT * FROM media ORDER BY created_at DESC");
+        if (Array.isArray(rows) && rows.length > 0) {
+          const map = new Map(mediaList.map((m) => [String(m.id), m]));
+          for (const r of rows) {
+            const existing = map.get(String(r.id)) || {};
+            map.set(String(r.id), {
+              ...existing,
+              id: r.id,
+              filename: r.filename || existing.filename,
+              originalName: r.original_name || existing.originalName || r.filename,
+              url: r.url || existing.url,
+              mimeType: r.mime_type || existing.mimeType || "application/octet-stream",
+              fileType: r.file_type || existing.fileType || "image",
+              size: Number(r.size ?? existing.size ?? 0),
+              dimensions: r.dimensions || existing.dimensions || "",
+              uploadedBy: r.uploaded_by || existing.uploadedBy || "admin",
+              altText: r.alt_text ?? existing.altText ?? "",
+              caption: r.caption ?? existing.caption ?? "",
+              is_trashed: r.is_trashed !== undefined ? Boolean(r.is_trashed) : Boolean(existing.is_trashed),
+              deleted_at: r.deleted_at || existing.deleted_at || null,
+              deleted_by: r.deleted_by || existing.deleted_by || null,
+              uploadedAt: r.created_at || existing.uploadedAt || new Date().toISOString(),
+            });
+          }
+          mediaList = Array.from(map.values());
+        }
+      } catch (_) {}
+    }
     const includeTrashed = req.query.includeTrashed === "true";
     // Accept both `fileType` and `type` (the admin UI sends `type`)
     const fileType = req.query.fileType || req.query.type || "all";
@@ -256,12 +296,12 @@ router.get("/", (req, res) => {
     // Slice for pagination if limit > 0
     const pagedSlice = limit > 0 ? mediaList.slice((page - 1) * limit, page * limit) : mediaList;
 
-    // Precompute usage index in a single pass O(Products + Blogs + SEO) with memory caching
-    const usageIndex = getCachedUsageIndex(store);
+    // Precompute usage index in a single pass across products, blogs, categories, spaces, videos, pages, and SEO
+    const usageIndex = await getCachedUsageIndex(store);
 
     // Fast O(1) enrichment for each item in the slice
     const enriched = pagedSlice.map((m) => {
-      const usage = getUsageFromIndex(m.url || m.filename, usageIndex);
+      const usage = getUsageFromIndex(m.url || m.filename, usageIndex, m.id);
       return {
         ...m,
         thumbnailUrl: m.fileType === "image" ? `/api/v1/media/thumbnail/${encodeURIComponent(m.filename)}?w=240` : m.url,
@@ -285,8 +325,114 @@ router.get("/", (req, res) => {
   }
 });
 
+// POST /api/v1/media/bulk-delete (Dependency-safe bulk delete -> skips media in active use)
+router.post("/bulk-delete", async (req, res) => {
+  const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  const ids = Array.from(new Set(rawIds.map((id) => String(id || "").trim()).filter(Boolean)));
+  if (ids.length === 0) {
+    return res.status(400).json({ success: false, error: "At least one media ID is required." });
+  }
+
+  try {
+    const store = loadFallbackStore();
+    seedInitialMedia(store);
+    const snapshot = await loadMediaUsageStoreSnapshot(store);
+
+    const deletedIds = [];
+    const blockedItems = [];
+    const deletedAt = new Date().toISOString();
+    const deletedBy = req.body?.deletedBy || "admin";
+
+    for (const id of ids) {
+      let media = (store.media || []).find((m) => String(m.id) === id);
+      if (!media && isMysqlConnected()) {
+        try {
+          const pool = getPool();
+          const [rows] = await pool.query("SELECT * FROM media WHERE id = ? LIMIT 1", [id]);
+          if (rows.length > 0) {
+            const r = rows[0];
+            media = {
+              id: r.id,
+              filename: r.filename,
+              originalName: r.original_name || r.filename,
+              url: r.url,
+              mimeType: r.mime_type,
+              fileType: r.file_type,
+              size: r.size,
+              dimensions: r.dimensions,
+              uploadedBy: r.uploaded_by,
+              altText: r.alt_text,
+              caption: r.caption,
+              is_trashed: Boolean(r.is_trashed),
+              uploadedAt: r.created_at,
+            };
+            store.media.push(media);
+          }
+        } catch (_) {}
+      }
+      if (!media) continue;
+
+      const usage = calculateMediaUsage(media.url || media.filename, snapshot, media.id);
+      if (usage.activeCount > 0) {
+        blockedItems.push({
+          id: media.id,
+          name: media.originalName || media.filename || media.id,
+          usedBy: usage.usedBy.filter((u) => !u.is_trashed),
+        });
+        continue;
+      }
+
+      media.is_trashed = true;
+      media.deleted_at = deletedAt;
+      media.deleted_by = deletedBy;
+      deletedIds.push(media.id);
+    }
+
+    if (deletedIds.length > 0) {
+      saveFallbackStore(store);
+      invalidateMediaUsageCache();
+
+      if (isMysqlConnected()) {
+        try {
+          const pool = getPool();
+          await pool.query(
+            "UPDATE media SET is_trashed = TRUE, deleted_at = NOW(), deleted_by = ? WHERE id IN (?)",
+            [deletedBy, deletedIds]
+          );
+        } catch (_) {}
+      }
+    }
+
+    if (deletedIds.length === 0 && blockedItems.length > 0) {
+      return res.status(409).json({
+        success: false,
+        deletedCount: 0,
+        deletedIds: [],
+        blockedCount: blockedItems.length,
+        blockedItems,
+        error: `${blockedItems.length} selected media item(s) are still used by active content and were not deleted.`,
+      });
+    }
+
+    return res.json({
+      success: true,
+      deletedCount: deletedIds.length,
+      deletedIds,
+      blockedCount: blockedItems.length,
+      blockedItems,
+      message:
+        blockedItems.length > 0
+          ? `${deletedIds.length} unused media item(s) moved to Recycle Bin. Skipped ${blockedItems.length} item(s) still used by active content.`
+          : `${deletedIds.length} media item(s) moved to Recycle Bin.`,
+    });
+  } catch (err) {
+    console.error("Bulk delete media error:", err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // GET /api/v1/media/:id
-router.get("/:id", (req, res) => {
+router.get("/:id", async (req, res) => {
   const { id } = req.params;
   try {
     const store = loadFallbackStore();
@@ -296,7 +442,8 @@ router.get("/:id", (req, res) => {
       return res.status(404).json({ success: false, error: "Media item not found." });
     }
 
-    const usage = calculateMediaUsage(media.url || media.filename, store);
+    const snapshot = await loadMediaUsageStoreSnapshot(store);
+    const usage = calculateMediaUsage(media.url || media.filename, snapshot, media.id);
     return res.json({
       success: true,
       media: {
@@ -375,6 +522,7 @@ router.post("/upload", upload.any(), async (req, res) => {
 
     store.media = [...uploadedMedia, ...(store.media || [])];
     saveFallbackStore(store);
+    invalidateMediaUsageCache();
 
     if (isMysqlConnected()) {
       try {
@@ -433,6 +581,7 @@ router.patch("/:id", async (req, res) => {
     if (updates.originalName !== undefined) media.originalName = updates.originalName;
 
     saveFallbackStore(store);
+    invalidateMediaUsageCache();
 
     if (isMysqlConnected()) {
       try {
@@ -449,7 +598,7 @@ router.patch("/:id", async (req, res) => {
   }
 });
 
-// DELETE /api/v1/media/:id (SOFT DELETE -> Recycle Bin)
+// DELETE /api/v1/media/:id (SOFT DELETE -> Recycle Bin; blocks if used by active content)
 router.delete("/:id", async (req, res) => {
   const { id } = req.params;
   try {
@@ -460,11 +609,24 @@ router.delete("/:id", async (req, res) => {
       return res.status(404).json({ success: false, error: "Media item not found." });
     }
 
+    const snapshot = await loadMediaUsageStoreSnapshot(store);
+    const usage = calculateMediaUsage(media.url || media.filename, snapshot, media.id);
+    if (usage.activeCount > 0) {
+      const activeRefs = usage.usedBy.filter((u) => !u.is_trashed);
+      const activeNames = activeRefs.map((u) => `${u.name} (${u.type})`).join(", ");
+      return res.status(409).json({
+        success: false,
+        error: `Cannot delete media "${media.originalName || media.filename}". It is actively used by: ${activeNames}.`,
+        usedBy: activeRefs,
+      });
+    }
+
     media.is_trashed = true;
     media.deleted_at = new Date().toISOString();
     media.deleted_by = req.body?.deletedBy || "admin";
 
     saveFallbackStore(store);
+    invalidateMediaUsageCache();
 
     if (isMysqlConnected()) {
       try {
@@ -475,13 +637,12 @@ router.delete("/:id", async (req, res) => {
         );
       } catch (_) {}
     }
-    const usage = calculateMediaUsage(media.url, store);
 
     return res.json({
       success: true,
       message: `Media "${media.originalName || media.filename}" moved to Recycle Bin.`,
       media,
-      activeUsageWarning: usage.activeCount > 0 ? usage.usedBy.filter((u) => !u.is_trashed) : null,
+      activeUsageWarning: null,
     });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
@@ -504,6 +665,7 @@ router.post("/:id/restore", async (req, res) => {
     media.deleted_by = null;
 
     saveFallbackStore(store);
+    invalidateMediaUsageCache();
 
     if (isMysqlConnected()) {
       try {
@@ -536,7 +698,8 @@ router.delete("/:id/permanent", async (req, res) => {
     }
 
     const media = store.media[idx];
-    const usage = calculateMediaUsage(media.url, store);
+    const snapshot = await loadMediaUsageStoreSnapshot(store);
+    const usage = calculateMediaUsage(media.url || media.filename, snapshot, media.id);
 
     // SAFETY CHECK: If still used by ACTIVE non-trashed items, prevent permanent file deletion
     // (unless force=true is supplied, matching the admin UI's override checkbox)
@@ -553,11 +716,12 @@ router.delete("/:id/permanent", async (req, res) => {
     }
 
     // Safely delete physical file if local
-    const fileResult = safeDeleteMediaFile(media, store);
+    const fileResult = safeDeleteMediaFile(media, snapshot);
 
     // Remove from database
     store.media.splice(idx, 1);
     saveFallbackStore(store);
+    invalidateMediaUsageCache();
 
     if (isMysqlConnected()) {
       try {

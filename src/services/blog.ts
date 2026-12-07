@@ -5,6 +5,7 @@ export interface BlogFilterInput {
   category?: string;
   status?: string;
   includeTrashed?: boolean;
+  includeDrafts?: boolean;
 }
 
 function slugify(text: string): string {
@@ -41,8 +42,15 @@ export function getStoredBlogs(): any[] {
 
 export async function getBlogs(filters?: BlogFilterInput): Promise<any[]> {
   const blogs = getStoredBlogs();
+  const requestedStatus = filters?.status ? filters.status.toLowerCase().trim() : "";
+  const allowDrafts = Boolean(filters?.includeDrafts) || requestedStatus === "all" || requestedStatus === "draft";
+
   let result = blogs.filter((b) => {
     if (!filters?.includeTrashed && (b.is_trashed || b.isTrashed)) return false;
+    if (!allowDrafts) {
+      const st = String(b.status || "Published").toLowerCase().trim();
+      if (st === "draft" || b.isActive === false || b.is_active === false) return false;
+    }
     return true;
   });
 
@@ -71,7 +79,14 @@ export async function getBlogs(filters?: BlogFilterInput): Promise<any[]> {
   return result;
 }
 
-export async function getBlogBySlug(slug: string, includeTrashed = false): Promise<any | null> {
+export async function getBlogBySlug(
+  slug: string,
+  includeTrashedOrOpts: boolean | { includeTrashed?: boolean; includeDrafts?: boolean } = false
+): Promise<any | null> {
+  const opts =
+    typeof includeTrashedOrOpts === "boolean"
+      ? { includeTrashed: includeTrashedOrOpts, includeDrafts: false }
+      : includeTrashedOrOpts || {};
   const norm = (slug || "").toString().toLowerCase().trim();
   if (!norm) return null;
 
@@ -83,6 +98,10 @@ export async function getBlogBySlug(slug: string, includeTrashed = false): Promi
   );
 
   if (!found) return null;
-  if (!includeTrashed && (found.is_trashed || found.isTrashed)) return null;
+  if (!opts.includeTrashed && (found.is_trashed || found.isTrashed)) return null;
+  if (!opts.includeDrafts) {
+    const st = String(found.status || "Published").toLowerCase().trim();
+    if (st === "draft" || found.isActive === false || found.is_active === false) return null;
+  }
   return found;
 }

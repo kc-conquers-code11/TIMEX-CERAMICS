@@ -14,7 +14,9 @@ import {
   Building2,
   Calendar,
   Eye,
+  AlertCircle,
 } from "lucide-react";
+import { AdminCheckbox, BulkActionBar, BulkActionType, BulkConfirmModal } from "./BulkActionsControls";
 
 const API_BASE = "/api/v1";
 
@@ -39,11 +41,24 @@ export function EnquiriesManagerClient() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [selectedEnquiry, setSelectedEnquiry] = useState<EnquiryItem | null>(null);
 
+  // Selection & Bulk Actions state
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkAction, setBulkAction] = useState<BulkActionType>("");
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
   const showToast = (msg: string) => {
+    setErrorToast(null);
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 4000);
+  };
+  const showError = (msg: string) => {
+    setToastMessage(null);
+    setErrorToast(msg);
+    setTimeout(() => setErrorToast(null), 5000);
   };
 
   const fetchEnquiries = async () => {
@@ -212,6 +227,48 @@ export function EnquiriesManagerClient() {
         </div>
       )}
 
+      {errorToast && (
+        <div className="fixed top-5 right-5 z-50 bg-red-600 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-white shrink-0" />
+          <span>{errorToast}</span>
+        </div>
+      )}
+
+      <BulkConfirmModal
+        isOpen={bulkConfirmOpen}
+        mode="delete"
+        entityLabel="enquiry record(s)"
+        count={selectedIds.length}
+        loading={bulkProcessing}
+        note="Selected enquiry records will be permanently removed from the database."
+        onCancel={() => setBulkConfirmOpen(false)}
+        onConfirm={async () => {
+          if (selectedIds.length === 0) return;
+          setBulkProcessing(true);
+          try {
+            const res = await fetch(`${API_BASE}/enquiries/bulk-delete`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ids: selectedIds }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+              showError(data.error || "Failed to delete selected enquiries.");
+            } else {
+              showToast(data.message || `${data.deletedCount} enquiry record(s) deleted.`);
+              setSelectedIds([]);
+              setBulkAction("");
+              await fetchEnquiries();
+            }
+          } catch (err: any) {
+            showError(err.message || "Bulk delete failed.");
+          } finally {
+            setBulkProcessing(false);
+            setBulkConfirmOpen(false);
+          }
+        }}
+      />
+
       {/* Top Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -272,6 +329,21 @@ export function EnquiriesManagerClient() {
         </div>
       </div>
 
+      {/* Bulk Actions Bar */}
+      <BulkActionBar
+        selectedCount={selectedIds.length}
+        supportsDraft={false}
+        action={bulkAction}
+        onActionChange={setBulkAction}
+        onApply={() => {
+          if (bulkAction === "delete") {
+            setBulkConfirmOpen(true);
+          }
+        }}
+        onClearSelection={() => setSelectedIds([])}
+        disabled={bulkProcessing}
+      />
+
       {/* Enquiries Table */}
       <div className="bg-[#111827] border border-white/10 rounded-2xl overflow-hidden shadow-xl">
         {loading ? (
@@ -289,6 +361,29 @@ export function EnquiriesManagerClient() {
             <table className="w-full text-left text-xs">
               <thead className="bg-[#0c1220] border-b border-white/10 text-gray-400 uppercase tracking-wider text-[10px]">
                 <tr>
+                  <th className="pl-4 pr-2 py-3.5 w-10">
+                    <AdminCheckbox
+                      checked={
+                        filteredEnquiries.length > 0 &&
+                        filteredEnquiries.every((e) => selectedIds.includes(String(e.id)))
+                      }
+                      indeterminate={
+                        filteredEnquiries.some((e) => selectedIds.includes(String(e.id))) &&
+                        !filteredEnquiries.every((e) => selectedIds.includes(String(e.id)))
+                      }
+                      onChange={() => {
+                        const visibleIds = filteredEnquiries.map((e) => String(e.id));
+                        const allSelected = visibleIds.every((id) => selectedIds.includes(id));
+                        if (allSelected) {
+                          const visibleSet = new Set(visibleIds);
+                          setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+                        } else {
+                          setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+                        }
+                      }}
+                      ariaLabel="Select all visible enquiries"
+                    />
+                  </th>
                   <th className="px-4 py-3.5">Customer</th>
                   <th className="px-4 py-3.5">Contact</th>
                   <th className="px-4 py-3.5">Type & Company</th>
@@ -298,8 +393,23 @@ export function EnquiriesManagerClient() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {filteredEnquiries.map((e) => (
-                  <tr key={e.id} className="hover:bg-white/[0.02] transition-colors group">
+                {filteredEnquiries.map((e) => {
+                  const isSelected = selectedIds.includes(String(e.id));
+                  return (
+                  <tr key={e.id} className={`hover:bg-white/[0.02] transition-colors group ${isSelected ? "bg-[#c5a880]/5" : ""}`}>
+                    <td className="pl-4 pr-2 py-3.5">
+                      <AdminCheckbox
+                        checked={isSelected}
+                        onChange={() =>
+                          setSelectedIds((prev) =>
+                            prev.includes(String(e.id))
+                              ? prev.filter((id) => id !== String(e.id))
+                              : [...prev, String(e.id)]
+                          )
+                        }
+                        ariaLabel={`Select enquiry from ${e.name}`}
+                      />
+                    </td>
                     <td className="px-4 py-3.5">
                       <p className="font-bold text-white text-xs group-hover:text-[#c5a880] transition-colors">{e.name}</p>
                       <p className="text-[10px] text-gray-400 line-clamp-1 max-w-xs">{e.message}</p>
@@ -348,7 +458,8 @@ export function EnquiriesManagerClient() {
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

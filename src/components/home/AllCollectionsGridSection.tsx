@@ -247,7 +247,7 @@ export function AllCollectionsGridSection() {
       cat.banner ||
       cat.ogImage ||
       "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80",
-    link: `/product-category/${cat.slug}`,
+    link: cat.url || `/product-category/${cat.slug}`,
   }));
 
   return (

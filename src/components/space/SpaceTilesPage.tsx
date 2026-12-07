@@ -12,6 +12,10 @@ import { normalizeImageUrl } from "@/utils/imageUrl";
 interface SpaceTilesPageProps {
   space: SpaceItem;
   initialProducts: any[];
+  pageTitleOverride?: string;
+  pageDescriptionOverride?: string;
+  pageEyebrowOverride?: string;
+  bodyContent?: string;
 }
 
 const DEFAULT_SPACE_IMAGES: Record<string, string> = {
@@ -29,7 +33,14 @@ const DEFAULT_SPACE_IMAGES: Record<string, string> = {
   "outdoor-landscape-tiles": "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1600&q=80",
 };
 
-export function SpaceTilesPage({ space, initialProducts }: SpaceTilesPageProps) {
+export function SpaceTilesPage({
+  space,
+  initialProducts,
+  pageTitleOverride,
+  pageDescriptionOverride,
+  pageEyebrowOverride,
+  bodyContent,
+}: SpaceTilesPageProps) {
   const [products, setProducts] = useState<any[]>(initialProducts);
   const [spaceData, setSpaceData] = useState<SpaceItem>(space);
 
@@ -76,14 +87,20 @@ export function SpaceTilesPage({ space, initialProducts }: SpaceTilesPageProps) 
       })
       .catch(() => {
         // Fallback query general products
-        fetch(`/api/v1/products?_t=${Date.now()}`)
+        fetch(`/api/v1/products?activeOnly=true&_t=${Date.now()}`)
           .then((res) => res.json())
           .then((pData) => {
             const all = Array.isArray(pData.products) ? pData.products : (Array.isArray(pData) ? pData : []);
-            const matched = all.filter((p: any) => !p.is_trashed && p.isActive !== false && matchesProductSpace(p, space.name));
-            if (matched.length > 0) {
-              setProducts(matched);
-            }
+            const matched = all.filter(
+              (p: any) =>
+                !p.is_trashed &&
+                p.isActive !== false &&
+                p.is_active !== false &&
+                String(p.status || "").toLowerCase() !== "draft" &&
+                String(p.status || "").toLowerCase() !== "inactive" &&
+                matchesProductSpace(p, space.name)
+            );
+            setProducts(matched);
           })
           .catch(() => {});
       });
@@ -92,10 +109,25 @@ export function SpaceTilesPage({ space, initialProducts }: SpaceTilesPageProps) 
   const activeSpace = spaceData || space;
   const currentImage = normalizeImageUrl(imgSrc || activeSpace.image) || fallbackImage;
 
+  // Render default CollectionPage schema only if no custom schema is configured for this space
+  const rawCustomSchema = String(activeSpace.schemaData || (activeSpace as any).schema_data || "").trim();
+  const hasCustomSchema = (() => {
+    if (!rawCustomSchema) return false;
+    let body = rawCustomSchema;
+    const match = /<\s*script\b[^>]*>([\s\S]*?)<\s*\/\s*script\s*>/i.exec(body);
+    if (match && match[1]) body = match[1].trim();
+    try {
+      const parsed = JSON.parse(body);
+      return Boolean(parsed && typeof parsed === "object");
+    } catch {
+      return false;
+    }
+  })();
+
   // Structured Data Schema for SEO
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "CollectionPage",
+    "@type": activeSpace.schemaType || "CollectionPage",
     name: activeSpace.seoTitle || `${activeSpace.name} | Luxury Ceramic & Porcelain Tiles | Timex Ceramic`,
     description: activeSpace.metaDescription || activeSpace.description,
     url: `https://timexceramic.com/${activeSpace.slug}`,
@@ -112,10 +144,12 @@ export function SpaceTilesPage({ space, initialProducts }: SpaceTilesPageProps) 
 
   return (
     <main className="min-h-screen bg-[#F7F5F0]">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      {!hasCustomSchema && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      )}
 
       {/* ========================================================================= */}
       {/* 1. HERO BANNER SECTION — FULL-WIDTH DYNAMIC BACKGROUND & DARK NAVY TINT   */}
@@ -158,7 +192,7 @@ export function SpaceTilesPage({ space, initialProducts }: SpaceTilesPageProps) 
 
           {/* Main Heading: Dynamic Space Name */}
           <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl lg:text-[64px] font-normal tracking-tight text-white leading-tight">
-            {activeSpace.name}
+            {pageTitleOverride || activeSpace.name}
           </h1>
 
           {/* Trust Indicators (3 Columns, Centered with Dividers) */}
@@ -207,9 +241,10 @@ export function SpaceTilesPage({ space, initialProducts }: SpaceTilesPageProps) 
         initialProducts={products}
         primaryFilterGroup="space"
         initialFilter={{ key: "space", value: activeSpace.name }}
-        pageTitle={`Curated Designs for ${activeSpace.name}`}
-        pageDescription={activeSpace.description || `Explore our exclusive selection of ${activeSpace.name.toLowerCase()} curated for luxury architectural spaces.`}
-        pageEyebrow="SPACE CURATION"
+        pageTitle={pageTitleOverride || `Curated Designs for ${activeSpace.name}`}
+        pageDescription={pageDescriptionOverride || activeSpace.description || `Explore our exclusive selection of ${activeSpace.name.toLowerCase()} curated for luxury architectural spaces.`}
+        pageEyebrow={pageEyebrowOverride || "SPACE CURATION"}
+        pageBodyContent={bodyContent}
         basePath={`/${activeSpace.slug}`}
       />
 

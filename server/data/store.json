@@ -14,247 +14,6 @@
   "password_resets": [],
   "products": [
     {
-      "id": "prod-1795716266707-62b545",
-      "slug": "prod-testing",
-      "name": "PROD testing",
-      "code": "TMX-319",
-      "sku": "TMX-SKU-TMX-319",
-      "barcode": "",
-      "description": "",
-      "price": 0,
-      "b2b_price": 0,
-      "b2bPrice": 0,
-      "inventory": 100,
-      "category_id": "brick",
-      "categoryId": "brick",
-      "category_name": "Brick Look",
-      "category": "Brick Look",
-      "collection_id": "coll-brick",
-      "collectionId": "coll-brick",
-      "collection_name": "Brick Collection",
-      "collection": "Brick Collection",
-      "secondaryCategories": [
-        "marble"
-      ],
-      "secondary_categories": [
-        "marble"
-      ],
-      "secondary_categories_json": "[\"marble\"]",
-      "subcategories": [],
-      "subcategories_json": "[]",
-      "size": "",
-      "availableSizes": [],
-      "thickness": "9 mm",
-      "finish": "Shiny",
-      "look": "",
-      "surface": "",
-      "material": "Vitrified Porcelain",
-      "origin": "Imported",
-      "color": "",
-      "availableColors": [],
-      "colorImages": {},
-      "colorHexes": {},
-      "color_hexes": {},
-      "sizeImages": {},
-      "spaceImages": {},
-      "space_images": {},
-      "space_images_json": "{}",
-      "combinationImages": {},
-      "combinationProductMappings": [],
-      "combination_product_mappings": [],
-      "edgeType": "Rectified / Seamless",
-      "edge_type": "Rectified / Seamless",
-      "application": "Wall & Floor",
-      "usage": "Wall & Floor",
-      "pattern": "Straight Grid",
-      "tilePattern": "Straight Grid",
-      "tilesBySpace": "Living Room Tiles, Kitchen Tiles",
-      "tiles_by_space": "Living Room Tiles, Kitchen Tiles",
-      "spaceArea": "Living Room Tiles, Kitchen Tiles",
-      "spaces": [
-        "Living Room Tiles",
-        "Kitchen Tiles"
-      ],
-      "catalogueMediaId": "",
-      "catalogue_media_id": "",
-      "catalogue": "",
-      "catalogueUrl": "",
-      "catalogue_url": "",
-      "catalogueName": "",
-      "catalogue_name": "",
-      "productPdf": "",
-      "videoUrl": "",
-      "video_url": "",
-      "videoPosition": 1,
-      "video_position": 1,
-      "videoEnabled": false,
-      "video_enabled": false,
-      "kgPerBox": "21",
-      "kg_per_box": "21",
-      "weight": "21",
-      "pcsPerBox": "16",
-      "pcs_per_box": "16",
-      "packingDetails": "16",
-      "sftPerBox": "12.50",
-      "sft_per_box": "12.50",
-      "sqftPerBox": "12.50",
-      "shape": "",
-      "shapes": [],
-      "tilesByShape": "",
-      "tiles_by_shape": "",
-      "customShape": "",
-      "custom_shape": "",
-      "tilesBySize": "",
-      "tiles_by_size": "",
-      "tilesBySizeList": [],
-      "customTilesBySize": "",
-      "custom_tiles_by_size": "",
-      "images": [
-        "/uploads/products/banner.png"
-      ],
-      "is_active": false,
-      "isActive": true,
-      "isNewArrival": true,
-      "is_new_arrival": true,
-      "isBestseller": false,
-      "is_bestseller": false,
-      "showTileOfSpainBadge": true,
-      "show_tile_of_spain_badge": true,
-      "is_trashed": true,
-      "deleted_at": "2026-12-01T11:54:52.853Z",
-      "deleted_by": "admin",
-      "meta_title": "PROD testing | Timex Ceramic",
-      "metaTitle": "PROD testing | Timex Ceramic",
-      "meta_description": "",
-      "metaDescription": "",
-      "keywords": "PROD testing, Brick Look, tiles, timex ceramic",
-      "created_at": "2026-11-26T18:04:26.710Z",
-      "updated_at": "2026-11-26T18:10:08.242Z"
-    },
-    {
-      "id": "prod-1795190433926-7f0f64",
-      "slug": "e2e-test-product-1795190433671",
-      "name": "E2E Test Product 1795190433671",
-      "code": "E2E-1795190433671",
-      "sku": "TMX-SKU-E2E-1795190433671",
-      "barcode": "",
-      "description": "x",
-      "price": 199,
-      "b2b_price": 0,
-      "b2bPrice": 0,
-      "inventory": 100,
-      "category_id": "stone",
-      "categoryId": "stone",
-      "category_name": "Stone Look",
-      "category": "Stone Look",
-      "collection_id": "coll-stone",
-      "collectionId": "coll-stone",
-      "collection_name": "Stone Collection",
-      "collection": "Stone Collection",
-      "secondaryCategories": [],
-      "secondary_categories": [],
-      "secondary_categories_json": "[]",
-      "subcategories": [],
-      "subcategories_json": "[]",
-      "size": "600x1200mm",
-      "availableSizes": [
-        "600x1200mm"
-      ],
-      "thickness": "",
-      "finish": "",
-      "look": "",
-      "surface": "",
-      "material": "",
-      "origin": "",
-      "color": "Beige",
-      "availableColors": [
-        "Beige",
-        "Grey"
-      ],
-      "colorImages": {},
-      "colorHexes": {},
-      "color_hexes": {},
-      "sizeImages": {},
-      "spaceImages": {
-        "Bathroom Tiles": "/uploads/products/Insert-73x73-Cotto.webp",
-        "bathroom-tiles": "/uploads/products/Insert-73x73-Cotto.webp"
-      },
-      "space_images": {
-        "Bathroom Tiles": "/uploads/products/Insert-73x73-Cotto.webp",
-        "bathroom-tiles": "/uploads/products/Insert-73x73-Cotto.webp"
-      },
-      "space_images_json": "{\"Bathroom Tiles\":\"/uploads/products/Insert-73x73-Cotto.webp\",\"bathroom-tiles\":\"/uploads/products/Insert-73x73-Cotto.webp\"}",
-      "combinationImages": {},
-      "combinationProductMappings": [],
-      "combination_product_mappings": [],
-      "edgeType": "",
-      "edge_type": "",
-      "application": "",
-      "usage": "",
-      "pattern": "",
-      "tilePattern": "",
-      "tilesBySpace": "Bathroom Tiles, Kitchen Tiles",
-      "tiles_by_space": "Bathroom Tiles, Kitchen Tiles",
-      "spaceArea": "Bathroom Tiles, Kitchen Tiles",
-      "spaces": [
-        "Bathroom Tiles",
-        "Kitchen Tiles"
-      ],
-      "catalogueMediaId": "",
-      "catalogue_media_id": "",
-      "catalogue": "",
-      "catalogueUrl": "",
-      "catalogue_url": "",
-      "catalogueName": "",
-      "catalogue_name": "",
-      "productPdf": "",
-      "videoUrl": "",
-      "video_url": "",
-      "videoPosition": 1,
-      "video_position": 1,
-      "videoEnabled": false,
-      "video_enabled": false,
-      "kgPerBox": "",
-      "kg_per_box": "",
-      "weight": "",
-      "pcsPerBox": "",
-      "pcs_per_box": "",
-      "packingDetails": "",
-      "sftPerBox": "",
-      "sft_per_box": "",
-      "sqftPerBox": "",
-      "shape": "",
-      "shapes": [],
-      "tilesByShape": "",
-      "tiles_by_shape": "",
-      "customShape": "",
-      "custom_shape": "",
-      "tilesBySize": "",
-      "tiles_by_size": "",
-      "tilesBySizeList": [],
-      "customTilesBySize": "",
-      "custom_tiles_by_size": "",
-      "images": [],
-      "is_active": false,
-      "isActive": true,
-      "isNewArrival": true,
-      "is_new_arrival": true,
-      "isBestseller": false,
-      "is_bestseller": false,
-      "showTileOfSpainBadge": false,
-      "show_tile_of_spain_badge": false,
-      "is_trashed": true,
-      "deleted_at": "2026-11-20T16:17:07.813Z",
-      "deleted_by": "admin",
-      "meta_title": "E2E Test Product 1795190433671 | Timex Ceramic",
-      "metaTitle": "E2E Test Product 1795190433671 | Timex Ceramic",
-      "meta_description": "x",
-      "metaDescription": "x",
-      "keywords": "E2E Test Product 1795190433671, Stone Look, tiles, timex ceramic",
-      "created_at": "2026-11-20T16:00:34.163Z",
-      "updated_at": "2026-11-20T16:08:25.290Z"
-    },
-    {
       "id": "prod-1794987593915-c37717",
       "slug": "zelij",
       "name": "Zelij",
@@ -595,7 +354,9 @@
       "secondary_categories": [
         "fabric"
       ],
+      "secondary_categories_json": "[\"fabric\"]",
       "subcategories": [],
+      "subcategories_json": "[]",
       "size": "600mm x 1200mm",
       "availableSizes": [
         "600mm x 1200mm"
@@ -612,10 +373,14 @@
         "Grey"
       ],
       "colorImages": {
-        "9005 Decor": "/uploads/products/9005-Decor.webp",
-        "9005 Plain": "/uploads/products/9005-Plain.webp",
-        "9006 Decor": "/uploads/products/9006-Decor.webp",
-        "9006 Plain": "/uploads/products/9006-Plain.webp"
+        "Beige": [
+          "/uploads/products/9005-Decor.webp",
+          "/uploads/products/9005-Plain.webp"
+        ],
+        "Grey": [
+          "/uploads/products/9006-Decor.webp",
+          "/uploads/products/9006-Plain.webp"
+        ]
       },
       "colorHexes": {
         "Beige": "#D4C4B5",
@@ -626,6 +391,9 @@
         "Grey": "#8A8D8F"
       },
       "sizeImages": {},
+      "spaceImages": {},
+      "space_images": {},
+      "space_images_json": "{}",
       "combinationImages": {},
       "combinationProductMappings": [],
       "combination_product_mappings": [],
@@ -700,6 +468,7 @@
       ],
       "is_active": true,
       "isActive": true,
+      "status": "Active",
       "isNewArrival": false,
       "is_new_arrival": false,
       "isBestseller": false,
@@ -715,9 +484,7 @@
       "metaDescription": "The simplicity and elegance of a white tile with tasteful golden veins is undeniable. No matter the design of your bathroom, it will brighten it up even in the dimmest of lights.",
       "keywords": "9005-06 Series, Metallic Finish, tiles, timex ceramic",
       "created_at": "2026-11-10T05:22:15.964Z",
-      "updated_at": "2026-11-23T20:28:25.413Z",
-      "spaceImages": {},
-      "space_images": {}
+      "updated_at": "2026-12-04T12:22:36.037Z"
     },
     {
       "id": "prod-1794287533402-f1b9cf",
@@ -3169,7 +2936,9 @@
       "collection": "Stone Collection",
       "secondaryCategories": [],
       "secondary_categories": [],
+      "secondary_categories_json": "[]",
       "subcategories": [],
+      "subcategories_json": "[]",
       "size": "400 x 600mm",
       "availableSizes": [
         "400 x 600mm"
@@ -3179,7 +2948,7 @@
       "look": "",
       "surface": "",
       "material": "Porcelain",
-      "origin": "European Tiles, Spanish Tiles",
+      "origin": "European Tiles, Spanish Tiles, Italian Tiles",
       "color": "Brown",
       "availableColors": [
         "Brown",
@@ -3187,7 +2956,6 @@
         "Grey"
       ],
       "colorImages": {
-        "Caldera": "/uploads/products/Ruanes-Caldera-400-x-600-NEW.webp",
         "Cotto": "/uploads/products/Ruanes-Coto-400-x-600-NEW.webp",
         "Grey": "/uploads/products/Ruanes-Grey-400-x-600-NEW.webp"
       },
@@ -3297,7 +3065,7 @@
       "metaDescription": "The simplicity and elegance of a white tile with tasteful golden veins is undeniable. No matter the design of your bathroom, it will brighten it up even in the dimmest of lights.",
       "keywords": "Ruanes Series , timex ceramic",
       "created_at": "2026-10-24T06:52:44.432Z",
-      "updated_at": "2026-11-23T20:28:25.413Z"
+      "updated_at": "2026-12-04T05:16:51.454Z"
     },
     {
       "id": "prod-1792762782935-cae705",
@@ -5370,7 +5138,9 @@
       "collection": "Modular Collection",
       "secondaryCategories": [],
       "secondary_categories": [],
+      "secondary_categories_json": "[]",
       "subcategories": [],
+      "subcategories_json": "[]",
       "size": "500mm x 500mm",
       "availableSizes": [
         "500mm x 500mm",
@@ -5382,7 +5152,7 @@
       "look": "",
       "surface": "",
       "material": "Anti Skid Tiles, Porcelain Tiles",
-      "origin": "Spanish Collection",
+      "origin": "Spanish Tiles, Italian Tiles",
       "color": "Beige",
       "availableColors": [
         "Beige",
@@ -5394,7 +5164,6 @@
         "Beige": "/uploads/products/Modula-Portobello-Ivory-Mix-Size.webp",
         "Grey": "/uploads/products/Modula-Portobello-Silver-Mix-Size.webp",
         "Cotto": "/uploads/products/Modula-Cambridge-Bone-Mix-Size.webp",
-        "Brown / Grey": "/uploads/products/Modula-Abadia-Avena-Mix-Size.webp",
         "Brown": "/uploads/products/Modula-Abadia-Avena-Mix-Size.webp"
       },
       "colorHexes": {
@@ -5410,6 +5179,9 @@
         "Brown": "#ceaa87"
       },
       "sizeImages": {},
+      "spaceImages": {},
+      "space_images": {},
+      "space_images_json": "{}",
       "combinationImages": {},
       "combinationProductMappings": [],
       "combination_product_mappings": [],
@@ -5501,9 +5273,7 @@
       "metaDescription": "The simplicity and elegance of a white tile with tasteful golden veins is undeniable. No matter the design of your bathroom, it will brighten it up even in the dimmest of lights.",
       "keywords": "Modula Series, tiles, timex ceramic",
       "created_at": "2026-10-20T06:36:28.916Z",
-      "updated_at": "2026-11-23T20:28:25.413Z",
-      "spaceImages": {},
-      "space_images": {}
+      "updated_at": "2026-12-04T05:16:34.730Z"
     },
     {
       "id": "prod-1792477201003-3ed0ab",
@@ -16648,12 +16418,35 @@
     {
       "id": "seo-home",
       "page_path": "/",
-      "meta_title": "Timex Ceramic | International Premium Tiles & Ceramics",
+      "meta_title": "Premium Imported Tiles in India & Mumbai | Timex Ceramic",
       "meta_description": "Experience luxury surfaces with Timex Ceramic. Explore premium floor tiles, vitrified slabs, bathware, and interactive visualizers for luxury spaces.",
       "keywords": "premium tiles, luxury ceramics, vitrified tiles, italian tiles, bathroom tiles, living room slabs",
       "canonical_url": "https://www.timexceramic.com",
       "og_image": "https://www.timexceramic.com/images/og-image.jpg",
-      "updated_at": "2026-09-05T13:02:20.930Z"
+      "updated_at": "2026-12-04T07:42:43.491Z",
+      "content_type": "page",
+      "title": "Home - Timex Ceramic Luxury Surfaces",
+      "seo_title": "Premium Imported Tiles in India & Mumbai | Timex Ceramic",
+      "focus_keyword": "premium tiles",
+      "secondary_keywords": [
+        "premium tiles",
+        "luxury ceramics",
+        "vitrified tiles",
+        "italian tiles",
+        "bathroom tiles",
+        "living room slabs"
+      ],
+      "robots_index": true,
+      "robots_follow": true,
+      "og_title": "Timex Ceramic | International Premium Tiles & Ceramics",
+      "og_description": "Experience luxury surfaces with Timex Ceramic. Explore premium floor tiles, vitrified slabs, bathware, and interactive visualizers for luxury spaces.",
+      "twitter_title": "Timex Ceramic | International Premium Tiles & Ceramics",
+      "twitter_description": "Experience luxury surfaces with Timex Ceramic. Explore premium floor tiles, vitrified slabs, bathware, and interactive visualizers for luxury spaces.",
+      "twitter_image": "https://www.timexceramic.com/images/og-image.jpg",
+      "twitter_card": "summary_large_image",
+      "schema_type": "Organization",
+      "schema_data": "{\n  \"@context\": \"https://schema.org\",\n  \"@graph\": [\n    {\n      \"@type\": \"Organization\",\n      \"@id\": \"https://www.timexceramic.com/#organization\",\n      \"name\": \"Timex Ceramic\",\n      \"url\": \"https://www.timexceramic.com/\",\n      \"description\": \"Timex Ceramic brings premium imported ceramic and porcelain wall and floor tiles to India. With over 25 years of experience, the company offers curated designer tile collections sourced from Spain, Italy, China and Turkey for residential, commercial and hospitality projects.\",\n      \"email\": \"info@timexceramic.com\",\n      \"telephone\": \"+91-22-26122960\",\n      \"address\": {\n        \"@type\": \"PostalAddress\",\n        \"streetAddress\": \"402, Pratik Avenue, Opp. Shiv Sagar Restaurant, Nehru Road, Vile Parle East\",\n        \"addressLocality\": \"Mumbai\",\n        \"addressRegion\": \"Maharashtra\",\n        \"postalCode\": \"400057\",\n        \"addressCountry\": \"IN\"\n      },\n      \"areaServed\": {\n        \"@type\": \"Country\",\n        \"name\": \"India\"\n      },\n      \"knowsAbout\": [\n        \"Imported Ceramic Tiles\",\n        \"Imported Porcelain Tiles\",\n        \"Designer Wall Tiles\",\n        \"Designer Floor Tiles\",\n        \"Italian Tiles\",\n        \"Spanish Tiles\",\n        \"Brick Tiles\",\n        \"Marble Look Tiles\",\n        \"Hexagon Tiles\",\n        \"Modular Tiles\",\n        \"Stone Look Tiles\",\n        \"Subway Tiles\",\n        \"Moroccan Tiles\",\n        \"Mosaic Tiles\",\n        \"Wood Look Tiles\",\n        \"Textured Wall Tiles\",\n        \"Metallic Tiles\",\n        \"Fabric Look Tiles\",\n        \"Decorative Wall Tiles\",\n        \"Luxury Interior Surfaces\"\n      ],\n      \"contactPoint\": {\n        \"@type\": \"ContactPoint\",\n        \"telephone\": \"+91-22-26122960\",\n        \"email\": \"info@timexceramic.com\",\n        \"contactType\": \"Sales and Project Enquiries\",\n        \"areaServed\": \"IN\",\n        \"availableLanguage\": [\n          \"English\",\n          \"Hindi\"\n        ]\n      }\n    },\n    {\n      \"@type\": \"WebSite\",\n      \"@id\": \"https://www.timexceramic.com/#website\",\n      \"url\": \"https://www.timexceramic.com/\",\n      \"name\": \"Timex Ceramic\",\n      \"publisher\": {\n        \"@id\": \"https://www.timexceramic.com/#organization\"\n      },\n      \"inLanguage\": \"en-IN\"\n    },\n    {\n      \"@type\": \"Store\",\n      \"@id\": \"https://www.timexceramic.com/#store\",\n      \"name\": \"Timex Ceramic Experience Centre\",\n      \"url\": \"https://www.timexceramic.com/\",\n      \"telephone\": \"+91-22-26122960\",\n      \"email\": \"info@timexceramic.com\",\n      \"address\": {\n        \"@type\": \"PostalAddress\",\n        \"streetAddress\": \"402, Pratik Avenue, Opp. Shiv Sagar Restaurant, Nehru Road, Vile Parle East\",\n        \"addressLocality\": \"Mumbai\",\n        \"addressRegion\": \"Maharashtra\",\n        \"postalCode\": \"400057\",\n        \"addressCountry\": \"IN\"\n      },\n      \"parentOrganization\": {\n        \"@id\": \"https://www.timexceramic.com/#organization\"\n      },\n      \"openingHoursSpecification\": [\n        {\n          \"@type\": \"OpeningHoursSpecification\",\n          \"dayOfWeek\": [\n            \"Monday\",\n            \"Tuesday\",\n            \"Wednesday\",\n            \"Thursday\",\n            \"Friday\",\n            \"Saturday\"\n          ],\n          \"opens\": \"10:00\",\n          \"closes\": \"19:00\"\n        }\n      ]\n    }\n  ]\n}",
+      "seo_score": 86
     },
     {
       "id": "seo-products",
@@ -16685,12 +16478,16 @@
     {
       "id": "seo-collections",
       "page_path": "/collections",
-      "meta_title": "Curated Tile Collections | Timex Ceramic",
-      "meta_description": "Explore our curated design collections inspired by Italian artistry and engineered with zero-porosity durability.",
+      "meta_title": "Curated Design Collections | Timex Ceramic",
+      "meta_description": "Explore our curated design collections inspired by Italian artistry.",
       "keywords": "tile collections, luxury slab lookbook, italian marble porcelain",
       "canonical_url": "https://www.timexceramic.com/collections",
       "og_image": "https://www.timexceramic.com/images/og-image.jpg",
-      "updated_at": "2026-09-05T13:02:20.930Z"
+      "updated_at": "2026-12-04T09:01:42.930Z",
+      "content_type": "page",
+      "content_id": "page-collections",
+      "title": "Design Collections",
+      "seo_title": "Curated Design Collections | Timex Ceramic"
     },
     {
       "id": "seo-visualiser",
@@ -18266,7 +18063,7 @@
       "og_title": "9005-06 Series | Timex Ceramic",
       "og_description": "The simplicity and elegance of a white tile with tasteful golden veins is undeniable. No matter the design of your bathroom, it will brighten it up even in the dimmest of lights.",
       "og_image": "/uploads/products/9005-AMB-11.webp",
-      "updated_at": "2026-11-18T07:28:59.857Z"
+      "updated_at": "2026-12-04T12:22:36.037Z"
     },
     {
       "id": "seo-prod-prod-1791626787729-937d64",
@@ -18806,7 +18603,7 @@
       "og_title": "Modula Series | Timex Ceramic",
       "og_description": "The simplicity and elegance of a white tile with tasteful golden veins is undeniable. No matter the design of your bathroom, it will brighten it up even in the dimmest of lights.",
       "og_image": "/uploads/products/Modula-Portobello-Silver-AMB-6.webp",
-      "updated_at": "2026-11-18T06:48:56.114Z"
+      "updated_at": "2026-12-04T05:16:34.730Z"
     },
     {
       "id": "seo-prod-prod-1791614201010-5fc5b9",
@@ -18896,7 +18693,7 @@
       "og_title": "Ruanes Series | Timex Ceramic",
       "og_description": "The simplicity and elegance of a white tile with tasteful golden veins is undeniable. No matter the design of your bathroom, it will brighten it up even in the dimmest of lights.",
       "og_image": "/uploads/products/amb-Ruanes-grey_hq.webp",
-      "updated_at": "2026-11-19T12:23:08.748Z"
+      "updated_at": "2026-12-04T05:16:51.454Z"
     },
     {
       "id": "seo-prod-prod-1792826210008-a05fe6",
@@ -19383,6 +19180,34 @@
       "og_description": "",
       "og_image": "/uploads/products/banner.png",
       "updated_at": "2026-11-26T18:10:08.242Z"
+    },
+    {
+      "id": "seo-page--about",
+      "page_path": "/about",
+      "content_type": "page",
+      "title": "About Timex Ceramic Heritage & Craftsmanship",
+      "meta_title": "About Timex Ceramic | Imported Tiles Supplier in India, Mumbai",
+      "seo_title": "About Timex Ceramic | Imported Tiles Supplier in India, Mumbai",
+      "meta_description": "Discover Timex Ceramic, a trusted imported tiles supplier in India. Explore our global tile sourcing, design expertise and premium surface solutions for residential and commercial projects.",
+      "focus_keyword": "timex ceramic",
+      "secondary_keywords": [
+        "vitrified tiles",
+        "timex ceramic"
+      ],
+      "canonical_url": "https://www.timexceramic.com/about",
+      "robots_index": true,
+      "robots_follow": true,
+      "og_title": "About Timex Ceramic Heritage & Craftsmanship | Timex Ceramic",
+      "og_description": "Experience luxury surfaces with Timex Ceramic.",
+      "og_image": "https://www.timexceramic.com/images/og-image.jpg",
+      "twitter_title": "About Timex Ceramic Heritage & Craftsmanship",
+      "twitter_description": "Luxury surfaces by Timex Ceramic.",
+      "twitter_image": "https://www.timexceramic.com/images/og-image.jpg",
+      "twitter_card": "summary_large_image",
+      "schema_type": "WebPage",
+      "schema_data": "<script type=\"application/ld+json\">\n{\n  \"@context\": \"https://schema.org\",\n  \"@graph\": [\n    {\n      \"@type\": \"AboutPage\",\n      \"@id\": \"https://www.timexceramic.com/about#webpage\",\n      \"url\": \"https://www.timexceramic.com/about\",\n      \"name\": \"About Timex Ceramic | Imported Tiles Supplier in India\",\n      \"description\": \"Discover Timex Ceramic's heritage, global sourcing expertise, design philosophy and commitment to premium imported ceramic and porcelain tile solutions for residential, commercial and architectural projects across India.\",\n      \"inLanguage\": \"en-IN\",\n      \"isPartOf\": {\n        \"@id\": \"https://www.timexceramic.com/#website\"\n      },\n      \"about\": {\n        \"@id\": \"https://www.timexceramic.com/#store\"\n      },\n      \"mainEntity\": {\n        \"@id\": \"https://www.timexceramic.com/#store\"\n      },\n      \"breadcrumb\": {\n        \"@id\": \"https://www.timexceramic.com/about#breadcrumb\"\n      },\n      \"primaryImageOfPage\": {\n        \"@type\": \"ImageObject\",\n        \"url\": \"ADD-ACTUAL-ABOUT-PAGE-IMAGE-URL\"\n      }\n    },\n    {\n      \"@type\": \"BreadcrumbList\",\n      \"@id\": \"https://www.timexceramic.com/about#breadcrumb\",\n      \"itemListElement\": [\n        {\n          \"@type\": \"ListItem\",\n          \"position\": 1,\n          \"name\": \"Home\",\n          \"item\": \"https://www.timexceramic.com/\"\n        },\n        {\n          \"@type\": \"ListItem\",\n          \"position\": 2,\n          \"name\": \"About Timex Ceramic\",\n          \"item\": \"https://www.timexceramic.com/about\"\n        }\n      ]\n    }\n  ]\n}\n</script>",
+      "seo_score": 93,
+      "updated_at": "2026-12-04T10:23:02.924Z"
     }
   ],
   "enquiries": [
@@ -20002,10 +19827,10 @@
       "date": "Sep 23, 2026",
       "readTime": "5 Min Read",
       "coverImage": "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1200&q=80",
-      "status": "Published",
+      "status": "Draft",
       "keywords": "Modern Architectural Surfaces 2026, undefined, tiles, timex ceramic",
       "createdAt": "2026-09-23T12:57:01.161Z",
-      "updatedAt": "2026-09-23T12:57:01.161Z"
+      "updatedAt": "2026-12-04T12:24:26.621Z"
     },
     {
       "title": "Modern Architectural Surfaces 2026",
@@ -20027,10 +19852,10 @@
       "date": "Sep 23, 2026",
       "readTime": "5 Min Read",
       "coverImage": "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1200&q=80",
-      "status": "Published",
+      "status": "Draft",
       "keywords": "Modern Architectural Surfaces 2026, undefined, tiles, timex ceramic",
       "createdAt": "2026-09-23T12:06:36.767Z",
-      "updatedAt": "2026-09-23T12:06:36.768Z"
+      "updatedAt": "2026-12-04T12:24:26.621Z"
     },
     {
       "id": "blog-1",
@@ -20074,10 +19899,11 @@
         "Color Palette",
         "Interior Architecture"
       ],
-      "status": "Published",
+      "status": "Draft",
       "metaTitle": "Curated Chaos: Unexpected Red Tile Accents | Timex Ceramic",
       "metaDescription": "Explore how unexpected red accents paired with neutral vitrified tiles elevate modern interior architecture.",
-      "keywords": "red tiles, luxury porcelain, interior design trends, timex ceramic"
+      "keywords": "red tiles, luxury porcelain, interior design trends, timex ceramic",
+      "updatedAt": "2026-12-04T12:24:26.621Z"
     },
     {
       "id": "blog-2",
@@ -20094,21 +19920,7 @@
       },
       "coverImage": "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1200&q=80",
       "excerpt": "Before we notice texture or form, we feel colour. It is instinctive, emotional, and immediate. The blue that slows your heart rate.",
-      "content": {
-        "intro": "Before we notice texture or form, we feel colour. It is instinctive, emotional, and immediate. The blue that slows your heart rate.",
-        "sections": [
-          {
-            "heading": "1. Color Psychology in Spatial Design",
-            "body": [
-              "Subtle hues and artisanal finishes dictate how light interacts with living spaces, fostering tranquility in bedrooms and vitality in social lounges."
-            ]
-          }
-        ],
-        "keyTakeaways": [
-          "Select wall tile glazes based on psychological atmosphere.",
-          "Use silk matte glazes to minimize harsh glare."
-        ]
-      },
+      "content": "<p>Before we notice texture or form, we feel colour. It is instinctive, emotional, and immediate. The blue that slows your heart rate.</p>\n\n<h2>1. Color Psychology in Spatial Design</h2>\n<p>Subtle hues and artisanal finishes dictate how light interacts with living spaces, fostering tranquility in bedrooms and vitality in social lounges.</p>",
       "tags": [
         "DESIGN TIPS",
         "Color Psychology",
@@ -20118,7 +19930,8 @@
       "status": "Published",
       "metaTitle": "The Language of Colour in Tiles | Timex Ceramic Journal",
       "metaDescription": "Discover how color choices in wall and floor tiles shape spatial emotion and mood.",
-      "keywords": "color psychology, tile selection, interior tips, timex ceramic"
+      "keywords": "color psychology, tile selection, interior tips, timex ceramic",
+      "updatedAt": "2026-12-04T12:24:46.507Z"
     },
     {
       "id": "blog-3",
@@ -20320,7 +20133,7 @@
       "name": "Timex Ceramic",
       "url": "https://www.timexceramic.com",
       "logo": "https://www.timexceramic.com/wp-content/uploads/2023/07/Timex-Ceramic-Logo.png",
-      "email": "smm@ambestmedia.com",
+      "email": "info@timexceramic.com",
       "telephone": "+91-22-26122960",
       "address": {
         "@type": "PostalAddress",
@@ -20342,7 +20155,7 @@
       "twitter": "https://twitter.com/timexceramic",
       "youtube": "https://youtube.com/@timexceramic"
     },
-    "updated_at": "2026-11-03T07:49:01.356Z"
+    "updated_at": "2026-12-04T08:47:55.639Z"
   },
   "htaccess_content": "# Safe test\nRewriteEngine On\n",
   "htaccess_backups": [
@@ -20380,12 +20193,24 @@
   ],
   "custom_code": {
     "enabled": true,
-    "head_code": "<!-- Verified GSC -->\n<meta name=\"google-site-verification\" content=\"test-code-123\" />",
-    "body_start_code": "<noscript><div>GTM Noscript</div></noscript>",
-    "body_end_code": "<script>console.log('Timex Analytics');</script>",
-    "updated_at": "2026-09-28T07:52:43.576Z"
+    "head_code": "<!-- Google tag (gtag.js) -->\n<script async src=\"https://www.googletagmanager.com/gtag/js?id=G-WN7MPXVWNV\"></script>\n<script>\n  window.dataLayer = window.dataLayer || [];\n  function gtag(){dataLayer.push(arguments);}\n  gtag('js', new Date());\n\n  gtag('config', 'G-WN7MPXVWNV');\n</script>\n<!-- Google Tag Manager -->\n<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':\nnew Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],\nj=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=\n'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);\n})(window,document,'script','dataLayer','GTM-K2CVHNN');</script>\n<!-- End Google Tag Manager -->\n\n<script type=\"text/javascript\">\n    (function(c,l,a,r,i,t,y){\n        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};\n        t=l.createElement(r);t.async=1;t.src=\"https://www.clarity.ms/tag/\"+i;\n        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);\n    })(window, document, \"clarity\", \"script\", \"xf0pi1rppp\");\n</script>\n\n",
+    "body_start_code": "<!-- Google Tag Manager (noscript) -->\n<noscript><iframe src=\"https://www.googletagmanager.com/ns.html?id=GTM-K2CVHNN\"\nheight=\"0\" width=\"0\" style=\"display:none;visibility:hidden\"></iframe></noscript>\n<!-- End Google Tag Manager (noscript) -->",
+    "body_end_code": "",
+    "updated_at": "2026-12-04T12:09:13.969Z"
   },
   "custom_code_backups": [
+    {
+      "id": "code-backup-1796386153969",
+      "timestamp": "2026-12-04T12:09:13.969Z",
+      "custom_code": {
+        "enabled": true,
+        "head_code": "<!-- Verified GSC -->\n<meta name=\"google-site-verification\" content=\"test-code-123\" />",
+        "body_start_code": "<noscript><div>GTM Noscript</div></noscript>",
+        "body_end_code": "<script>console.log('Timex Analytics');</script>",
+        "updated_at": "2026-09-28T07:52:43.576Z"
+      },
+      "note": "Manual edit via Admin at 5:39:13 PM"
+    },
     {
       "id": "code-backup-1790581963576",
       "timestamp": "2026-09-28T07:52:43.576Z",
@@ -20420,8 +20245,8 @@
       "path": "/",
       "template": "Landing Page",
       "status": "Published",
-      "metaTitle": "Timex Ceramic | International Premium Tiles",
-      "metaDescription": "Experience luxury surfaces with Timex Ceramic. Explore premium floor tiles, vitrified slabs, bathware, and interactive visualizers.",
+      "metaTitle": "Premium Imported Tiles in India & Mumbai | Timex Ceramic",
+      "metaDescription": "Experience luxury surfaces with Timex Ceramic. Explore premium floor tiles, vitrified slabs, bathware, and interactive visualizers for luxury spaces.",
       "is_trashed": false
     },
     {
@@ -20444,7 +20269,8 @@
       "status": "Published",
       "metaTitle": "Curated Design Collections | Timex Ceramic",
       "metaDescription": "Explore our curated design collections inspired by Italian artistry.",
-      "is_trashed": false
+      "is_trashed": false,
+      "updatedAt": "2026-12-04T09:01:42.930Z"
     },
     {
       "id": "page-about",
@@ -20453,8 +20279,8 @@
       "path": "/about",
       "template": "Corporate Story",
       "status": "Published",
-      "metaTitle": "About Us | Timex Ceramic Luxury Surfaces",
-      "metaDescription": "Over two decades of ceramic innovation, global exports, and architectural surface engineering.",
+      "metaTitle": "About Timex Ceramic | Imported Tiles Supplier in India, Mumbai",
+      "metaDescription": "Discover Timex Ceramic, a trusted imported tiles supplier in India. Explore our global tile sourcing, design expertise and premium surface solutions for residential and commercial projects.",
       "is_trashed": false
     },
     {
@@ -20466,17 +20292,6 @@
       "status": "Published",
       "metaTitle": "Contact Us & Mumbai Experience Centre | Timex Ceramic",
       "metaDescription": "Connect with Timex Ceramic relationship managers or visit our Mumbai Experience Centre.",
-      "is_trashed": false
-    },
-    {
-      "id": "page-visualiser",
-      "title": "3D Room Visualizer",
-      "slug": "visualiser",
-      "path": "/visualiser",
-      "template": "Interactive Tool",
-      "status": "Published",
-      "metaTitle": "AI 3D Room Visualiser | Timex Ceramic",
-      "metaDescription": "Experience virtual reality tile placement inside 3D architectures.",
       "is_trashed": false
     },
     {
@@ -20558,23 +20373,6 @@
     }
   ],
   "media": [
-    {
-      "id": "media-1796126345340-46956",
-      "filename": "791cbd3e-959f-46e6-af57-25f3af7e6c2c-rot.webp",
-      "originalName": "791cbd3e-959f-46e6-af57-25f3af7e6c2c-rot.webp",
-      "url": "/uploads/products/791cbd3e-959f-46e6-af57-25f3af7e6c2c-rot.webp",
-      "mimeType": "image/webp",
-      "fileType": "image",
-      "size": 29222,
-      "dimensions": "1200 x 800",
-      "uploadedAt": "2026-12-01T11:59:05.341Z",
-      "uploadedBy": "admin",
-      "is_trashed": false,
-      "deleted_at": null,
-      "deleted_by": null,
-      "altText": "791cbd3e 959f 46e6 af57 25f3af7e6c2c rot",
-      "caption": ""
-    },
     {
       "id": "media-1796126330738-947",
       "filename": "791cbd3e-959f-46e6-af57-25f3af7e6c2c.jfif",

@@ -17,7 +17,9 @@ import {
   Layers,
   Sparkles,
   ExternalLink,
+  KeyRound,
 } from "lucide-react";
+import { resolveWebmasterVerificationTags } from "@/utils/webmasterVerification";
 
 interface BackupItem {
   id: string;
@@ -38,6 +40,9 @@ export function CustomCodeTab() {
   const [headCode, setHeadCode] = useState("");
   const [bodyStartCode, setBodyStartCode] = useState("");
   const [bodyEndCode, setBodyEndCode] = useState("");
+  const [googleVerification, setGoogleVerification] = useState("");
+  const [bingVerification, setBingVerification] = useState("");
+  const [otherVerifications, setOtherVerifications] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -46,6 +51,16 @@ export function CustomCodeTab() {
   const [safetyIssues, setSafetyIssues] = useState<SafetyIssue[]>([]);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const previewVerificationTags = resolveWebmasterVerificationTags({
+    enabled,
+    head_code: headCode,
+    verification_codes: {
+      google: googleVerification,
+      bing: bingVerification,
+      other: otherVerifications,
+    },
+  });
 
   const fetchCustomCode = () => {
     setLoading(true);
@@ -57,6 +72,10 @@ export function CustomCodeTab() {
           setHeadCode(data.custom_code.head_code || "");
           setBodyStartCode(data.custom_code.body_start_code || "");
           setBodyEndCode(data.custom_code.body_end_code || "");
+          const ver = data.custom_code.verification_codes || {};
+          setGoogleVerification(ver.google || "");
+          setBingVerification(ver.bing || "");
+          setOtherVerifications(ver.other || "");
           setBackups(data.backups || []);
           setSafetyIssues(data.safety || []);
         }
@@ -89,13 +108,18 @@ export function CustomCodeTab() {
           head_code: headCode,
           body_start_code: bodyStartCode,
           body_end_code: bodyEndCode,
+          verification_codes: {
+            google: googleVerification.trim(),
+            bing: bingVerification.trim(),
+            other: otherVerifications.trim(),
+          },
           note: `Manual edit via Admin at ${new Date().toLocaleTimeString()}`,
         }),
       });
 
       const data = await res.json();
       if (data.success) {
-        setSuccessMsg("Custom code saved successfully. Automatic version backup created.");
+        setSuccessMsg("Custom code & verification tags saved successfully. Automatic version backup created.");
         setSafetyIssues(data.safety || []);
         fetchCustomCode();
         setTimeout(() => setSuccessMsg(null), 4000);
@@ -129,6 +153,10 @@ export function CustomCodeTab() {
         setHeadCode(data.custom_code.head_code || "");
         setBodyStartCode(data.custom_code.body_start_code || "");
         setBodyEndCode(data.custom_code.body_end_code || "");
+        const ver = data.custom_code.verification_codes || {};
+        setGoogleVerification(ver.google || "");
+        setBingVerification(ver.bing || "");
+        setOtherVerifications(ver.other || "");
         setSuccessMsg(data.message || "Restored successfully.");
         fetchCustomCode();
         setTimeout(() => setSuccessMsg(null), 4000);
@@ -353,6 +381,92 @@ export function CustomCodeTab() {
             </div>
           </div>
 
+          {/* 4. WEBMASTER CONSOLE VERIFICATIONS */}
+          <div className="bg-[#111827] border border-white/5 rounded-2xl overflow-hidden shadow-xl">
+            <div className="px-5 py-3.5 bg-black/40 border-b border-white/5 flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                  <KeyRound className="w-3.5 h-3.5 text-[#c5a880]" />
+                  <span>Webmaster Console Verifications</span>
+                </h3>
+                <p className="text-[11px] text-gray-400 mt-0.5">
+                  Automatically output as server-rendered &lt;meta&gt; verification tags inside &lt;head&gt; without duplicates. Accepts verification code, key=value, or full &lt;meta&gt; tag.
+                </p>
+              </div>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#c5a880]/15 text-[#c5a880] border border-[#c5a880]/20 shrink-0">
+                {previewVerificationTags.length} Active Tag{previewVerificationTags.length === 1 ? "" : "s"}
+              </span>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="font-bold text-gray-300 block">
+                    Google Search Console
+                  </label>
+                  <input
+                    type="text"
+                    value={googleVerification}
+                    onChange={(e) => setGoogleVerification(e.target.value)}
+                    disabled={loading}
+                    placeholder="google-site-verification=YOUR_VERIFICATION_CODE"
+                    className="w-full bg-[#0b0f19] border border-white/10 rounded-xl px-3.5 py-2.5 text-gray-200 font-mono text-[11px] focus:outline-none focus:border-[#c5a880]/60"
+                    spellCheck={false}
+                  />
+                  <p className="text-[10px] text-gray-500 font-mono">
+                    Example: google-site-verification=YOUR_VERIFICATION_CODE
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="font-bold text-gray-300 block">
+                    Bing Webmaster Tools
+                  </label>
+                  <input
+                    type="text"
+                    value={bingVerification}
+                    onChange={(e) => setBingVerification(e.target.value)}
+                    disabled={loading}
+                    placeholder="msvalidate.01=YOUR_VERIFICATION_CODE"
+                    className="w-full bg-[#0b0f19] border border-white/10 rounded-xl px-3.5 py-2.5 text-gray-200 font-mono text-[11px] focus:outline-none focus:border-[#c5a880]/60"
+                    spellCheck={false}
+                  />
+                  <p className="text-[10px] text-gray-500 font-mono">
+                    Example: msvalidate.01=YOUR_VERIFICATION_CODE
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-bold text-gray-300 block">
+                  Other Webmaster Verification Meta Tags
+                </label>
+                <textarea
+                  rows={3}
+                  value={otherVerifications}
+                  onChange={(e) => setOtherVerifications(e.target.value)}
+                  disabled={loading}
+                  placeholder={`One per line (name=code or full <meta> tag), e.g.\nyandex-verification=YOUR_VERIFICATION_CODE\n<meta name="p:domain_verify" content="YOUR_VERIFICATION_CODE" />`}
+                  className="w-full bg-[#0b0f19] border border-white/10 rounded-xl p-3.5 text-gray-200 font-mono text-[11px] focus:outline-none focus:border-[#c5a880]/60 leading-relaxed"
+                  spellCheck={false}
+                />
+              </div>
+
+              {previewVerificationTags.length > 0 && (
+                <div className="p-3 bg-black/40 border border-white/5 rounded-xl space-y-1.5">
+                  <span className="text-[10px] font-bold text-[#c5a880] uppercase tracking-wider block">
+                    Server-Side &lt;head&gt; Output Preview
+                  </span>
+                  <pre className="font-mono text-[11px] text-emerald-300 overflow-x-auto whitespace-pre-wrap break-all">
+                    {previewVerificationTags
+                      .map((t) => `<meta name="${t.name}" content="${t.content}" />`)
+                      .join("\n")}
+                  </pre>
+                </div>
+              )}
+            </div>
+          </div>
+
           {/* Action Toolbar */}
           <div className="p-4 bg-[#111827] border border-white/5 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-xl">
             <div className="flex items-center gap-2 text-xs text-gray-400">
@@ -471,6 +585,17 @@ export function CustomCodeTab() {
             </div>
 
             <div className="space-y-4 overflow-y-auto pr-1 flex-1 text-xs">
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-bold text-[#c5a880] uppercase">
+                  WEBMASTER CONSOLE VERIFICATIONS ({previewVerificationTags.length} tag{previewVerificationTags.length === 1 ? "" : "s"})
+                </span>
+                <pre className="p-3 bg-black/50 border border-white/5 rounded-xl font-mono text-[11px] text-emerald-300 overflow-x-auto max-h-36">
+                  {previewVerificationTags.length > 0
+                    ? previewVerificationTags.map((t) => `<meta name="${t.name}" content="${t.content}" />`).join("\n")
+                    : "<none configured>"}
+                </pre>
+              </div>
+
               <div className="space-y-1.5">
                 <span className="text-[11px] font-bold text-[#c5a880] uppercase">HEAD CODE ({headCode.length} chars)</span>
                 <pre className="p-3 bg-black/50 border border-white/5 rounded-xl font-mono text-[11px] text-gray-300 overflow-x-auto max-h-36">

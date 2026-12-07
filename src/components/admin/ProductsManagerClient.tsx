@@ -23,6 +23,7 @@ import {
 import { ProductItem } from "@/types/admin";
 import { ProductEditorModal } from "./ProductEditorModal";
 import { ProductTagsManagerModal, TagType } from "./ProductTagsManagerModal";
+import { AdminCheckbox, BulkActionBar, BulkActionType, BulkConfirmModal } from "./BulkActionsControls";
 
 const API_BASE = "/api/v1";
 
@@ -75,6 +76,12 @@ export function ProductsManagerClient() {
   const [isTagsModalOpen, setIsTagsModalOpen] = useState(false);
   const [tagsModalInitialTag, setTagsModalInitialTag] = useState<TagType>("NEW_ARRIVAL");
 
+  // Selection & Bulk Actions state
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkAction, setBulkAction] = useState<BulkActionType>("");
+  const [bulkConfirmMode, setBulkConfirmMode] = useState<"draft" | "delete" | null>(null);
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+
   const handleOpenTagsModal = (tag: TagType = "NEW_ARRIVAL") => {
     setTagsModalInitialTag(tag);
     setIsTagsModalOpen(true);
@@ -82,9 +89,16 @@ export function ProductsManagerClient() {
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
   const showToast = (msg: string) => {
+    setErrorToast(null);
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 4000);
+  };
+  const showError = (msg: string) => {
+    setToastMessage(null);
+    setErrorToast(msg);
+    setTimeout(() => setErrorToast(null), 5000);
   };
 
   const fetchProducts = async () => {
@@ -298,6 +312,70 @@ export function ProductsManagerClient() {
     return filteredProducts.slice(startIndex, endIndex);
   }, [filteredProducts, startIndex, endIndex]);
 
+  const visibleProductIds = useMemo(
+    () => paginatedProducts.map((p) => String(p.id)).filter(Boolean),
+    [paginatedProducts]
+  );
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const allVisibleSelected =
+    visibleProductIds.length > 0 && visibleProductIds.every((id) => selectedSet.has(id));
+  const someVisibleSelected =
+    visibleProductIds.some((id) => selectedSet.has(id)) && !allVisibleSelected;
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(visibleProductIds);
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleProductIds])));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkConfirm = async () => {
+    if (!bulkConfirmMode || selectedIds.length === 0) return;
+    setBulkProcessing(true);
+    try {
+      const endpoint =
+        bulkConfirmMode === "draft"
+          ? `${API_BASE}/products/bulk-status`
+          : `${API_BASE}/products/bulk-delete`;
+      const payload =
+        bulkConfirmMode === "draft"
+          ? { ids: selectedIds, status: "Draft" }
+          : { ids: selectedIds };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showError(data.error || "Bulk action failed.");
+      } else {
+        showToast(data.message || "Bulk operation completed.");
+        setSelectedIds([]);
+        setBulkAction("");
+        await fetchProducts();
+        try {
+          window.dispatchEvent(new CustomEvent("product-updated", { detail: { bulk: true } }));
+          localStorage.setItem("timex_products_updated", Date.now().toString());
+        } catch {}
+      }
+    } catch (err: any) {
+      showError(err.message || "Bulk operation failed.");
+    } finally {
+      setBulkProcessing(false);
+      setBulkConfirmMode(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Toast Notification */}
@@ -307,6 +385,27 @@ export function ProductsManagerClient() {
           <span>{toastMessage}</span>
         </div>
       )}
+      {errorToast && (
+        <div className="fixed top-5 right-5 z-50 bg-red-600 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-white shrink-0" />
+          <span>{errorToast}</span>
+        </div>
+      )}
+
+      <BulkConfirmModal
+        isOpen={Boolean(bulkConfirmMode)}
+        mode={bulkConfirmMode || "draft"}
+        entityLabel="product(s)"
+        count={selectedIds.length}
+        loading={bulkProcessing}
+        note={
+          bulkConfirmMode === "delete"
+            ? "Selected products will be moved to the Recycle Bin and hidden from the public website."
+            : undefined
+        }
+        onCancel={() => setBulkConfirmMode(null)}
+        onConfirm={handleBulkConfirm}
+      />
 
       {/* Delete Confirmation Modal */}
       {productToDelete && (
@@ -463,6 +562,21 @@ export function ProductsManagerClient() {
         </div>
       </div>
 
+      {/* Bulk Actions Bar */}
+      <BulkActionBar
+        selectedCount={selectedIds.length}
+        supportsDraft={true}
+        action={bulkAction}
+        onActionChange={setBulkAction}
+        onApply={() => {
+          if (bulkAction === "draft" || bulkAction === "delete") {
+            setBulkConfirmMode(bulkAction);
+          }
+        }}
+        onClearSelection={() => setSelectedIds([])}
+        disabled={bulkProcessing}
+      />
+
       {/* Products Table */}
       <div className="bg-[#111827] border border-white/10 rounded-2xl overflow-hidden shadow-xl">
         {loading ? (
@@ -480,6 +594,14 @@ export function ProductsManagerClient() {
             <table className="w-full text-left text-xs">
               <thead className="bg-[#0c1220] border-b border-white/10 text-gray-400 uppercase tracking-wider text-[10px]">
                 <tr>
+                  <th className="pl-4 pr-2 py-3.5 w-10">
+                    <AdminCheckbox
+                      checked={allVisibleSelected}
+                      indeterminate={someVisibleSelected}
+                      onChange={toggleSelectAllVisible}
+                      ariaLabel="Select all visible products"
+                    />
+                  </th>
                   <th className="px-4 py-3.5">Product</th>
                   <th className="px-4 py-3.5">Category / Collection</th>
                   <th className="px-4 py-3.5">Slug</th>
@@ -499,10 +621,19 @@ export function ProductsManagerClient() {
                   const thumbUrl = mainImage.includes("/uploads/")
                     ? `/api/v1/media/thumbnail/${encodeURIComponent(mainImage.split("/").pop() || "")}?w=96`
                     : mainImage;
-                  const isActive = p.isActive !== false && p.is_active !== false;
+                  const isDraftStatus = String((p as any).status || "").toLowerCase() === "draft";
+                  const isActive = p.isActive !== false && p.is_active !== false && !isDraftStatus;
+                  const isSelected = selectedSet.has(String(p.id));
 
                   return (
-                    <tr key={p.id} className="hover:bg-white/[0.02] transition-colors group">
+                    <tr key={p.id} className={`hover:bg-white/[0.02] transition-colors group ${isSelected ? "bg-[#c5a880]/5" : ""}`}>
+                      <td className="pl-4 pr-2 py-3.5">
+                        <AdminCheckbox
+                          checked={isSelected}
+                          onChange={() => toggleSelectOne(String(p.id))}
+                          ariaLabel={`Select ${p.name}`}
+                        />
+                      </td>
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className="w-12 h-12 rounded-lg overflow-hidden bg-black/40 border border-white/10 shrink-0 relative">
@@ -601,10 +732,10 @@ export function ProductsManagerClient() {
                           className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
                             isActive
                               ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                              : "bg-gray-500/10 text-gray-400 border border-gray-500/20"
+                              : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
                           }`}
                         >
-                          {isActive ? "Active" : "Inactive"}
+                          {isActive ? "Active" : "Draft"}
                         </span>
                       </td>
                       <td className="px-4 py-3.5 text-right">

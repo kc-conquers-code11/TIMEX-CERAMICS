@@ -157,7 +157,7 @@ export function SitemapTab() {
                   className="accent-[#c5a880] w-4 h-4 rounded"
                 />
                 <div>
-                  <p className="font-semibold text-white">Include Categories & Collections</p>
+                  <p className="font-semibold text-white">Include Collections</p>
                   <p className="text-[10px] text-gray-400">All 21 collection series hubs</p>
                 </div>
               </label>

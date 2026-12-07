@@ -1,37 +1,23 @@
 import type { Metadata } from "next";
 import { WatchAndChooseClient } from "@/components/watch-and-choose/WatchAndChooseClient";
+import { getSeoMetadata, buildPageMetadata } from "@/services/seo";
+import { getPublishedWatchAndChooseVideos } from "@/services/pagesServer";
+import { WATCH_AND_CHOOSE_VIDEOS } from "@/data/watchAndChoose";
 
-export const metadata: Metadata = {
-  title: "Watch and Choose | Tile Videos, Design Ideas & Inspiration – Timex Ceramic",
-  description:
-    "Explore tile videos, product highlights, design tips, trends and real-space inspiration through YouTube Shorts and Instagram Reels at Timex Ceramic.",
-  alternates: {
-    canonical: "/watch-and-choose",
-  },
-  openGraph: {
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const seo = await getSeoMetadata("/watch-and-choose", {
     title: "Watch and Choose | Tile Videos, Design Ideas & Inspiration – Timex Ceramic",
     description:
       "Explore tile videos, product highlights, design tips, trends and real-space inspiration through YouTube Shorts and Instagram Reels at Timex Ceramic.",
-    url: "/watch-and-choose",
-    siteName: "Timex Ceramic",
-    type: "website",
-    images: [
-      {
-        url: "/images/instagram/ig-1.jpg",
-        width: 1080,
-        height: 1920,
-        alt: "Timex Ceramic Watch and Choose Video Gallery",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Watch and Choose | Tile Videos, Design Ideas & Inspiration – Timex Ceramic",
-    description:
-      "Explore tile videos, product highlights, design tips, trends and real-space inspiration through YouTube Shorts and Instagram Reels at Timex Ceramic.",
-  },
-};
+    ogImage: "/images/instagram/ig-1.jpg",
+    twitterImage: "/images/instagram/ig-1.jpg",
+  });
+  return buildPageMetadata(seo);
+}
 
-export default function WatchAndChoosePage() {
-  return <WatchAndChooseClient />;
+export default async function WatchAndChoosePage() {
+  const initialVideos = await getPublishedWatchAndChooseVideos(WATCH_AND_CHOOSE_VIDEOS);
+  return <WatchAndChooseClient initialVideos={initialVideos} />;
 }

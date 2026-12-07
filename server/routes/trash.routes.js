@@ -2,16 +2,18 @@ const express = require("express");
 const router = express.Router();
 const { getPool, isMysqlConnected, loadFallbackStore, saveFallbackStore } = require("../config/db");
 const {
+  loadMediaUsageStoreSnapshot,
   calculateMediaUsage,
   safeDeleteMediaFile,
   seedInitialMedia,
 } = require("../utils/mediaHelper");
 
 // GET /api/v1/trash
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   try {
     const store = loadFallbackStore();
     seedInitialMedia(store);
+    const snapshot = await loadMediaUsageStoreSnapshot(store);
 
     const trashedProducts = (store.products || [])
       .filter((p) => Boolean(p.is_trashed))
@@ -57,7 +59,7 @@ router.get("/", (req, res) => {
     const trashedMedia = (store.media || [])
       .filter((m) => Boolean(m.is_trashed))
       .map((m) => {
-        const usage = calculateMediaUsage(m.url, store);
+        const usage = calculateMediaUsage(m.url, snapshot, m.id);
         const activeRefs = usage.usedBy.filter((u) => !u.is_trashed);
         return {
           id: m.id,
@@ -95,14 +97,32 @@ router.get("/", (req, res) => {
         },
       }));
 
+    const trashedVideos = (store.videos || [])
+      .filter((v) => Boolean(v.is_trashed))
+      .map((v) => ({
+        id: v.id,
+        name: `Video #${v.order || ""} (${v.platform || "Video"})`.trim(),
+        type: "Video",
+        originalCategory: v.platform || "Video",
+        deleted_at: v.updated_at || new Date().toISOString(),
+        deleted_by: v.deleted_by || "admin",
+        previewUrl: v.thumbnail || v.hqThumbnail || "",
+        slug: v.id,
+        details: {
+          url: v.url,
+          categories: v.categories || [],
+        },
+      }));
+
     const allTrashed = [
       ...trashedProducts,
       ...trashedBlogs,
       ...trashedMedia,
       ...trashedPages,
+      ...trashedVideos,
     ].sort((a, b) => new Date(b.deleted_at).getTime() - new Date(a.deleted_at).getTime());
 
-    // Optional type filter (admin tabs send "products" | "blogs" | "media" | "pages")
+    // Optional type filter (admin tabs send "products" | "blogs" | "media" | "pages" | "videos")
     const typeFilter = (req.query.type || "").toString().toLowerCase().replace(/s$/, "");
     const filtered =
       typeFilter && typeFilter !== "all"
@@ -115,6 +135,7 @@ router.get("/", (req, res) => {
       blogs: trashedBlogs.length,
       media: trashedMedia.length,
       pages: trashedPages.length,
+      videos: trashedVideos.length,
     };
 
     return res.json({
@@ -226,8 +247,35 @@ router.post("/restore", async (req, res) => {
       page.deleted_at = null;
       page.deleted_by = null;
 
+      if (isMysqlConnected()) {
+        try {
+          const pool = getPool();
+          await pool.query("UPDATE pages SET is_trashed = FALSE, updated_at = NOW() WHERE id = ? OR slug = ?", [page.id, page.slug]);
+        } catch (_) {}
+      }
+
       saveFallbackStore(store);
       return res.json({ success: true, message: `Page "${page.title}" restored successfully.`, item: page });
+    }
+
+    if (type === "Video") {
+      const vid = (store.videos || []).find((v) => v.id === id);
+      if (!vid) return res.status(404).json({ success: false, error: "Video not found in Recycle Bin." });
+
+      vid.is_trashed = false;
+      vid.deleted_at = null;
+      vid.deleted_by = null;
+      vid.updated_at = new Date().toISOString();
+
+      if (isMysqlConnected()) {
+        try {
+          const pool = getPool();
+          await pool.query("UPDATE videos SET is_trashed = FALSE, updated_at = NOW() WHERE id = ?", [vid.id]);
+        } catch (_) {}
+      }
+
+      saveFallbackStore(store);
+      return res.json({ success: true, message: `Video restored successfully.`, item: vid });
     }
 
     return res.status(400).json({ success: false, error: `Unsupported item type: ${type}` });
@@ -305,7 +353,8 @@ router.delete("/permanent", async (req, res) => {
       if (idx === -1) return res.status(404).json({ success: false, error: "Media item not found in Recycle Bin." });
 
       const media = store.media[idx];
-      const usage = calculateMediaUsage(media.url, store);
+      const snapshot = await loadMediaUsageStoreSnapshot(store);
+      const usage = calculateMediaUsage(media.url, snapshot, media.id);
 
       // Block permanent deletion if active references exist (unless force=true)
       if (usage.activeCount > 0 && req.body?.force !== true) {
@@ -319,9 +368,16 @@ router.delete("/permanent", async (req, res) => {
         });
       }
 
-      safeDeleteMediaFile(media, store);
+      safeDeleteMediaFile(media, snapshot);
       store.media.splice(idx, 1);
       saveFallbackStore(store);
+
+      if (isMysqlConnected()) {
+        try {
+          const pool = getPool();
+          await pool.query("DELETE FROM media WHERE id = ?", [media.id]);
+        } catch (_) {}
+      }
 
       return res.json({ success: true, message: `Media "${media.originalName || media.filename}" permanently deleted.` });
     }
@@ -334,7 +390,31 @@ router.delete("/permanent", async (req, res) => {
       store.pages.splice(idx, 1);
       saveFallbackStore(store);
 
+      if (isMysqlConnected()) {
+        try {
+          const pool = getPool();
+          await pool.query("DELETE FROM pages WHERE id = ? OR slug = ?", [page.id, page.slug]);
+        } catch (_) {}
+      }
+
       return res.json({ success: true, message: `Page "${page.title}" permanently deleted.` });
+    }
+
+    if (type === "Video") {
+      const idx = (store.videos || []).findIndex((v) => v.id === id);
+      if (idx === -1) return res.status(404).json({ success: false, error: "Video not found in Recycle Bin." });
+
+      store.videos.splice(idx, 1);
+      saveFallbackStore(store);
+
+      if (isMysqlConnected()) {
+        try {
+          const pool = getPool();
+          await pool.query("DELETE FROM videos WHERE id = ?", [id]);
+        } catch (_) {}
+      }
+
+      return res.json({ success: true, message: "Video permanently deleted." });
     }
 
     return res.status(400).json({ success: false, error: `Unsupported item type: ${type}` });
@@ -381,11 +461,12 @@ router.post("/empty", async (req, res) => {
 
     // 3. Delete trashed media safely (only if not used by active items)
     if (shouldDelete("media")) {
+      const snapshot = await loadMediaUsageStoreSnapshot(store);
       const remainingMedia = (store.media || []).filter((m) => {
         if (m.is_trashed) {
-          const usage = calculateMediaUsage(m.url, store);
+          const usage = calculateMediaUsage(m.url, snapshot, m.id);
           if (usage.activeCount === 0) {
-            safeDeleteMediaFile(m, store);
+            safeDeleteMediaFile(m, snapshot);
             deletedCount++;
             return false;
           }
@@ -405,6 +486,18 @@ router.post("/empty", async (req, res) => {
         return true;
       });
       store.pages = remainingPages;
+    }
+
+    // 5. Delete trashed videos
+    if (shouldDelete("video")) {
+      const remainingVideos = (store.videos || []).filter((v) => {
+        if (v.is_trashed) {
+          deletedCount++;
+          return false;
+        }
+        return true;
+      });
+      store.videos = remainingVideos;
     }
 
     saveFallbackStore(store);

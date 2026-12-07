@@ -1,5 +1,16 @@
 export interface MediaUsageRef {
-  type: "Product" | "Blog" | "Page" | "Collection" | "SEO";
+  type:
+    | "Product"
+    | "Blog"
+    | "Page"
+    | "Category"
+    | "Collection"
+    | "Space"
+    | "Blog Category"
+    | "Video"
+    | "Page SEO"
+    | "SEO Settings"
+    | "SEO";
   id: string;
   name: string;
   slug?: string;
@@ -27,6 +38,7 @@ export interface MediaItem {
   caption?: string;
   usedBy?: MediaUsageRef[];
   usedByCount?: number;
+  activeUsedCount?: number;
 }
 
 export interface MediaStats {

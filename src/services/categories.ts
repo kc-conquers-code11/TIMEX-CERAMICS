@@ -57,23 +57,15 @@ export interface BlogCategoryItem {
 
 let _cachedStoreData: any = null;
 let _cachedStoreMtime = 0;
-let _lastStoreCheck = 0;
 
 export function invalidateCategoriesCache(): void {
   _cachedStoreData = null;
   _cachedStoreMtime = 0;
-  _lastStoreCheck = 0;
 }
 
 function getStoreData(): any {
   if (typeof window === "undefined") {
     try {
-      const now = Date.now();
-      // Fast path: return in-memory cached store if checked within last 3 seconds
-      if (_cachedStoreData && now - _lastStoreCheck < 3000) {
-        return _cachedStoreData;
-      }
-
       const fs = eval("require")("fs");
       const path = eval("require")("path");
       const isServerless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);
@@ -85,14 +77,12 @@ function getStoreData(): any {
       if (fs.existsSync(storePath)) {
         const stat = fs.statSync(storePath);
         if (_cachedStoreData && stat.mtimeMs === _cachedStoreMtime) {
-          _lastStoreCheck = now;
           return _cachedStoreData;
         }
 
         const content = fs.readFileSync(storePath, "utf8");
         _cachedStoreData = JSON.parse(content);
         _cachedStoreMtime = stat.mtimeMs;
-        _lastStoreCheck = now;
         return _cachedStoreData;
       }
     } catch (e) {
@@ -131,13 +121,13 @@ export function resolveCategoryImage(cat: {
   fallbackImage?: string;
   referenceImage?: string;
 }): string {
-  if (cat.banner && (cat.banner.startsWith("http") || cat.banner.startsWith("/uploads"))) {
+  if (cat.banner && (cat.banner.startsWith("http") || cat.banner.startsWith("/"))) {
     return cat.banner;
   }
-  if (cat.ogImage && cat.ogImage.startsWith("http")) {
+  if (cat.ogImage && (cat.ogImage.startsWith("http") || cat.ogImage.startsWith("/"))) {
     return cat.ogImage;
   }
-  if (cat.image && cat.image.startsWith("http")) {
+  if (cat.image && (cat.image.startsWith("http") || cat.image.startsWith("/"))) {
     return cat.image;
   }
   if (cat.banner) {
@@ -237,7 +227,18 @@ export function getStoredCategories(
       return;
     }
 
-    const existing = catMap.get(slug);
+    let existing = catMap.get(slug);
+    if (!existing) {
+      for (const [k, v] of catMap.entries()) {
+        if (v.id.toLowerCase() === id) {
+          existing = v;
+          catMap.delete(k);
+          break;
+        }
+      }
+    } else if (existing.slug.toLowerCase() !== slug) {
+      catMap.delete(existing.slug.toLowerCase());
+    }
     let parentName = null;
     if (custom.parentId) {
       const parent = Array.from(catMap.values()).find(
@@ -247,8 +248,14 @@ export function getStoredCategories(
     }
 
     const realCount = countProductsForCategory(products, id, slug, custom.name || slug);
+    const customUrl = custom.url && String(custom.url).trim()
+      ? (String(custom.url).trim().startsWith("/") || String(custom.url).trim().startsWith("http")
+          ? String(custom.url).trim()
+          : `/${String(custom.url).trim()}`)
+      : `/product-category/${slug}`;
 
     catMap.set(slug, {
+      ...(existing || {}),
       id: custom.id || (existing ? existing.id : `cat-${slug}`),
       name: custom.name || (existing ? existing.name : slug),
       slug: custom.slug,
@@ -256,18 +263,19 @@ export function getStoredCategories(
       parentName,
       description: custom.description || (existing ? existing.description : ""),
       banner: custom.banner || (existing ? existing.banner : "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80"),
+      image: custom.image || custom.banner || (existing ? existing.image : ""),
       mediaId: custom.mediaId || "",
       status: custom.status || (existing ? existing.status : "published"),
       order: custom.order !== undefined ? Number(custom.order) : (existing ? existing.order : STANDARD_PRODUCT_CATEGORIES.length + idx + 1),
       seoTitle: custom.seoTitle || (existing ? existing.seoTitle : `${custom.name} Tiles | Timex Ceramic`),
       metaDescription: custom.metaDescription || custom.description || (existing ? existing.metaDescription : ""),
       focusKeyword: custom.focusKeyword || (existing ? existing.focusKeyword : ""),
-      canonicalUrl: custom.canonicalUrl || `/product-category/${slug}`,
+      canonicalUrl: custom.canonicalUrl || customUrl,
       ogTitle: custom.ogTitle || `${custom.name} Tiles`,
       ogDescription: custom.ogDescription || custom.description || "",
       ogImage: custom.ogImage || custom.banner || (existing ? existing.ogImage : ""),
       productCount: realCount,
-      url: `/product-category/${slug}`,
+      url: customUrl,
       isBase: existing ? existing.isBase : false,
       showInNav: custom.showInNav !== undefined ? custom.showInNav : (existing ? existing.showInNav : true),
       showInExplore: custom.showInExplore !== undefined ? custom.showInExplore : (existing ? existing.showInExplore : true),
@@ -293,6 +301,17 @@ export function getPublishedCategories(): CategoryItem[] {
   return getStoredCategories({ includeDrafts: false });
 }
 
+export function isCategoryDeleted(slug: string): boolean {
+  const store = getStoreData();
+  const deletedIds = new Set(
+    store && Array.isArray(store.deleted_category_ids)
+      ? store.deleted_category_ids.map((s: string) => String(s).toLowerCase().trim())
+      : []
+  );
+  const clean = slug.toLowerCase().trim();
+  return deletedIds.has(clean) || deletedIds.has(`cat-${clean}`);
+}
+
 export function getCategoryBySlug(slug: string): CategoryItem | undefined {
   const cats = getStoredCategories({ includeDrafts: true });
   const clean = slug.toLowerCase().trim();
@@ -303,9 +322,18 @@ export function getCategoryBySlug(slug: string): CategoryItem | undefined {
       c.slug.toLowerCase() === alias ||
       c.id.toLowerCase() === clean ||
       c.id.toLowerCase() === alias ||
+      (c.url && c.url.toLowerCase().replace(/\/+$/, "") === `/product-category/${clean}`) ||
       clean.replace("-series", "") === c.slug.toLowerCase() ||
       clean.replace("-series", "") === c.id.toLowerCase() ||
       clean.replace(/-/g, "") === c.slug.toLowerCase().replace(/-/g, "")
+  );
+}
+
+export function getCategoryByUrl(pathname: string): CategoryItem | undefined {
+  const cats = getStoredCategories({ includeDrafts: true });
+  const norm = "/" + pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
+  return cats.find(
+    (c) => c.url && ("/" + c.url.replace(/^\/+|\/+$/g, "").toLowerCase()) === norm
   );
 }
 

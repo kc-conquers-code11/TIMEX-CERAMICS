@@ -81,7 +81,7 @@ export function KeywordAnalysisTab() {
           >
             {items.map((i) => (
               <option key={i.id} value={i.page_path}>
-                [{i.content_type.toUpperCase()}] {i.title}
+                [{(i.content_type === "category" ? "collection" : i.content_type).toUpperCase()}] {i.title}
               </option>
             ))}
           </select>

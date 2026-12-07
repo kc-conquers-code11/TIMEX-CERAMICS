@@ -67,7 +67,7 @@ export function ContentAnalysisTab() {
           >
             {items.map((i) => (
               <option key={i.id} value={i.page_path}>
-                [{i.content_type.toUpperCase()}] {i.title} ({i.page_path})
+                [{(i.content_type === "category" ? "collection" : i.content_type).toUpperCase()}] {i.title} ({i.page_path})
               </option>
             ))}
           </select>
@@ -149,7 +149,7 @@ export function ContentAnalysisTab() {
                   <div className="space-y-0.5 text-xs">
                     <p className="font-bold text-white">Content Volume & Substance</p>
                     <p className="text-gray-400 text-[11px]">
-                      Contains {wordCount} words. {wordCount >= benchmarkWords ? "Sufficient depth for search engine contextual comprehension." : `Under the recommended threshold of ${benchmarkWords} words for this ${activeItem?.content_type} surface.`}
+                      Contains {wordCount} words. {wordCount >= benchmarkWords ? "Sufficient depth for search engine contextual comprehension." : `Under the recommended threshold of ${benchmarkWords} words for this ${activeItem?.content_type === "category" ? "collection" : activeItem?.content_type} surface.`}
                     </p>
                   </div>
                 </div>

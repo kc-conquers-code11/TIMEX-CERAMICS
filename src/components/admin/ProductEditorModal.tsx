@@ -925,21 +925,9 @@ export function ProductEditorModal({
   const [selectedSubcategories, setSelectedSubcategories] = useState<string[]>([]);
   const [subcategoriesByCategory, setSubcategoriesByCategory] = useState<Record<string, string[]>>(DEFAULT_SUBCATEGORIES_BY_CATEGORY);
   const [categorySearchTerm, setCategorySearchTerm] = useState("");
-  const [subcategorySearchTerm, setSubcategorySearchTerm] = useState("");
-  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   const [selectedSpaces, setSelectedSpaces] = useState<string[]>([]);
 
-  // Subcategory creation state
-  const [showAddSubcategory, setShowAddSubcategory] = useState(false);
-  const [newSubcategoryInput, setNewSubcategoryInput] = useState("");
-  const [newSubcategoryTargetCategory, setNewSubcategoryTargetCategory] = useState("");
-  const [isAddingSubcategory, setIsAddingSubcategory] = useState(false);
-
-  // Inline taxonomy creation states
-  const [showAddCategory, setShowAddCategory] = useState(false);
-  const [newCategoryInput, setNewCategoryInput] = useState("");
-  const [isAddingCategory, setIsAddingCategory] = useState(false);
-
+  // Inline collection & space creation states
   const [showAddCollection, setShowAddCollection] = useState(false);
   const [newCollectionInput, setNewCollectionInput] = useState("");
   const [isAddingCollection, setIsAddingCollection] = useState(false);
@@ -990,38 +978,6 @@ export function ProductEditorModal({
       fetchTaxonomies();
     }
   }, [isOpen]);
-
-  const handleAddNewCategory = async () => {
-    if (!newCategoryInput.trim()) return;
-    setIsAddingCategory(true);
-    try {
-      const res = await fetch("/api/v1/taxonomies/category", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newCategoryInput.trim() }),
-      });
-      const data = await res.json();
-      if (data.success && data.category) {
-        setCategoriesList((prev) => {
-          const exists = prev.find((c) => c.id === data.category.id || c.name.toLowerCase() === data.category.name.toLowerCase());
-          return exists ? prev : [...prev, data.category];
-        });
-        setForm((prev) => ({
-          ...prev,
-          categoryId: data.category.id,
-          category: data.category.name,
-        }));
-        setNewCategoryInput("");
-        setShowAddCategory(false);
-      } else {
-        alert(data.error || "Failed to create category");
-      }
-    } catch (err: any) {
-      alert("Error creating category: " + err.message);
-    } finally {
-      setIsAddingCategory(false);
-    }
-  };
 
   const handleAddNewCollection = async () => {
     if (!newCollectionInput.trim()) return;
@@ -1139,36 +1095,6 @@ export function ProductEditorModal({
       }));
       return updated;
     });
-  };
-
-  const handleAddNewSubcategory = async (targetCatId: string) => {
-    if (!newSubcategoryInput.trim() || !targetCatId) return;
-    setIsAddingSubcategory(true);
-    try {
-      const res = await fetch("/api/v1/taxonomies/subcategory", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ categoryId: targetCatId, name: newSubcategoryInput.trim() }),
-      });
-      const data = await res.json();
-      const subName = data.subcategory?.name || newSubcategoryInput.trim();
-      const cleanCat = String(targetCatId).toLowerCase().trim().replace(/^cat-/, "");
-      setSubcategoriesByCategory((prev) => {
-        const existingList = prev[cleanCat] || [];
-        if (existingList.includes(subName)) return prev;
-        return {
-          ...prev,
-          [cleanCat]: [...existingList, subName],
-        };
-      });
-      setSelectedSubcategories((prev) => (prev.includes(subName) ? prev : [...prev, subName]));
-      setNewSubcategoryInput("");
-      setShowAddSubcategory(false);
-    } catch (err: any) {
-      alert("Error creating subcategory: " + err.message);
-    } finally {
-      setIsAddingSubcategory(false);
-    }
   };
 
   const handleCatalogueUpload = async (file: File) => {
@@ -2043,43 +1969,7 @@ export function ProductEditorModal({
                       <label className="block text-xs font-bold text-gray-200">
                         Primary Category *
                       </label>
-                      <button
-                        type="button"
-                        onClick={() => setShowAddCategory(!showAddCategory)}
-                        className="text-[11px] font-semibold text-[#c5a880] hover:text-[#d4be9c] flex items-center gap-1 cursor-pointer transition-colors"
-                      >
-                        <Plus className="w-3 h-3" />
-                        <span>{showAddCategory ? "Close" : "+ Add New Category"}</span>
-                      </button>
                     </div>
-
-                    {showAddCategory && (
-                      <div className="mb-2 p-2.5 bg-[#0b101b] border border-[#c5a880]/30 rounded-xl space-y-2">
-                        <div className="text-[11px] text-gray-300 font-medium">Create New Category:</div>
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            value={newCategoryInput}
-                            onChange={(e) => setNewCategoryInput(e.target.value)}
-                            placeholder="e.g. Terrazzo / Microstone"
-                            className="flex-1 bg-[#111827] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#c5a880]"
-                          />
-                          <button
-                            type="button"
-                            disabled={isAddingCategory || !newCategoryInput.trim()}
-                            onClick={handleAddNewCategory}
-                            className="px-3 py-1.5 bg-[#c5a880] text-black font-bold text-xs rounded-lg hover:bg-[#d4be9c] disabled:opacity-50 cursor-pointer"
-                          >
-                            {isAddingCategory ? "Adding..." : "Add"}
-                          </button>
-                        </div>
-                        {newCategoryInput.trim() && (
-                          <div className="text-[10px] text-gray-400 font-mono">
-                            Auto-generated URL: <span className="text-[#c5a880]">/product-category/{newCategoryInput.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}/</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
 
                     <select
                       value={form.categoryId}
@@ -2335,20 +2225,6 @@ export function ProductEditorModal({
                     </div>
 
                     <div className="flex items-center gap-2 self-start sm:self-auto">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowAddSubcategory(!showAddSubcategory);
-                          if (!newSubcategoryTargetCategory && form.categoryId) {
-                            setNewSubcategoryTargetCategory(form.categoryId);
-                          }
-                        }}
-                        className="text-[11px] font-semibold text-[#c5a880] hover:text-[#d4be9c] flex items-center gap-1 cursor-pointer transition-colors"
-                      >
-                        <Plus className="w-3 h-3" />
-                        <span>{showAddSubcategory ? "Close" : "+ Add Custom Subcategory"}</span>
-                      </button>
-
                       {selectedSubcategories.length > 0 && (
                         <button
                           type="button"
@@ -2360,55 +2236,6 @@ export function ProductEditorModal({
                       )}
                     </div>
                   </div>
-
-                  {/* Inline New Subcategory Creator */}
-                  {showAddSubcategory && (
-                    <div className="p-3 bg-[#0b101b] border border-[#c5a880]/30 rounded-xl space-y-2">
-                      <div className="text-[11px] text-gray-300 font-medium">Add New Subcategory:</div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <div>
-                          <label className="text-[10px] text-gray-400 block mb-1">Parent Category:</label>
-                          <select
-                            value={newSubcategoryTargetCategory || form.categoryId || "brick"}
-                            onChange={(e) => setNewSubcategoryTargetCategory(e.target.value)}
-                            className="w-full bg-[#111827] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#c5a880]"
-                          >
-                            <option value={form.categoryId}>
-                              Primary: {categoriesList.find((c) => c.id === form.categoryId)?.name || form.categoryId}
-                            </option>
-                            {selectedSecondaryCategories.map((scId) => {
-                              const scObj = categoriesList.find((c) => c.id === scId);
-                              return (
-                                <option key={scId} value={scId}>
-                                  Additional: {scObj?.name || scId}
-                                </option>
-                              );
-                            })}
-                          </select>
-                        </div>
-                        <div className="sm:col-span-2 flex items-end gap-2">
-                          <div className="flex-1">
-                            <label className="text-[10px] text-gray-400 block mb-1">Subcategory Name:</label>
-                            <input
-                              type="text"
-                              value={newSubcategoryInput}
-                              onChange={(e) => setNewSubcategoryInput(e.target.value)}
-                              placeholder="e.g. Handmade Reclaimed Brick"
-                              className="w-full bg-[#111827] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#c5a880]"
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            disabled={isAddingSubcategory || !newSubcategoryInput.trim()}
-                            onClick={() => handleAddNewSubcategory(newSubcategoryTargetCategory || form.categoryId || "brick")}
-                            className="px-4 py-1.5 bg-[#c5a880] text-black font-bold text-xs rounded-lg hover:bg-[#d4be9c] disabled:opacity-50 cursor-pointer h-[32px]"
-                          >
-                            {isAddingSubcategory ? "Adding..." : "Add"}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  )}
 
                   {/* Selected Subcategories Chips */}
                   {selectedSubcategories.length > 0 && (

@@ -5,8 +5,7 @@ import { getProducts } from "@/services/product";
 import { CollectionsViewClient } from "./CollectionsViewClient";
 import { getSeoMetadata, buildPageMetadata } from "@/services/seo";
 
-export const dynamic = "auto";
-export const revalidate = 10;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSeoMetadata("/collections");
