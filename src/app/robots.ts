@@ -1,10 +1,10 @@
 import { MetadataRoute } from "next";
-import { getGlobalSeoSettings } from "@/services/seo";
+import { getGlobalSeoSettingsAsync } from "@/services/seo";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
-export default function robots(): MetadataRoute.Robots {
-  const settings = getGlobalSeoSettings();
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const settings = await getGlobalSeoSettingsAsync();
   const rawContent = settings.robots_txt_content || "";
   const sitemapUrl = `${settings.site_url || "https://www.timexceramic.com"}/sitemap.xml`;
 

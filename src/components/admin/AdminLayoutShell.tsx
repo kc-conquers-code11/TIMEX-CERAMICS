@@ -140,7 +140,7 @@ export function AdminLayoutShell({ children }: { children: React.ReactNode }) {
       label: "SEO Engine",
       href: "/admin/seo",
       icon: Sparkles,
-      badge: "19",
+      badge: "15",
     },
     {
       label: "Recycle Bin",

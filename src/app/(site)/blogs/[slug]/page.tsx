@@ -8,9 +8,9 @@ import Card from "@/components/ui/Card";
 import { BlogDetailClient } from "./BlogDetailClient";
 
 import type { Metadata } from "next";
-import { getSeoMetadata, buildPageMetadata } from "@/services/seo";
+import { getSeoMetadata, buildPageMetadata, schemaContainsType } from "@/services/seo";
 
-export const revalidate = 10;
+export const dynamic = "force-dynamic";
 
 export async function generateStaticParams() {
   const blogs = await getBlogs();
@@ -40,6 +40,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
   }
 
   const seo = await getSeoMetadata(`/blogs/${resolvedParams.slug}`);
+  const hasCustomBreadcrumb = schemaContainsType(seo.schemaData, "BreadcrumbList");
 
   // Related articles
   const allBlogs = await getBlogs();
@@ -78,14 +79,10 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
-      />
-      {seo.schemaData && (
+      {!hasCustomBreadcrumb && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: seo.schemaData }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
         />
       )}
       <BlogDetailClient post={post} relatedPosts={relatedPosts} />

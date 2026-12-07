@@ -15,7 +15,6 @@ import {
   X,
   Upload,
   RefreshCw,
-  Globe,
   Sliders,
   CheckCircle2,
   Trash2,
@@ -41,7 +40,6 @@ export function TilesBySpaceManagerClient() {
   const [searchQuery, setSearchQuery] = useState("");
   const [editingSpace, setEditingSpace] = useState<SpaceItem | null>(null);
   const [isNewSpace, setIsNewSpace] = useState(false);
-  const [activeTab, setActiveTab] = useState<"general" | "seo" | "preview">("general");
   const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -141,7 +139,6 @@ export function TilesBySpaceManagerClient() {
       schemaData: "",
       seoScore: 85,
     });
-    setActiveTab("general");
   };
 
   // Open Edit Modal
@@ -152,7 +149,6 @@ export function TilesBySpaceManagerClient() {
       image: normalizeImageUrl(space.image),
       ogImage: normalizeImageUrl(space.ogImage || space.image),
     });
-    setActiveTab("general");
   };
 
   // Handle Name Change
@@ -536,47 +532,16 @@ export function TilesBySpaceManagerClient() {
               </button>
             </div>
 
-            {/* Modal Tabs */}
+            {/* Modal Header Tab */}
             <div className="flex border-b border-white/10 px-6 bg-[#0d1424] gap-6">
-              <button
-                type="button"
-                onClick={() => setActiveTab("general")}
-                className={`py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
-                  activeTab === "general"
-                    ? "border-[#c5a880] text-[#c5a880]"
-                    : "border-transparent text-gray-400 hover:text-gray-200"
-                }`}
-              >
+              <div className="py-3 text-xs font-bold uppercase tracking-wider border-b-2 border-[#c5a880] text-[#c5a880]">
                 General & Media
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("seo")}
-                className={`py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
-                  activeTab === "seo"
-                    ? "border-[#c5a880] text-[#c5a880]"
-                    : "border-transparent text-gray-400 hover:text-gray-200"
-                }`}
-              >
-                SEO Engine Metadata
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("preview")}
-                className={`py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
-                  activeTab === "preview"
-                    ? "border-[#c5a880] text-[#c5a880]"
-                    : "border-transparent text-gray-400 hover:text-gray-200"
-                }`}
-              >
-                Google Search Preview
-              </button>
+              </div>
             </div>
 
             {/* Modal Body */}
             <form onSubmit={handleSaveSpace} className="flex-grow overflow-y-auto p-6 space-y-6">
-              {activeTab === "general" && (
-                <div className="space-y-5">
+              <div className="space-y-5">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <div>
                       <label className="block text-xs font-semibold text-gray-300 mb-1.5">
@@ -756,108 +721,6 @@ export function TilesBySpaceManagerClient() {
                     </div>
                   </div>
                 </div>
-              )}
-
-              {activeTab === "seo" && (
-                <div className="space-y-5">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                        SEO Meta Title
-                      </label>
-                      <input
-                        type="text"
-                        value={editingSpace.seoTitle || ""}
-                        onChange={(e) =>
-                          setEditingSpace({ ...editingSpace, seoTitle: e.target.value })
-                        }
-                        placeholder={`${editingSpace.name} - Luxury Tiles | Timex Ceramic`}
-                        className="w-full bg-[#070b14] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#c5a880]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                        Focus Keyword
-                      </label>
-                      <input
-                        type="text"
-                        value={editingSpace.focusKeyword || ""}
-                        onChange={(e) =>
-                          setEditingSpace({ ...editingSpace, focusKeyword: e.target.value })
-                        }
-                        placeholder={editingSpace.name.toLowerCase()}
-                        className="w-full bg-[#070b14] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#c5a880]"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                      SEO Meta Description
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={editingSpace.metaDescription || ""}
-                      onChange={(e) =>
-                        setEditingSpace({
-                          ...editingSpace,
-                          metaDescription: e.target.value,
-                        })
-                      }
-                      placeholder="High-converting search engine description (150-160 chars)..."
-                      className="w-full bg-[#070b14] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#c5a880]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                      Canonical URL
-                    </label>
-                    <input
-                      type="url"
-                      value={editingSpace.canonicalUrl || ""}
-                      onChange={(e) =>
-                        setEditingSpace({
-                          ...editingSpace,
-                          canonicalUrl: e.target.value,
-                        })
-                      }
-                      placeholder={`https://timexceramic.com/${editingSpace.slug}`}
-                      className="w-full bg-[#070b14] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#c5a880]"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {activeTab === "preview" && (
-                <div className="space-y-6">
-                  <div className="bg-[#1f293d] p-5 rounded-2xl border border-white/10 space-y-2 max-w-xl">
-                    <div className="text-[11px] text-gray-400 flex items-center space-x-2">
-                      <Globe className="w-3.5 h-3.5 text-gray-400" />
-                      <span>https://timexceramic.com &gt; {editingSpace.slug}</span>
-                    </div>
-                    <h3 className="text-base text-blue-400 font-semibold hover:underline cursor-pointer">
-                      {editingSpace.seoTitle || `${editingSpace.name} | Luxury Ceramic & Porcelain Tiles | Timex Ceramic`}
-                    </h3>
-                    <p className="text-xs text-gray-300 leading-relaxed">
-                      {editingSpace.metaDescription ||
-                        editingSpace.description ||
-                        `Explore curated ${editingSpace.name} with Italian precision, offering high stain resistance and architectural durability.`}
-                    </p>
-                  </div>
-
-                  <div className="p-4 bg-emerald-950/20 border border-emerald-500/20 rounded-xl text-xs text-emerald-300 space-y-1">
-                    <div className="font-semibold flex items-center space-x-1.5">
-                      <Sparkles className="w-4 h-4" />
-                      <span>Search Engine Optimization Ready</span>
-                    </div>
-                    <p className="text-gray-400">
-                      This space has a dedicated canonical route at <code>/{editingSpace.slug}</code>, dynamic schema markup for Google rich snippets, and server-side metadata generation.
-                    </p>
-                  </div>
-                </div>
-              )}
 
               {/* Modal Actions */}
               <div className="pt-4 border-t border-white/10 flex items-center justify-end space-x-3">

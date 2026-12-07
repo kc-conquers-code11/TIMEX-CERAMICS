@@ -14,6 +14,7 @@ function getApiBaseUrl(): string {
  */
 export function getStoredColors(options: { activeOnly?: boolean } = {}): ColorItem[] {
   let list: ColorItem[] = [];
+  const deletedSet = new Set<string>();
 
   if (typeof window === "undefined") {
     try {
@@ -27,6 +28,13 @@ export function getStoredColors(options: { activeOnly?: boolean } = {}): ColorIt
       if (fs.existsSync(storePath)) {
         const content = fs.readFileSync(storePath, "utf8");
         const data = JSON.parse(content);
+        if (Array.isArray(data.deleted_taxonomy_pages?.color)) {
+          data.deleted_taxonomy_pages.color.forEach((v: any) => {
+            const clean = String(v).toLowerCase().replace(/^\//, "").trim();
+            deletedSet.add(clean);
+            deletedSet.add(clean.replace(/-color$/, ""));
+          });
+        }
         if (Array.isArray(data.colors) && data.colors.length > 0) {
           list = data.colors;
         }
@@ -38,6 +46,13 @@ export function getStoredColors(options: { activeOnly?: boolean } = {}): ColorIt
 
   if (!list || list.length === 0) {
     list = (defaultColors as ColorItem[]) || [];
+  }
+
+  if (deletedSet.size > 0) {
+    list = list.filter((c) => {
+      const s = String(c.slug || "").toLowerCase();
+      return !deletedSet.has(s) && !deletedSet.has(`${s}-color`);
+    });
   }
 
   if (options.activeOnly) {

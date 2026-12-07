@@ -290,13 +290,15 @@ export function Header() {
     };
   }, []);
 
-  // Collections mega menu: exclude By Look, Uses/Application, Space/Area, and Color per requirements
+  // Collections mega menu: exclude By Look, Uses/Application, Space/Area, Design, and Color per requirements
   const EXCLUDED_COLLECTIONS_GROUPS = new Set([
     "bylook",
     "application",
     "by-uses",
     "space",
     "by-space",
+    "design",
+    "by-design",
     "color",
     "by-color",
   ]);
@@ -308,6 +310,7 @@ export function Header() {
     if (title.includes("by look")) return false;
     if (title.includes("uses") || title.includes("application")) return false;
     if (title.includes("space") || title.includes("area")) return false;
+    if (title.includes("design")) return false;
     if (title.includes("color")) return false;
     return true;
   });
@@ -555,7 +558,7 @@ export function Header() {
                           : "opacity-0 invisible pointer-events-none -translate-y-1"
                       }`}
                     >
-                      <div className="grid grid-cols-3 xl:grid-cols-6 gap-x-6 gap-y-6">
+                      <div className="grid grid-cols-3 xl:grid-cols-5 gap-x-6 gap-y-6">
                         {collectionsGroups.map((group) => (
                           <div key={group.id} className="space-y-2.5">
                             <div className="border-b border-[#C95745]/40 pb-1.5 flex items-center justify-between">

@@ -27,7 +27,7 @@ export function BlogDetailClient({ post: initialPost, relatedPosts }: BlogDetail
   useEffect(() => {
     const slug = initialPost?.slug || (initialPost as any)?.id;
     if (slug) {
-      fetch(`/api/v1/blogs/${slug}?_t=` + Date.now())
+      fetch(`/api/v1/blogs/${slug}?activeOnly=true&_t=` + Date.now())
         .then((res) => res.json())
         .then((data) => {
           if (data.success && data.blog) {
@@ -37,19 +37,6 @@ export function BlogDetailClient({ post: initialPost, relatedPosts }: BlogDetail
         .catch(() => {});
     }
   }, [initialPost?.slug, (initialPost as any)?.id]);
-
-  // Dynamically update document title & meta description
-  useEffect(() => {
-    if (post?.metaTitle || post?.title) {
-      document.title = post.metaTitle || `${post.title} | Timex Ceramic Blog`;
-    }
-    if (post?.metaDescription || post?.excerpt) {
-      const meta = document.querySelector('meta[name="description"]');
-      if (meta) {
-        meta.setAttribute("content", post.metaDescription || post.excerpt || "");
-      }
-    }
-  }, [post?.metaTitle, post?.title, post?.metaDescription, post?.excerpt]);
 
   const [copiedLink, setCopiedLink] = useState(false);
 

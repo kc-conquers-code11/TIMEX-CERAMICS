@@ -6,10 +6,9 @@ import { Reveal } from "@/components/animations/Reveal";
 import { ArrowRight, ChevronRight, Home, Sparkles } from "lucide-react";
 import { getStoredSpaces, getProductsForSpace } from "@/services/spaces";
 import { SpaceItem } from "@/types/spaces";
-import { getSeoMetadata, buildPageMetadata } from "@/services/seo";
+import { getSeoMetadata, buildPageMetadata, hasValidSchemaPayload } from "@/services/seo";
 
-export const dynamic = "auto";
-export const revalidate = 10;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSeoMetadata("/spaces");
@@ -17,6 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SpacesLandingPage() {
+  const pageSeo = await getSeoMetadata("/spaces");
+  const hasCustomSchema = hasValidSchemaPayload(pageSeo.schemaData);
   const allSpaces = getStoredSpaces({ includeDrafts: false }).filter(
     (s) => !s.name.toLowerCase().includes("rooftop")
   );
@@ -89,10 +90,12 @@ export default async function SpacesLandingPage() {
   return (
     <div className="min-h-screen bg-[#F7F5F0] relative overflow-hidden">
       {/* Schema.org Structured Data */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      {!hasCustomSchema && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      )}
 
       {/* Hero Header */}
       <section className="py-16 md:py-24 relative z-10 bg-[#EDEAE4] border-b border-[#DED9D0]">

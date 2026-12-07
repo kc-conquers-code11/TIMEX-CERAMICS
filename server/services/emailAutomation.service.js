@@ -489,6 +489,7 @@ module.exports = {
   getTemplatesList,
   ensureDefaultTemplatesSeeded,
   renderBrandedEmailHtml,
+  logEmailDelivery,
   sendAutomatedEmail,
   isEmailUnsubscribed,
   processDueAbandonedCarts,

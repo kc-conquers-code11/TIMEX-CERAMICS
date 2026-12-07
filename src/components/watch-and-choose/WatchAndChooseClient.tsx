@@ -68,28 +68,37 @@ function getBadgeStyle(category: string): string {
 
 const ITEMS_PER_PAGE = 20;
 
-export function WatchAndChooseClient() {
+interface WatchAndChooseClientProps {
+  initialVideos?: WatchAndChooseItem[];
+}
+
+export function WatchAndChooseClient({ initialVideos }: WatchAndChooseClientProps) {
   const [activeCategory, setActiveCategory] = useState<WatchAndChooseCategory>("ALL VIDEOS");
   const [platformFilter, setPlatformFilter] = useState<"ALL" | WatchAndChoosePlatform>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [visibleCount, setVisibleCount] = useState<number>(ITEMS_PER_PAGE);
   const [activeItem, setActiveItem] = useState<WatchAndChooseItem | null>(null);
   const [mounted, setMounted] = useState<boolean>(false);
-  const [videos, setVideos] = useState<WatchAndChooseItem[]>(WATCH_AND_CHOOSE_VIDEOS);
+  const [videos, setVideos] = useState<WatchAndChooseItem[]>(
+    () => (Array.isArray(initialVideos) ? initialVideos : WATCH_AND_CHOOSE_VIDEOS)
+  );
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Live rehydration: load admin-managed videos from the API, keeping the
-  // static list as fallback while it loads or if the API is unreachable.
+  // Live rehydration: load admin-managed published videos from the API
   useEffect(() => {
-    fetch("/api/v1/videos")
+    fetch("/api/v1/videos?status=published&_t=" + Date.now())
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
-        if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
+        if (json?.success && Array.isArray(json.data)) {
           const normalized: WatchAndChooseItem[] = json.data
-            .filter((v: any) => !v.is_trashed && (v.status || "published") === "published")
+            .filter(
+              (v: any) =>
+                !v.is_trashed &&
+                String(v.status || "published").toLowerCase().trim() === "published"
+            )
             .map((v: any) => ({
               id: v.id,
               order: Number(v.order) || 0,
@@ -104,9 +113,7 @@ export function WatchAndChooseClient() {
               embedUrl: v.embed_url || v.embedUrl,
               status: v.status || "published",
             }));
-          if (normalized.length > 0) {
-            setVideos(normalized);
-          }
+          setVideos(normalized);
         }
       })
       .catch(() => {});
@@ -156,7 +163,7 @@ export function WatchAndChooseClient() {
 
       return true;
     });
-  }, [activeCategory, platformFilter, searchQuery]);
+  }, [videos, activeCategory, platformFilter, searchQuery]);
 
   // Reset pagination when category, platform, or search changes
   useEffect(() => {

@@ -334,10 +334,21 @@ export const NAVIGATION_FILTER_GROUPS: NavigationFilterGroup[] = [
   },
 ];
 
-export function buildDynamicFilterGroups(customCategories?: FilterItem[], customSpaces?: FilterItem[]): NavigationFilterGroup[] {
+export function buildDynamicFilterGroups(
+  customCategories?: FilterItem[],
+  customSpaces?: FilterItem[],
+  dynamicSections?: Record<string, FilterItem[]>
+): NavigationFilterGroup[] {
   return NAVIGATION_FILTER_GROUPS.map((group) => {
     if (group.id === "bylook" && customCategories && customCategories.length > 0) {
       return { ...group, items: customCategories };
+    }
+    if (dynamicSections) {
+      const sectionKey = group.id === "application" ? "uses" : group.id;
+      const overrideItems = dynamicSections[sectionKey];
+      if (Array.isArray(overrideItems)) {
+        return { ...group, items: overrideItems };
+      }
     }
     if (group.id === "space" && customSpaces && customSpaces.length > 0) {
       return { ...group, items: customSpaces };

@@ -28,17 +28,90 @@ function ensurePagesInitialized(store) {
   return store.pages;
 }
 
+function normalizePageRow(r) {
+  return {
+    id: r.id,
+    title: r.title || "",
+    slug: r.slug || "",
+    path: r.path || "/",
+    template: r.template || "Standard",
+    status: r.status || "Published",
+    metaTitle: r.meta_title || r.metaTitle || "",
+    metaDescription: r.meta_description || r.metaDescription || "",
+    content_json: r.content_json || r.contentJson || null,
+    is_trashed: r.is_trashed !== undefined ? Boolean(r.is_trashed) : false,
+    updatedAt: r.updated_at || r.updatedAt || null,
+  };
+}
+
+async function upsertPageMysql(pool, p) {
+  const serializedContent =
+    p.content_json === undefined || p.content_json === null
+      ? null
+      : typeof p.content_json === "string"
+        ? p.content_json
+        : JSON.stringify(p.content_json);
+  await pool.query(
+    `INSERT INTO pages (id, title, slug, path, template, status, meta_title, meta_description, content_json, is_trashed)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       title = VALUES(title),
+       slug = VALUES(slug),
+       path = VALUES(path),
+       template = VALUES(template),
+       status = VALUES(status),
+       meta_title = VALUES(meta_title),
+       meta_description = VALUES(meta_description),
+       content_json = VALUES(content_json),
+       is_trashed = VALUES(is_trashed),
+       updated_at = NOW()`,
+    [
+      p.id,
+      p.title || "",
+      p.slug || p.id,
+      p.path || "/",
+      p.template || "Standard",
+      p.status || "Published",
+      p.metaTitle || p.meta_title || "",
+      p.metaDescription || p.meta_description || "",
+      serializedContent,
+      Boolean(p.is_trashed),
+    ]
+  );
+}
+
 // GET /api/v1/pages
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   try {
     const store = loadFallbackStore();
     ensurePagesInitialized(store);
 
     const includeTrashed = req.query.includeTrashed === "true";
-    let pages = store.pages || [];
+    const activeOnly = req.query.activeOnly === "true";
+    let pages = Array.isArray(store.pages) ? [...store.pages] : [];
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        const [rows] = await pool.query("SELECT * FROM pages ORDER BY id ASC");
+        if (Array.isArray(rows) && rows.length > 0) {
+          const map = new Map(pages.map((p) => [String(p.id), p]));
+          for (const r of rows) {
+            const norm = normalizePageRow(r);
+            const prev = map.get(String(norm.id)) || {};
+            map.set(String(norm.id), { ...prev, ...norm });
+          }
+          pages = Array.from(map.values());
+        }
+      } catch (_) {}
+    }
 
     if (!includeTrashed) {
       pages = pages.filter((p) => !p.is_trashed);
+    }
+
+    if (activeOnly) {
+      pages = pages.filter((p) => String(p.status || "Published").toLowerCase() !== "draft");
     }
 
     const search = (req.query.search || "").toLowerCase().trim();
@@ -52,6 +125,137 @@ router.get("/", (req, res) => {
     }
 
     return res.json({ success: true, count: pages.length, pages });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/v1/pages/bulk-status (Move selected pages to Draft or Published)
+router.post("/bulk-status", async (req, res) => {
+  const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  const ids = Array.from(new Set(rawIds.map((id) => String(id || "").trim()).filter(Boolean)));
+  if (ids.length === 0) {
+    return res.status(400).json({ success: false, error: "At least one page ID is required." });
+  }
+
+  const nextStatus = String(req.body?.status || "Draft").toLowerCase() === "published" ? "Published" : "Draft";
+  const idSet = new Set(ids.map((v) => v.toLowerCase()));
+
+  try {
+    const store = loadFallbackStore();
+    ensurePagesInitialized(store);
+
+    const updatedPages = [];
+    const skippedProtected = [];
+
+    for (const p of store.pages || []) {
+      const match =
+        (p.id && idSet.has(String(p.id).toLowerCase())) ||
+        (p.slug && idSet.has(String(p.slug).toLowerCase()));
+      if (!match) continue;
+      if (nextStatus === "Draft" && p.path === "/") {
+        skippedProtected.push(p.title || "/");
+        continue;
+      }
+      p.status = nextStatus;
+      p.updatedAt = new Date().toISOString();
+      updatedPages.push(p);
+    }
+
+    saveFallbackStore(store);
+
+    if (isMysqlConnected() && updatedPages.length > 0) {
+      try {
+        const pool = getPool();
+        for (const p of updatedPages) {
+          await upsertPageMysql(pool, p);
+        }
+      } catch (_) {}
+    }
+
+    if (updatedPages.length === 0 && skippedProtected.length > 0) {
+      return res.status(400).json({
+        success: false,
+        error: "The Home page (/) cannot be moved to Draft.",
+      });
+    }
+
+    return res.json({
+      success: true,
+      updatedCount: updatedPages.length,
+      skippedProtected,
+      status: nextStatus,
+      message:
+        skippedProtected.length > 0
+          ? `${updatedPages.length} page(s) moved to ${nextStatus}. Home (/) stayed Published.`
+          : `${updatedPages.length} page(s) moved to ${nextStatus}.`,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/v1/pages/bulk-delete (Soft-delete selected pages -> Recycle Bin, protecting '/')
+router.post("/bulk-delete", async (req, res) => {
+  const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  const ids = Array.from(new Set(rawIds.map((id) => String(id || "").trim()).filter(Boolean)));
+  if (ids.length === 0) {
+    return res.status(400).json({ success: false, error: "At least one page ID is required." });
+  }
+
+  const deletedBy = req.body?.deletedBy || "admin";
+  const deletedAt = new Date().toISOString();
+  const idSet = new Set(ids.map((v) => v.toLowerCase()));
+
+  try {
+    const store = loadFallbackStore();
+    ensurePagesInitialized(store);
+
+    const trashedPages = [];
+    const skippedProtected = [];
+
+    for (const p of store.pages || []) {
+      const match =
+        (p.id && idSet.has(String(p.id).toLowerCase())) ||
+        (p.slug && idSet.has(String(p.slug).toLowerCase()));
+      if (!match || p.is_trashed) continue;
+      if (p.path === "/") {
+        skippedProtected.push(p.title || "/");
+        continue;
+      }
+      p.is_trashed = true;
+      p.deleted_at = deletedAt;
+      p.deleted_by = deletedBy;
+      trashedPages.push(p);
+    }
+
+    saveFallbackStore(store);
+
+    if (isMysqlConnected() && trashedPages.length > 0) {
+      try {
+        const pool = getPool();
+        for (const p of trashedPages) {
+          await upsertPageMysql(pool, p);
+        }
+      } catch (_) {}
+    }
+
+    if (trashedPages.length === 0 && skippedProtected.length > 0) {
+      return res.status(400).json({
+        success: false,
+        error: "The Home page (/) cannot be deleted.",
+      });
+    }
+
+    return res.json({
+      success: true,
+      deletedCount: trashedPages.length,
+      skippedProtected,
+      message:
+        skippedProtected.length > 0
+          ? `${trashedPages.length} page(s) moved to Recycle Bin. Home (/) was preserved.`
+          : `${trashedPages.length} page(s) moved to Recycle Bin.`,
+    });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
@@ -78,6 +282,7 @@ router.post("/", async (req, res) => {
       status: data.status || "Published",
       metaTitle: data.metaTitle || `${data.title} | Timex Ceramic`,
       metaDescription: data.metaDescription || "",
+      content_json: data.content_json || data.contentJson || null,
       is_trashed: false,
       deleted_at: null,
       deleted_by: null,
@@ -90,20 +295,7 @@ router.post("/", async (req, res) => {
     if (isMysqlConnected()) {
       try {
         const pool = getPool();
-        await pool.query(
-          `INSERT INTO pages (
-            id, title, slug, path, template, status, meta_title, meta_description, is_trashed, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
-          ON DUPLICATE KEY UPDATE
-            title = VALUES(title), path = VALUES(path), template = VALUES(template),
-            status = VALUES(status), meta_title = VALUES(meta_title),
-            meta_description = VALUES(meta_description), is_trashed = VALUES(is_trashed),
-            updated_at = NOW()`,
-          [
-            newPage.id, newPage.title, newPage.slug, newPage.path, newPage.template,
-            newPage.status, newPage.metaTitle, newPage.metaDescription, false
-          ]
-        );
+        await upsertPageMysql(pool, newPage);
       } catch (_) {}
     }
 
@@ -162,12 +354,7 @@ router.put("/:id", async (req, res) => {
     if (isMysqlConnected()) {
       try {
         const pool = getPool();
-        await pool.query(
-          `UPDATE pages SET
-            title = ?, path = ?, template = ?, status = ?, meta_title = ?, meta_description = ?, updated_at = NOW()
-           WHERE id = ? OR slug = ?`,
-          [updated.title, updated.path, updated.template, updated.status, updated.metaTitle, updated.metaDescription, updated.id, updated.slug]
-        );
+        await upsertPageMysql(pool, updated);
       } catch (_) {}
     }
 
@@ -187,6 +374,10 @@ router.delete("/:id", async (req, res) => {
     const page = (store.pages || []).find((p) => p.id === id || p.slug === id);
     if (!page) return res.status(404).json({ success: false, error: "Page not found." });
 
+    if (page.path === "/") {
+      return res.status(400).json({ success: false, error: "The Home page (/) cannot be deleted." });
+    }
+
     page.is_trashed = true;
     page.deleted_at = new Date().toISOString();
     page.deleted_by = req.body?.deletedBy || "admin";
@@ -196,7 +387,7 @@ router.delete("/:id", async (req, res) => {
     if (isMysqlConnected()) {
       try {
         const pool = getPool();
-        await pool.query("UPDATE pages SET is_trashed = TRUE, updated_at = NOW() WHERE id = ? OR slug = ?", [page.id, page.slug]);
+        await upsertPageMysql(pool, page);
       } catch (_) {}
     }
 

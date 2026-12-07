@@ -20,6 +20,7 @@ export interface ProductListProps {
   pageTitle?: string;
   pageDescription?: string;
   pageEyebrow?: string;
+  pageBodyContent?: string;
   backLink?: { label: string; href: string };
   basePath?: string;
 }
@@ -31,6 +32,7 @@ export function ProductListContainer({
   pageTitle,
   pageDescription,
   pageEyebrow,
+  pageBodyContent,
   backLink,
   basePath,
 }: ProductListProps) {
@@ -951,6 +953,22 @@ export function ProductListContainer({
           )}
           </main>
         </div>
+
+        {/* Optional CMS / SEO Page Editorial Body Content */}
+        {pageBodyContent && pageBodyContent.trim().length > 0 && (
+          <section className="mt-14 bg-[#FCFBF8] border border-[#EDEAE4] rounded-[2px] p-6 sm:p-8 md:p-10 shadow-2xs">
+            <div className="max-w-4xl space-y-3">
+              {pageTitle && (
+                <h2 className="font-serif text-xl md:text-2xl font-normal text-[#101B38] tracking-tight">
+                  About {pageTitle}
+                </h2>
+              )}
+              <div className="text-xs md:text-sm text-[#444444] leading-relaxed whitespace-pre-line">
+                {pageBodyContent}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Mobile Drawer filter sheet */}
         {showFilters && (

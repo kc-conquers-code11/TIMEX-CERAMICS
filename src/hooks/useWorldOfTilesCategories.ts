@@ -10,13 +10,13 @@ export function resolveCategoryImage(cat: {
   fallbackImage?: string;
   referenceImage?: string;
 }): string {
-  if (cat.banner && (cat.banner.startsWith("http") || cat.banner.startsWith("/uploads"))) {
+  if (cat.banner && (cat.banner.startsWith("http") || cat.banner.startsWith("/"))) {
     return cat.banner;
   }
-  if (cat.ogImage && cat.ogImage.startsWith("http")) {
+  if (cat.ogImage && (cat.ogImage.startsWith("http") || cat.ogImage.startsWith("/"))) {
     return cat.ogImage;
   }
-  if (cat.image && cat.image.startsWith("http")) {
+  if (cat.image && (cat.image.startsWith("http") || cat.image.startsWith("/"))) {
     return cat.image;
   }
   if (cat.banner) {

@@ -4,43 +4,43 @@ import { normalizeImageUrl } from "@/utils/imageUrl";
 
 let _cachedSpaces: SpaceItem[] | null = null;
 let _cachedSpacesMtime = 0;
-let _lastSpacesCheck = 0;
 
 export function invalidateSpacesCache(): void {
   _cachedSpaces = null;
   _cachedSpacesMtime = 0;
-  _lastSpacesCheck = 0;
 }
 
 export function getStoredSpaces(options: { includeDrafts?: boolean } = {}): SpaceItem[] {
   let list: SpaceItem[] = [];
+  let deletedSpacesSet = new Set<string>();
   if (typeof window === "undefined") {
     try {
-      const now = Date.now();
-      if (_cachedSpaces && now - _lastSpacesCheck < 3000) {
-        list = _cachedSpaces;
-      } else {
-        const fs = eval("require")("fs");
-        const path = eval("require")("path");
-        const isServerless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);
-        const storePath = isServerless && fs.existsSync("/tmp/data/store.json")
-          ? "/tmp/data/store.json"
-          : path.resolve(process.cwd(), "server/data/store.json");
+      const fs = eval("require")("fs");
+      const path = eval("require")("path");
+      const isServerless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);
+      const storePath = isServerless && fs.existsSync("/tmp/data/store.json")
+        ? "/tmp/data/store.json"
+        : path.resolve(process.cwd(), "server/data/store.json");
 
-        if (fs.existsSync(storePath)) {
-          const stat = fs.statSync(storePath);
-          if (_cachedSpaces && stat.mtimeMs === _cachedSpacesMtime) {
-            _lastSpacesCheck = now;
-            list = _cachedSpaces;
-          } else {
-            const content = fs.readFileSync(storePath, "utf8");
-            const data = JSON.parse(content);
-            if (Array.isArray(data.tiles_by_space) && data.tiles_by_space.length > 0) {
-              list = data.tiles_by_space;
-              _cachedSpaces = list;
-              _cachedSpacesMtime = stat.mtimeMs;
-              _lastSpacesCheck = now;
-            }
+      if (fs.existsSync(storePath)) {
+        const stat = fs.statSync(storePath);
+        const content = fs.readFileSync(storePath, "utf8");
+        const data = JSON.parse(content);
+        if (Array.isArray(data.deleted_spaces)) {
+          data.deleted_spaces.forEach((s: any) => deletedSpacesSet.add(String(s).toLowerCase().trim()));
+        }
+        if (Array.isArray(data.deleted_taxonomy_pages?.space)) {
+          data.deleted_taxonomy_pages.space.forEach((s: any) =>
+            deletedSpacesSet.add(String(s).toLowerCase().replace(/^\//, "").trim())
+          );
+        }
+        if (_cachedSpaces && stat.mtimeMs === _cachedSpacesMtime) {
+          list = _cachedSpaces;
+        } else {
+          if (Array.isArray(data.tiles_by_space) && data.tiles_by_space.length > 0) {
+            list = data.tiles_by_space;
+            _cachedSpaces = list;
+            _cachedSpacesMtime = stat.mtimeMs;
           }
         }
       }
@@ -52,11 +52,13 @@ export function getStoredSpaces(options: { includeDrafts?: boolean } = {}): Spac
     list = (defaultSpaces as SpaceItem[]) || [];
   }
 
-  list = list.map((s) => ({
-    ...s,
-    image: normalizeImageUrl(s.image),
-    ogImage: normalizeImageUrl(s.ogImage || s.image),
-  }));
+  list = list
+    .filter((s) => s && s.slug && !deletedSpacesSet.has(String(s.slug).toLowerCase().trim()))
+    .map((s) => ({
+      ...s,
+      image: normalizeImageUrl(s.image),
+      ogImage: normalizeImageUrl(s.ogImage || s.image),
+    }));
 
   if (!options.includeDrafts) {
     list = list.filter((s) => s.status !== "draft");
@@ -71,16 +73,62 @@ export async function getSpaces(options: { includeDrafts?: boolean } = {}): Prom
 }
 
 export async function getSpaceBySlug(slug: string): Promise<SpaceItem | null> {
-  const spaces = getStoredSpaces();
   const normalized = slug.toLowerCase().trim();
-  const found = spaces.find((s) => s.slug.toLowerCase() === normalized || s.id === normalized);
-  if (found) return found;
+  const spaces = getStoredSpaces({ includeDrafts: true });
+  const matchedInStore = spaces.find((s) => s.slug.toLowerCase() === normalized || s.id === normalized);
+  if (matchedInStore) {
+    if (matchedInStore.status === "draft") return null;
+    if (typeof window === "undefined") {
+      try {
+        const { getSeoMetadata, hasValidSchemaPayload } = await import("@/services/seo");
+        const seo = await getSeoMetadata(`/${matchedInStore.slug}`);
+        if (hasValidSchemaPayload(seo.schemaData)) {
+          return {
+            ...matchedInStore,
+            schemaData: seo.schemaData || matchedInStore.schemaData,
+          };
+        }
+      } catch {}
+    }
+    return matchedInStore;
+  }
 
-  // Fallback to default spaces mapping
-  const def = (defaultSpaces as SpaceItem[]).find(
-    (s) => s.slug.toLowerCase() === normalized || s.id === normalized
-  );
-  return def || null;
+  // Only check defaultSpaces fallback if not explicitly deleted in store
+  let isDeleted = false;
+  if (typeof window === "undefined") {
+    try {
+      const { getStoreData } = await import("@/services/seo");
+      const store = getStoreData() || {};
+      const del1 = Array.isArray(store.deleted_spaces) ? store.deleted_spaces.map((s: any) => String(s).toLowerCase()) : [];
+      const del2 = Array.isArray(store.deleted_taxonomy_pages?.space)
+        ? store.deleted_taxonomy_pages.space.map((s: any) => String(s).toLowerCase().replace(/^\//, ""))
+        : [];
+      if (del1.includes(normalized) || del2.includes(normalized)) isDeleted = true;
+    } catch {}
+  }
+  if (isDeleted) return null;
+
+  const resolved =
+    (defaultSpaces as SpaceItem[]).find(
+      (s) => s.slug.toLowerCase() === normalized || s.id === normalized
+    ) || null;
+
+  if (!resolved) return null;
+
+  if (typeof window === "undefined") {
+    try {
+      const { getSeoMetadata, hasValidSchemaPayload } = await import("@/services/seo");
+      const seo = await getSeoMetadata(`/${resolved.slug}`);
+      if (hasValidSchemaPayload(seo.schemaData)) {
+        return {
+          ...resolved,
+          schemaData: seo.schemaData || resolved.schemaData,
+        };
+      }
+    } catch {}
+  }
+
+  return resolved;
 }
 
 export function matchesProductSpace(product: any, spaceNameOrSlug: string): boolean {

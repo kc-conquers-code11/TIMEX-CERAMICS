@@ -1,10 +1,10 @@
 import { MetadataRoute } from "next";
-import { getGlobalSeoSettings } from "@/services/seo";
+import { getGlobalSeoSettingsAsync } from "@/services/seo";
 import { getProducts } from "@/services/product";
 import { getBlogs } from "@/services/blog";
 import { getStoredSpaces } from "@/services/spaces";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 const CORE_STATIC_ROUTES = [
   "",
@@ -33,7 +33,7 @@ const CORE_STATIC_ROUTES = [
 import { getAllCollections } from "@/data/collections";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const settings = getGlobalSeoSettings();
+  const settings = await getGlobalSeoSettingsAsync();
   const baseUrl = (settings.site_url || "https://www.timexceramic.com").replace(/\/$/, "");
   const cfg = settings.sitemap_config || {
     include_pages: true,

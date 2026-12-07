@@ -514,6 +514,46 @@ router.patch("/:id/status", async (req, res) => {
   }
 });
 
+// POST /api/v1/enquiries/bulk-delete
+router.post("/bulk-delete", async (req, res) => {
+  const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  const ids = Array.from(new Set(rawIds.map((id) => String(id || "").trim()).filter(Boolean)));
+  if (ids.length === 0) {
+    return res.status(400).json({ success: false, error: "At least one enquiry ID is required." });
+  }
+
+  try {
+    let deletedCount = 0;
+
+    if (isMysqlConnected()) {
+      const pool = getPool();
+      const [result] = await pool.query("DELETE FROM enquiries WHERE id IN (?)", [ids]);
+      deletedCount = result?.affectedRows || 0;
+    }
+
+    const store = loadFallbackStore();
+    if (Array.isArray(store.enquiries)) {
+      const idSet = new Set(ids);
+      const before = store.enquiries.length;
+      store.enquiries = store.enquiries.filter((e) => !idSet.has(String(e.id)));
+      const storeDeleted = before - store.enquiries.length;
+      if (storeDeleted > 0) {
+        saveFallbackStore(store);
+        if (!isMysqlConnected()) deletedCount = storeDeleted;
+      }
+    }
+
+    return res.json({
+      success: true,
+      deletedCount,
+      message: `${deletedCount} enquiry record(s) deleted successfully.`,
+    });
+  } catch (err) {
+    console.error("Bulk delete enquiries error:", err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // DELETE /api/v1/enquiries/:id
 router.delete("/:id", async (req, res) => {
   const { id } = req.params;

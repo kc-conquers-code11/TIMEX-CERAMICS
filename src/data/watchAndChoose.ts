@@ -11,7 +11,7 @@ export const WATCH_AND_CHOOSE_CATEGORIES = [
   "DESIGN TIPS",
   "TRENDS",
   "REAL SPACES",
-  "BEHIND THE SCENES",
+  "BTS",
 ] as const;
 
 export type WatchAndChooseCategory = (typeof WATCH_AND_CHOOSE_CATEGORIES)[number];
@@ -38,7 +38,7 @@ export const WATCH_AND_CHOOSE_VIDEOS: WatchAndChooseItem[] = [
     "platform": "YouTube",
     "postType": "Short",
     "videoId": "snFVohurL0E",
-    "url": "https://www.youtube.com/shorts/snFVohurL0E",
+    "url": "  tube.com/shorts/snFVohurL0E",
     "categories": [
       "PRODUCT HIGHLIGHTS"
     ],
@@ -613,7 +613,7 @@ export const WATCH_AND_CHOOSE_VIDEOS: WatchAndChooseItem[] = [
     "url": "https://www.youtube.com/shorts/4WMH7VpYY_w",
     "categories": [
       "PRODUCT HIGHLIGHTS",
-      "BEHIND THE SCENES"
+      "BTS"
     ],
     "embedUrl": "https://www.youtube-nocookie.com/embed/4WMH7VpYY_w?autoplay=1&rel=0&modestbranding=1",
     "thumbnail": "https://img.youtube.com/vi/4WMH7VpYY_w/hqdefault.jpg",

@@ -17,13 +17,15 @@ async function fetchDynamicTaxonomies(): Promise<NavigationFilterGroup[] | null>
 
   inflightPromise = (async () => {
     try {
-      const [catsRes, spacesRes] = await Promise.all([
+      const [catsRes, spacesRes, taxNavRes] = await Promise.all([
         fetch(`/api/v1/taxonomies/categories?status=published`),
         fetch(`/api/v1/spaces?status=published`),
+        fetch(`/api/v1/seo/taxonomy-navigation?_t=${Date.now()}`),
       ]);
 
       let catItems: FilterItem[] | undefined;
       let spaceItems: FilterItem[] | undefined;
+      let dynamicSections: Record<string, FilterItem[]> | undefined;
 
       if (catsRes.ok) {
         const catsData = await catsRes.json();
@@ -32,7 +34,7 @@ async function fetchDynamicTaxonomies(): Promise<NavigationFilterGroup[] | null>
             .filter((c: any) => c.status !== "draft")
             .map((c: any) => ({
               name: c.name,
-              href: `/product-category/${c.slug}`,
+              href: c.url || `/product-category/${c.slug}`,
               slug: c.slug,
               filterKey: "category",
               filterValue: c.slug,
@@ -55,8 +57,25 @@ async function fetchDynamicTaxonomies(): Promise<NavigationFilterGroup[] | null>
         }
       }
 
-      if (catItems || spaceItems) {
-        const groups = buildDynamicFilterGroups(catItems, spaceItems);
+      if (taxNavRes.ok) {
+        const navData = await taxNavRes.json();
+        if (navData.success && navData.sections && typeof navData.sections === "object") {
+          dynamicSections = {};
+          for (const [secKey, list] of Object.entries(navData.sections)) {
+            if (!Array.isArray(list)) continue;
+            dynamicSections[secKey] = (list as any[]).map((item) => ({
+              name: item.name,
+              href: item.href,
+              slug: item.slug,
+              filterKey: item.filterKey,
+              filterValue: item.filterValue,
+            }));
+          }
+        }
+      }
+
+      if (catItems || spaceItems || dynamicSections) {
+        const groups = buildDynamicFilterGroups(catItems, spaceItems, dynamicSections);
         cachedFilterGroups = groups;
         return groups;
       }

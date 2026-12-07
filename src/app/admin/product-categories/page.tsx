@@ -3,7 +3,7 @@ import { ProductCategoriesManagerClient } from "@/components/admin/categories/Pr
 
 export const metadata = {
   title: "Product Categories | Timex Ceramic Admin",
-  description: "Manage product categories, subcategory relationships, media banners, and SEO metadata.",
+  description: "Manage product collections, photos, links, and SEO metadata.",
 };
 
 export default function AdminProductCategoriesPage() {

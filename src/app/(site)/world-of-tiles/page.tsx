@@ -1,12 +1,16 @@
 import React, { Suspense } from "react";
 import { Metadata } from "next";
 import Link from "next/link";
-import { getSeoMetadata, buildPageMetadata } from "@/services/seo";
+import {
+  getSeoMetadata,
+  buildPageMetadata,
+  hasValidSchemaPayload,
+  schemaContainsType,
+} from "@/services/seo";
 import { getWorldOfTilesCategories, resolveCategoryImage } from "@/services/categories";
 import { WorldOfTilesClient } from "@/components/products/WorldOfTilesClient";
 
-export const dynamic = "auto";
-export const revalidate = 10;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSeoMetadata("/world-of-tiles");
@@ -15,6 +19,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function WorldOfTilesPage() {
   const categories = getWorldOfTilesCategories();
+  const pageSeo = await getSeoMetadata("/world-of-tiles");
+  const hasCustomSchema = hasValidSchemaPayload(pageSeo.schemaData);
+  const hasCustomBreadcrumb = schemaContainsType(pageSeo.schemaData, "BreadcrumbList");
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -57,14 +64,18 @@ export default async function WorldOfTilesPage() {
   return (
     <div className="bg-[#F7F5F0] min-h-screen">
       {/* Structured Data */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-      />
+      {!hasCustomSchema && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      )}
+      {!hasCustomBreadcrumb && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        />
+      )}
 
       {/* 1. Page Header & Breadcrumb */}
       <section className="py-10 md:py-14 bg-[#EDEAE4] border-b border-[#DED9D0]">

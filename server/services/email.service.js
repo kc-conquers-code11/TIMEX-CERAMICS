@@ -1,5 +1,6 @@
 const { Resend } = require("resend");
 const nodemailer = require("nodemailer");
+const { logEmailDelivery } = require("./emailAutomation.service");
 
 function getAdminEmail() {
   return (
@@ -407,16 +408,21 @@ async function sendRawMail({ to, from, replyTo, subject, html, text }) {
   let lastError = null;
 
   // 1. Nodemailer SMTP (Direct delivery to any recipient with no domain restrictions)
-  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+  const smtpUser = process.env.SMTP_USER || "timexwebsite@timexceramic.com";
+  const smtpPass = process.env.SMTP_PASS;
+  const smtpHost = process.env.SMTP_HOST || "smtp.gmail.com";
+  const smtpPort = Number(process.env.SMTP_PORT || 465);
+  if (smtpHost && smtpUser && smtpPass) {
     try {
       const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: Number(process.env.SMTP_PORT) || 587,
-        secure: process.env.SMTP_SECURE === "true" || Number(process.env.SMTP_PORT) === 465,
+        host: smtpHost,
+        port: smtpPort,
+        secure: process.env.SMTP_SECURE !== undefined ? process.env.SMTP_SECURE === "true" : smtpPort === 465,
         auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS,
+          user: smtpUser,
+          pass: smtpPass,
         },
+        tls: { rejectUnauthorized: false },
         // Fast connection timeout to avoid hanging if host is unreachable
         connectionTimeout: 8000,
         greetingTimeout: 5000,
@@ -519,12 +525,15 @@ async function sendEnquiryEmails(enquiry) {
     };
     if (adminRes.success) {
       console.log(`[EMAIL][ADMIN] SUCCESS -> Delivered to ${adminRecipient} via ${adminRes.method} (ID: ${adminRes.id})`);
+      await logEmailDelivery({ recipientEmail: adminRecipient, subject: adminSubject, emailType: "enquiry_admin", status: "SENT" }).catch(() => {});
     } else {
       console.warn(`[EMAIL][ADMIN] FAILED -> Could not deliver to ${adminRecipient}: ${adminRes.error}`);
+      await logEmailDelivery({ recipientEmail: adminRecipient, subject: adminSubject, emailType: "enquiry_admin", status: "FAILED", errorMessage: adminRes.error || "Unknown error" }).catch(() => {});
     }
   } catch (err) {
     results.admin = { recipient: adminRecipient, status: "ERROR", error: err.message };
     console.warn(`[EMAIL][ADMIN] Exception: ${err.message}`);
+    await logEmailDelivery({ recipientEmail: adminRecipient, subject: adminSubject, emailType: "enquiry_admin", status: "FAILED", errorMessage: err.message }).catch(() => {});
   }
 
   // 2. Customer Thank You Email

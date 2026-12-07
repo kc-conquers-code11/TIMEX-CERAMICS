@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import React from "react";
 import Link from "next/link";
 import { COLLECTIONS } from "@/data/collections";
+
+export const dynamic = "force-dynamic";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -12,16 +15,47 @@ export async function generateStaticParams() {
   }));
 }
 
-export async function generateMetadata({ params }: PageProps) {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
+  const matched = COLLECTIONS.find((c) => c.slug === slug);
+  const label = matched?.name || slug.replace(/-/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
+  const title = `${label} Collection | Timex Ceramic`;
+  const description = `Explore ${label} ceramic and vitrified tile collections at Timex Ceramic.`;
+  const canonical = `https://www.timexceramic.com/product-category/${slug}`;
+  const ogImage = "https://www.timexceramic.com/images/og-image.jpg";
+
   return {
-    title: "Redirecting to Product Category | Timex Ceramic",
+    title: {
+      absolute: title,
+    },
+    description,
     robots: {
       index: false,
       follow: true,
     },
     alternates: {
-      canonical: `https://www.timexceramic.com/product-category/${slug}`,
+      canonical,
+    },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      siteName: "Timex Ceramic",
+      type: "website",
+      images: [
+        {
+          url: ogImage,
+          width: 1200,
+          height: 630,
+          alt: title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [ogImage],
     },
   };
 }

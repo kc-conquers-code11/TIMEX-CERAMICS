@@ -33,20 +33,19 @@ export function WishlistClient() {
     setMounted(true);
     let isCancelled = false;
 
-    fetch("/api/v1/products?_t=" + Date.now())
+    fetch("/api/v1/products?activeOnly=true&_t=" + Date.now())
       .then((res) => res.json())
       .then((data) => {
         if (!isCancelled && data.products && Array.isArray(data.products)) {
-          const productMap = new Map<string, any>();
-          MOCK_PRODUCTS.forEach((p) => {
-            if (p.id) productMap.set(p.id, p);
-            if (p.slug) productMap.set(p.slug, p);
-          });
-          data.products.forEach((p: any) => {
-            if (p.id) productMap.set(p.id, p);
-            if (p.slug) productMap.set(p.slug, p);
-          });
-          setAllProducts(Array.from(new Set(Array.from(productMap.values()))));
+          const activeProducts = data.products.filter(
+            (p: any) =>
+              !p.is_trashed &&
+              p.isActive !== false &&
+              p.is_active !== false &&
+              String(p.status || "").toLowerCase() !== "draft" &&
+              String(p.status || "").toLowerCase() !== "inactive"
+          );
+          setAllProducts(activeProducts);
         }
       })
       .catch((err) => {
@@ -67,15 +66,24 @@ export function WishlistClient() {
     if (missingIds.length === 0) return;
 
     missingIds.forEach((missingId) => {
-      fetch(`/api/v1/products/${missingId}?_t=` + Date.now())
+      fetch(`/api/v1/products/${missingId}?activeOnly=true&_t=` + Date.now())
         .then((res) => res.json())
         .then((data) => {
-          if (data.success && data.product) {
+          const prod = data?.product;
+          if (
+            data.success &&
+            prod &&
+            !prod.is_trashed &&
+            prod.isActive !== false &&
+            prod.is_active !== false &&
+            String(prod.status || "").toLowerCase() !== "draft" &&
+            String(prod.status || "").toLowerCase() !== "inactive"
+          ) {
             setAllProducts((prev) => {
-              if (prev.some((p) => p.id === data.product.id || p.slug === data.product.slug)) {
+              if (prev.some((p) => p.id === prod.id || p.slug === prod.slug)) {
                 return prev;
               }
-              return [...prev, data.product];
+              return [...prev, prod];
             });
           }
         })

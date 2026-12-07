@@ -12,14 +12,87 @@ function extractInstagramShortcode(url) {
   return m ? m[1] : null;
 }
 
+function normalizeMysqlVideo(r, fallback = {}) {
+  let categories = fallback.categories || [];
+  if (r.categories_json) {
+    try {
+      categories = typeof r.categories_json === "string" ? JSON.parse(r.categories_json) : r.categories_json;
+    } catch (_) {}
+  }
+  return {
+    ...fallback,
+    id: r.id,
+    order: Number(r.display_order ?? fallback.order ?? 1),
+    platform: r.platform || fallback.platform || "YouTube",
+    postType: r.post_type || fallback.postType || "Short",
+    post_type: r.post_type || fallback.post_type || "Short",
+    url: r.url || fallback.url || "",
+    videoId: r.video_id || fallback.videoId || null,
+    video_id: r.video_id || fallback.video_id || null,
+    shortcode: r.shortcode || fallback.shortcode || null,
+    categories: Array.isArray(categories) ? categories : [],
+    thumbnail: r.thumbnail || fallback.thumbnail || "",
+    hqThumbnail: r.hq_thumbnail || fallback.hqThumbnail || r.thumbnail || "",
+    hq_thumbnail: r.hq_thumbnail || fallback.hq_thumbnail || r.thumbnail || "",
+    embedUrl: r.embed_url || fallback.embedUrl || "",
+    embed_url: r.embed_url || fallback.embed_url || "",
+    status: r.status || fallback.status || "published",
+    is_trashed: r.is_trashed !== undefined ? Boolean(r.is_trashed) : Boolean(fallback.is_trashed),
+    created_at: r.created_at || fallback.created_at,
+    updated_at: r.updated_at || fallback.updated_at,
+  };
+}
+
+async function upsertVideoMysql(pool, v) {
+  await pool.query(
+    `INSERT INTO videos (id, display_order, platform, post_type, url, video_id, shortcode, categories_json, thumbnail, hq_thumbnail, embed_url, status, is_trashed)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       display_order = VALUES(display_order),
+       categories_json = VALUES(categories_json),
+       status = VALUES(status),
+       is_trashed = VALUES(is_trashed),
+       updated_at = NOW()`,
+    [
+      v.id,
+      Number(v.order) || 1,
+      v.platform || "YouTube",
+      v.postType || v.post_type || "Short",
+      v.url || "",
+      v.videoId || v.video_id || null,
+      v.shortcode || null,
+      JSON.stringify(Array.isArray(v.categories) ? v.categories : []),
+      v.thumbnail || "",
+      v.hqThumbnail || v.hq_thumbnail || "",
+      v.embedUrl || v.embed_url || "",
+      v.status || "published",
+      Boolean(v.is_trashed),
+    ]
+  );
+}
+
 // GET /api/v1/videos
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   try {
     const store = loadFallbackStore();
-    let videos = Array.isArray(store.videos) ? store.videos : [];
+    let videos = Array.isArray(store.videos) ? [...store.videos] : [];
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        const [rows] = await pool.query("SELECT * FROM videos ORDER BY display_order ASC");
+        if (Array.isArray(rows) && rows.length > 0) {
+          const map = new Map(videos.map((v) => [String(v.id), v]));
+          for (const r of rows) {
+            map.set(String(r.id), normalizeMysqlVideo(r, map.get(String(r.id)) || {}));
+          }
+          videos = Array.from(map.values());
+        }
+      } catch (_) {}
+    }
 
     // Filter out trashed unless requested
-    if (req.query.include_trashed !== "true") {
+    if (req.query.include_trashed !== "true" && req.query.includeTrashed !== "true") {
       videos = videos.filter((v) => !v.is_trashed);
     }
 
@@ -35,9 +108,10 @@ router.get("/", (req, res) => {
       videos = videos.filter((v) => Array.isArray(v.categories) && v.categories.includes(c));
     }
 
-    // Filter by status
+    // Filter by status (case-insensitive)
     if (req.query.status) {
-      videos = videos.filter((v) => v.status === req.query.status);
+      const targetSt = String(req.query.status).toLowerCase().trim();
+      videos = videos.filter((v) => String(v.status || "published").toLowerCase().trim() === targetSt);
     }
 
     // Sort by order ascending
@@ -54,14 +128,111 @@ router.get("/", (req, res) => {
   }
 });
 
+// POST /api/v1/videos/bulk-status (Move selected videos to draft or published)
+router.post("/bulk-status", async (req, res) => {
+  const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  const ids = Array.from(new Set(rawIds.map((id) => String(id || "").trim()).filter(Boolean)));
+  if (ids.length === 0) {
+    return res.status(400).json({ success: false, error: "At least one video ID is required." });
+  }
+
+  const nextStatus = String(req.body?.status || "draft").toLowerCase() === "published" ? "published" : "draft";
+  const idSet = new Set(ids);
+
+  try {
+    const store = loadFallbackStore();
+    store.videos = Array.isArray(store.videos) ? store.videos : [];
+    const updatedVideos = [];
+
+    for (const v of store.videos) {
+      if (idSet.has(String(v.id))) {
+        v.status = nextStatus;
+        v.updated_at = new Date().toISOString();
+        updatedVideos.push(v);
+      }
+    }
+    saveFallbackStore(store);
+
+    if (isMysqlConnected() && updatedVideos.length > 0) {
+      try {
+        const pool = getPool();
+        for (const v of updatedVideos) {
+          await upsertVideoMysql(pool, v);
+        }
+      } catch (_) {}
+    }
+
+    return res.json({
+      success: true,
+      updatedCount: updatedVideos.length,
+      status: nextStatus,
+      message: `${updatedVideos.length} video(s) updated to ${nextStatus}.`,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/v1/videos/bulk-delete (Soft-delete selected videos -> Recycle Bin)
+router.post("/bulk-delete", async (req, res) => {
+  const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  const ids = Array.from(new Set(rawIds.map((id) => String(id || "").trim()).filter(Boolean)));
+  if (ids.length === 0) {
+    return res.status(400).json({ success: false, error: "At least one video ID is required." });
+  }
+
+  const deletedBy = req.body?.deletedBy || "admin";
+  const deletedAt = new Date().toISOString();
+  const idSet = new Set(ids);
+
+  try {
+    const store = loadFallbackStore();
+    store.videos = Array.isArray(store.videos) ? store.videos : [];
+    const trashedVideos = [];
+
+    for (const v of store.videos) {
+      if (idSet.has(String(v.id)) && !v.is_trashed) {
+        v.is_trashed = true;
+        v.deleted_at = deletedAt;
+        v.deleted_by = deletedBy;
+        v.updated_at = deletedAt;
+        trashedVideos.push(v);
+      }
+    }
+    saveFallbackStore(store);
+
+    if (isMysqlConnected() && trashedVideos.length > 0) {
+      try {
+        const pool = getPool();
+        for (const v of trashedVideos) {
+          await upsertVideoMysql(pool, v);
+        }
+      } catch (_) {}
+    }
+
+    return res.json({
+      success: true,
+      deletedCount: trashedVideos.length,
+      message: `${trashedVideos.length} video(s) moved to Recycle Bin.`,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // GET /api/v1/videos/:id
 router.get("/:id", (req, res) => {
   try {
     const store = loadFallbackStore();
     const videos = Array.isArray(store.videos) ? store.videos : [];
+    const allowTrashed = req.query.include_trashed === "true" || req.query.includeTrashed === "true";
+    const activeOnly = req.query.activeOnly === "true";
     const video = videos.find((v) => v.id === req.params.id || String(v.order) === req.params.id);
 
-    if (!video) {
+    if (!video || (video.is_trashed && !allowTrashed)) {
+      return res.status(404).json({ success: false, error: "Video not found" });
+    }
+    if (activeOnly && String(video.status || "published").toLowerCase() !== "published") {
       return res.status(404).json({ success: false, error: "Video not found" });
     }
 
@@ -217,12 +388,7 @@ router.put("/:id", async (req, res) => {
     if (isMysqlConnected()) {
       try {
         const pool = getPool();
-        await pool.query(
-          `UPDATE videos SET
-            display_order = ?, categories_json = ?, status = ?, updated_at = NOW()
-           WHERE id = ?`,
-          [current.order || 1, JSON.stringify(current.categories || []), current.status || "published", current.id]
-        );
+        await upsertVideoMysql(pool, current);
       } catch (_) {}
     }
 
@@ -244,17 +410,74 @@ router.delete("/:id", async (req, res) => {
     }
 
     store.videos[idx].is_trashed = true;
+    store.videos[idx].deleted_at = new Date().toISOString();
+    store.videos[idx].deleted_by = req.body?.deletedBy || "admin";
+    store.videos[idx].updated_at = store.videos[idx].deleted_at;
+    saveFallbackStore(store);
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        await upsertVideoMysql(pool, store.videos[idx]);
+      } catch (_) {}
+    }
+
+    return res.json({ success: true, message: "Video moved to trash" });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/v1/videos/:id/restore
+router.post("/:id/restore", async (req, res) => {
+  try {
+    const store = loadFallbackStore();
+    store.videos = Array.isArray(store.videos) ? store.videos : [];
+    const idx = store.videos.findIndex((v) => v.id === req.params.id);
+    if (idx === -1) {
+      return res.status(404).json({ success: false, error: "Video not found" });
+    }
+
+    store.videos[idx].is_trashed = false;
+    store.videos[idx].deleted_at = null;
+    store.videos[idx].deleted_by = null;
     store.videos[idx].updated_at = new Date().toISOString();
     saveFallbackStore(store);
 
     if (isMysqlConnected()) {
       try {
         const pool = getPool();
-        await pool.query("UPDATE videos SET is_trashed = TRUE, updated_at = NOW() WHERE id = ?", [req.params.id]);
+        await upsertVideoMysql(pool, store.videos[idx]);
       } catch (_) {}
     }
 
-    return res.json({ success: true, message: "Video moved to trash" });
+    return res.json({ success: true, message: "Video restored", data: store.videos[idx] });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// DELETE /api/v1/videos/:id/permanent
+router.delete("/:id/permanent", async (req, res) => {
+  try {
+    const store = loadFallbackStore();
+    store.videos = Array.isArray(store.videos) ? store.videos : [];
+    const idx = store.videos.findIndex((v) => v.id === req.params.id);
+    if (idx === -1) {
+      return res.status(404).json({ success: false, error: "Video not found" });
+    }
+
+    store.videos.splice(idx, 1);
+    saveFallbackStore(store);
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        await pool.query("DELETE FROM videos WHERE id = ?", [req.params.id]);
+      } catch (_) {}
+    }
+
+    return res.json({ success: true, message: "Video permanently deleted" });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }

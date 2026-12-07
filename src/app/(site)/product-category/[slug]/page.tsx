@@ -4,10 +4,15 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getCollectionBySlug, getAllCollections, Collection } from "@/data/collections";
-import { getCategoryBySlug, resolveCategoryImage } from "@/services/categories";
+import { getCategoryBySlug, resolveCategoryImage, isCategoryDeleted } from "@/services/categories";
 import { getProducts } from "@/services/product";
 import { getCollectionSeoData } from "@/services/collectionSeo";
-import { getSeoMetadata, buildPageMetadata } from "@/services/seo";
+import {
+  getSeoMetadata,
+  buildPageMetadata,
+  hasValidSchemaPayload,
+  schemaContainsType,
+} from "@/services/seo";
 import { ArrowLeft } from "lucide-react";
 import { CollectionSeoSection } from "@/components/collection/CollectionSeoSection";
 import { CollectionProductGridClient, LiveCategoryCount } from "@/components/collection/CollectionProductGridClient";
@@ -17,7 +22,7 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-export const revalidate = 10;
+export const dynamic = "force-dynamic";
 
 export async function generateStaticParams() {
   const { getAllCollections } = await import("@/data/collections");
@@ -39,6 +44,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ProductCategoryDetailPage({ params }: PageProps) {
   const { slug } = await params;
+  if (isCategoryDeleted(slug)) {
+    notFound();
+  }
   const cat = getCategoryBySlug(slug);
   const fallbackCollection = !cat ? getCollectionBySlug(slug) : undefined;
 
@@ -71,6 +79,9 @@ export default async function ProductCategoryDetailPage({ params }: PageProps) {
   }
 
   const seoData = await getCollectionSeoData(slug);
+  const pageSeo = await getSeoMetadata(`/product-category/${collection.slug}`);
+  const hasCustomSchema = hasValidSchemaPayload(pageSeo.schemaData);
+  const hasCustomFaq = schemaContainsType(pageSeo.schemaData, "FAQPage");
 
   // Filter products for this category from live database (Primary + All Additional Categories)
   const allProducts = await getProducts();
@@ -145,11 +156,13 @@ export default async function ProductCategoryDetailPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen bg-[#F7F5F0] relative overflow-hidden">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      {faqJsonLd && (
+      {!hasCustomSchema && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      )}
+      {faqJsonLd && !hasCustomFaq && (
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}

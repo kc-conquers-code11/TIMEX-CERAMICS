@@ -13,6 +13,7 @@ import {
   X,
   Play,
   Film,
+  Edit,
 } from "lucide-react";
 import {
   WATCH_AND_CHOOSE_VIDEOS,
@@ -21,6 +22,7 @@ import {
   WatchAndChooseCategory,
   WatchAndChoosePlatform,
 } from "@/data/watchAndChoose";
+import { AdminCheckbox, BulkActionBar, BulkActionType, BulkConfirmModal } from "../BulkActionsControls";
 
 function extractYouTubeId(url: string): string | null {
   const m = url.match(/(?:shorts\/|v\/|watch\?v=|embed\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
@@ -49,14 +51,42 @@ export function VideosManagerClient() {
   const [modalSuccess, setModalSuccess] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
 
+  // Edit existing video modal state (for editing categories & published/draft status)
+  const [editingVideo, setEditingVideo] = useState<WatchAndChooseItem | null>(null);
+  const [editCategories, setEditCategories] = useState<WatchAndChooseCategory[]>([]);
+  const [editStatus, setEditStatus] = useState<"published" | "draft">("published");
+  const [savingEdit, setSavingEdit] = useState<boolean>(false);
+
+  // Selection, bulk actions & single delete modal state
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkAction, setBulkAction] = useState<BulkActionType>("");
+  const [bulkConfirmMode, setBulkConfirmMode] = useState<"draft" | "delete" | null>(null);
+  const [bulkProcessing, setBulkProcessing] = useState<boolean>(false);
+  const [videoToDelete, setVideoToDelete] = useState<WatchAndChooseItem | null>(null);
+  const [deletingSingle, setDeletingSingle] = useState<boolean>(false);
+
+  // Toast
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setErrorToast(null);
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+  const showError = (msg: string) => {
+    setToastMessage(null);
+    setErrorToast(msg);
+    setTimeout(() => setErrorToast(null), 5000);
+  };
+
   // Fetch from API if server is running
   const fetchVideos = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/v1/videos");
+      const res = await fetch("/api/v1/videos?_t=" + Date.now());
       if (res.ok) {
         const json = await res.json();
-        if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+        if (json.success && Array.isArray(json.data)) {
           // Normalize API format to WatchAndChooseItem
           const normalized: WatchAndChooseItem[] = json.data.map((v: any) => ({
             id: v.id,
@@ -222,15 +252,125 @@ export function VideosManagerClient() {
     }
   };
 
-  const handleDeleteVideo = async (id: string) => {
-    if (!confirm("Are you sure you want to remove this video from the collection?")) return;
-
+  const confirmDeleteSingle = async () => {
+    if (!videoToDelete) return;
+    setDeletingSingle(true);
     try {
-      await fetch(`/api/v1/videos/${id}`, { method: "DELETE" });
-    } catch {
-      // Ignore
+      const res = await fetch(`/api/v1/videos/${videoToDelete.id}`, { method: "DELETE" });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        showError(json.error || "Failed to delete video.");
+      } else {
+        showToast("Video moved to Recycle Bin.");
+        setSelectedIds((prev) => prev.filter((id) => id !== videoToDelete.id));
+        await fetchVideos();
+      }
+    } catch (err: any) {
+      showError(err.message || "Error deleting video.");
+    } finally {
+      setDeletingSingle(false);
+      setVideoToDelete(null);
     }
-    setVideos((prev) => prev.filter((v) => v.id !== id));
+  };
+
+  const handleOpenEditVideo = (video: WatchAndChooseItem) => {
+    setEditingVideo(video);
+    setEditCategories(
+      Array.isArray(video.categories) && video.categories.length > 0
+        ? video.categories
+        : ["PRODUCT HIGHLIGHTS"]
+    );
+    setEditStatus(
+      String(video.status || "published").toLowerCase() === "draft" ? "draft" : "published"
+    );
+  };
+
+  const handleSaveEditVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingVideo) return;
+    setSavingEdit(true);
+    try {
+      const res = await fetch(`/api/v1/videos/${editingVideo.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          categories: editCategories,
+          status: editStatus,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        showError(json.error || "Failed to update video.");
+      } else {
+        showToast(`Video #${editingVideo.order} updated (${editStatus}).`);
+        setEditingVideo(null);
+        await fetchVideos();
+      }
+    } catch (err: any) {
+      showError(err.message || "Error updating video.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const visibleVideoIds = useMemo(
+    () => filteredVideos.map((v) => String(v.id)).filter(Boolean),
+    [filteredVideos]
+  );
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const allVisibleSelected =
+    visibleVideoIds.length > 0 && visibleVideoIds.every((id) => selectedSet.has(id));
+  const someVisibleSelected =
+    visibleVideoIds.some((id) => selectedSet.has(id)) && !allVisibleSelected;
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(visibleVideoIds);
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleVideoIds])));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkConfirm = async () => {
+    if (!bulkConfirmMode || selectedIds.length === 0) return;
+    setBulkProcessing(true);
+    try {
+      const endpoint =
+        bulkConfirmMode === "draft"
+          ? "/api/v1/videos/bulk-status"
+          : "/api/v1/videos/bulk-delete";
+      const payload =
+        bulkConfirmMode === "draft"
+          ? { ids: selectedIds, status: "draft" }
+          : { ids: selectedIds };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        showError(json.error || "Bulk operation failed.");
+      } else {
+        showToast(json.message || "Bulk operation completed.");
+        setSelectedIds([]);
+        setBulkAction("");
+        await fetchVideos();
+      }
+    } catch (err: any) {
+      showError(err.message || "Bulk operation failed.");
+    } finally {
+      setBulkProcessing(false);
+      setBulkConfirmMode(null);
+    }
   };
 
   const ytCount = videos.filter((v) => v.platform === "YouTube").length;
@@ -238,6 +378,44 @@ export function VideosManagerClient() {
 
   return (
         <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
+          {toastMessage && (
+            <div className="fixed top-5 right-5 z-50 bg-[#c5a880] text-black text-xs font-bold px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-black shrink-0" />
+              <span>{toastMessage}</span>
+            </div>
+          )}
+          {errorToast && (
+            <div className="fixed top-5 right-5 z-50 bg-red-600 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-white shrink-0" />
+              <span>{errorToast}</span>
+            </div>
+          )}
+
+          <BulkConfirmModal
+            isOpen={Boolean(bulkConfirmMode)}
+            mode={bulkConfirmMode || "draft"}
+            entityLabel="video(s)"
+            count={selectedIds.length}
+            loading={bulkProcessing}
+            note={
+              bulkConfirmMode === "delete"
+                ? "Selected videos will be moved to the Recycle Bin and hidden from Watch and Choose."
+                : undefined
+            }
+            onCancel={() => setBulkConfirmMode(null)}
+            onConfirm={handleBulkConfirm}
+          />
+
+          <BulkConfirmModal
+            isOpen={Boolean(videoToDelete)}
+            mode="delete"
+            entityLabel="video"
+            count={1}
+            loading={deletingSingle}
+            note={videoToDelete ? `Remove video #${videoToDelete.order} (${videoToDelete.platform}) from Watch and Choose?` : undefined}
+            onCancel={() => setVideoToDelete(null)}
+            onConfirm={confirmDeleteSingle}
+          />
           {/* Header */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
             <div>
@@ -350,6 +528,22 @@ export function VideosManagerClient() {
             </div>
           </div>
 
+          {/* Bulk Actions Bar */}
+          <BulkActionBar
+            selectedCount={selectedIds.length}
+            supportsDraft={true}
+            action={bulkAction}
+            onActionChange={setBulkAction}
+            onApply={() => {
+              if (bulkAction === "draft" || bulkAction === "delete") {
+                setBulkConfirmMode(bulkAction);
+              }
+            }}
+            onClearSelection={() => setSelectedIds([])}
+            disabled={bulkProcessing}
+            className="!bg-[#0d1424]"
+          />
+
           {/* Videos Table */}
           <div className="rounded-xl bg-[#0d1424] border border-white/10 overflow-hidden shadow-lg">
             <div className="p-4 border-b border-white/10 flex items-center justify-between text-xs text-gray-400">
@@ -372,18 +566,36 @@ export function VideosManagerClient() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#101b38] text-gray-300 uppercase tracking-wider sticky top-0 z-10 text-[10px] border-b border-white/10">
                   <tr>
+                    <th className="p-3 w-10 text-center">
+                      <AdminCheckbox
+                        checked={allVisibleSelected}
+                        indeterminate={someVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        ariaLabel="Select all visible videos"
+                      />
+                    </th>
                     <th className="p-3 w-16 text-center">#</th>
                     <th className="p-3 w-20">Preview</th>
                     <th className="p-3 w-28">Platform</th>
                     <th className="p-3">Video URL &amp; Identifier</th>
                     <th className="p-3">Categories</th>
                     <th className="p-3 w-24">Status</th>
-                    <th className="p-3 w-20 text-center">Actions</th>
+                    <th className="p-3 w-24 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {filteredVideos.map((video) => (
-                    <tr key={video.id} className="hover:bg-white/5 transition-colors">
+                  {filteredVideos.map((video) => {
+                    const isSelected = selectedSet.has(String(video.id));
+                    const isDraft = String(video.status || "published").toLowerCase() === "draft";
+                    return (
+                    <tr key={video.id} className={`hover:bg-white/5 transition-colors ${isSelected ? "bg-[#c5a880]/5" : ""}`}>
+                      <td className="p-3 text-center">
+                        <AdminCheckbox
+                          checked={isSelected}
+                          onChange={() => toggleSelectOne(String(video.id))}
+                          ariaLabel={`Select video #${video.order}`}
+                        />
+                      </td>
                       {/* Order */}
                       <td className="p-3 text-center font-bold text-gray-400">
                         #{video.order}
@@ -451,28 +663,141 @@ export function VideosManagerClient() {
 
                       {/* Status */}
                       <td className="p-3">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                          {video.status}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                            isDraft
+                              ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                              : "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+                          }`}
+                        >
+                          {isDraft ? "draft" : "published"}
                         </span>
                       </td>
 
                       {/* Actions */}
                       <td className="p-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteVideo(video.id)}
-                          className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-white/10 rounded transition-colors"
-                          title="Delete video"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditVideo(video)}
+                            className="p-1.5 text-gray-400 hover:text-white hover:bg-white/10 rounded transition-colors cursor-pointer"
+                            title="Edit status & categories"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setVideoToDelete(video)}
+                            className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-white/10 rounded transition-colors cursor-pointer"
+                            title="Delete video"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
+
+          {/* Edit Existing Video Modal */}
+          {editingVideo && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+              onClick={() => !savingEdit && setEditingVideo(null)}
+            >
+              <div
+                className="w-full max-w-lg bg-[#0d1424] border border-white/20 rounded-xl p-6 shadow-2xl text-white space-y-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Video className="w-5 h-5 text-[#c5a880]" />
+                    <h3 className="font-serif text-lg font-bold">
+                      Edit Video #{editingVideo.order} ({editingVideo.platform})
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingEdit}
+                    onClick={() => setEditingVideo(null)}
+                    className="p-1 text-gray-400 hover:text-white"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleSaveEditVideo} className="space-y-4 text-xs">
+                  <div>
+                    <label className="block text-gray-300 font-medium mb-1">Publishing Status</label>
+                    <select
+                      value={editStatus}
+                      onChange={(e) => setEditStatus(e.target.value as "published" | "draft")}
+                      className="w-full px-3 py-2 bg-[#152037] border border-white/15 rounded text-white focus:outline-none focus:border-[#c5a880]"
+                    >
+                      <option value="published">Published (Visible on Watch and Choose)</option>
+                      <option value="draft">Draft (Hidden from Public Website)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 font-medium mb-2">Categories</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {WATCH_AND_CHOOSE_CATEGORIES.map((cat) => {
+                        if (cat === "ALL VIDEOS") return null;
+                        const isChecked = editCategories.includes(cat);
+                        return (
+                          <label
+                            key={cat}
+                            className={`flex items-center gap-2 p-2 rounded border cursor-pointer transition-colors ${
+                              isChecked
+                                ? "bg-[#c5a880]/15 border-[#c5a880] text-white"
+                                : "bg-[#152037] border-white/10 text-gray-400 hover:border-white/30"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => {
+                                if (isChecked && editCategories.length > 1) {
+                                  setEditCategories(editCategories.filter((c) => c !== cat));
+                                } else if (!isChecked) {
+                                  setEditCategories([...editCategories, cat]);
+                                }
+                              }}
+                              className="rounded accent-[#c5a880]"
+                            />
+                            <span className="text-[11px] font-semibold">{cat}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
+                    <button
+                      type="button"
+                      disabled={savingEdit}
+                      onClick={() => setEditingVideo(null)}
+                      className="px-4 py-2 bg-white/10 hover:bg-white/20 text-gray-300 rounded font-medium cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingEdit}
+                      className="px-5 py-2 bg-[#c5a880] hover:bg-[#b09166] text-black rounded font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      {savingEdit ? "Saving..." : "Save Changes"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
 
           {/* Add Video Modal */}
           {isAddModalOpen && (

@@ -10,7 +10,7 @@ interface PageProps {
   }>;
 }
 
-export const revalidate = 10;
+export const dynamic = "force-dynamic";
 
 export async function generateStaticParams() {
   const products = await getProducts({ includeInactive: true });
@@ -43,8 +43,6 @@ export default async function ProductDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  const seo = await getSeoMetadata(`/product/${slug}`);
-
   // Fetch related products based on same category or collection
   let relatedProducts: any[] = [];
   try {
@@ -67,12 +65,6 @@ export default async function ProductDetailPage({ params }: PageProps) {
 
   return (
     <div className="bg-white min-h-screen">
-      {seo.schemaData && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: seo.schemaData }}
-        />
-      )}
       <Suspense fallback={<div className="min-h-screen bg-white" />}>
         <ProductDetailClient product={product} relatedProducts={relatedProducts} />
       </Suspense>

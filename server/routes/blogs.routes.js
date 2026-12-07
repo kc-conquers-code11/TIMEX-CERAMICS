@@ -80,11 +80,116 @@ router.get("/", async (req, res) => {
   }
 });
 
+// POST /api/v1/blogs/bulk-status (Move selected blogs to Draft or Published)
+router.post("/bulk-status", async (req, res) => {
+  const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  const ids = Array.from(new Set(rawIds.map((id) => String(id || "").trim()).filter(Boolean)));
+  if (ids.length === 0) {
+    return res.status(400).json({ success: false, error: "At least one blog ID is required." });
+  }
+
+  const nextStatus = String(req.body?.status || "Draft").toLowerCase() === "published" ? "Published" : "Draft";
+  const idSet = new Set(ids.map((v) => v.toLowerCase()));
+
+  try {
+    const store = loadFallbackStore();
+    let updatedCount = 0;
+
+    for (const b of store.blogs || []) {
+      const match =
+        (b.id && idSet.has(String(b.id).toLowerCase())) ||
+        (b.slug && idSet.has(String(b.slug).toLowerCase()));
+      if (match) {
+        b.status = nextStatus;
+        b.updatedAt = new Date().toISOString();
+        updatedCount++;
+      }
+    }
+    saveFallbackStore(store);
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        const [result] = await pool.query(
+          "UPDATE blogs SET status = ?, updated_at = NOW() WHERE id IN (?) OR slug IN (?)",
+          [nextStatus, ids, ids]
+        );
+        if (result?.affectedRows) {
+          updatedCount = Math.max(updatedCount, result.affectedRows);
+        }
+      } catch (dbErr) {
+        console.warn("[Database] Bulk blog status warning:", dbErr.message);
+      }
+    }
+
+    return res.json({
+      success: true,
+      updatedCount,
+      status: nextStatus,
+      message: `${updatedCount} blog article(s) moved to ${nextStatus}.`,
+    });
+  } catch (err) {
+    console.error("Bulk blog status error:", err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/v1/blogs/bulk-delete (Soft-delete selected blogs -> Recycle Bin)
+router.post("/bulk-delete", async (req, res) => {
+  const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  const ids = Array.from(new Set(rawIds.map((id) => String(id || "").trim()).filter(Boolean)));
+  if (ids.length === 0) {
+    return res.status(400).json({ success: false, error: "At least one blog ID is required." });
+  }
+
+  const deletedBy = req.body?.deletedBy || "admin";
+  const deletedAt = new Date().toISOString();
+  const idSet = new Set(ids.map((v) => v.toLowerCase()));
+
+  try {
+    const store = loadFallbackStore();
+    let deletedCount = 0;
+
+    for (const b of store.blogs || []) {
+      const match =
+        (b.id && idSet.has(String(b.id).toLowerCase())) ||
+        (b.slug && idSet.has(String(b.slug).toLowerCase()));
+      if (match && !b.is_trashed) {
+        b.is_trashed = true;
+        b.deleted_at = deletedAt;
+        b.deleted_by = deletedBy;
+        deletedCount++;
+      }
+    }
+    saveFallbackStore(store);
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        await pool.query(
+          "UPDATE blogs SET is_trashed = TRUE, updated_at = NOW() WHERE id IN (?) OR slug IN (?)",
+          [ids, ids]
+        );
+      } catch (_) {}
+    }
+
+    return res.json({
+      success: true,
+      deletedCount,
+      message: `${deletedCount} blog article(s) moved to Recycle Bin.`,
+    });
+  } catch (err) {
+    console.error("Bulk blog delete error:", err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // GET /api/v1/blogs/:slug
 router.get("/:slug", async (req, res) => {
   const { slug } = req.params;
   const norm = slug.toLowerCase().trim();
   const allowTrashed = req.query.includeTrashed === "true";
+  const activeOnly = req.query.activeOnly === "true";
 
   try {
     if (isMysqlConnected()) {
@@ -97,12 +202,18 @@ router.get("/:slug", async (req, res) => {
       if (blog.is_trashed && !allowTrashed) {
         return res.status(404).json({ success: false, error: "Blog post not found." });
       }
+      if (activeOnly && String(blog.status || "Published").toLowerCase() === "draft") {
+        return res.status(404).json({ success: false, error: "Blog post not found." });
+      }
       return res.json({ success: true, blog });
     }
 
     const store = loadFallbackStore();
     const blog = (store.blogs || []).find((b) => b.slug?.toLowerCase().trim() === norm || b.id?.toLowerCase().trim() === norm);
     if (!blog || (blog.is_trashed && !allowTrashed)) {
+      return res.status(404).json({ success: false, error: "Blog post not found." });
+    }
+    if (activeOnly && String(blog.status || "Published").toLowerCase() === "draft") {
       return res.status(404).json({ success: false, error: "Blog post not found." });
     }
     return res.json({ success: true, blog });
@@ -274,8 +385,13 @@ router.delete("/:id", async (req, res) => {
     blog.is_trashed = true;
     blog.deleted_at = new Date().toISOString();
     blog.deleted_by = req.body?.deletedBy || "admin";
-    // Note: MySQL has no trash columns; store.json is the trash authority and
-    // GET endpoints merge that state back in.
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        await pool.query("UPDATE blogs SET is_trashed = TRUE, updated_at = NOW() WHERE id = ? OR slug = ?", [blog.id, blog.slug]);
+      } catch (_) {}
+    }
 
     saveFallbackStore(store);
     return res.json({ success: true, message: `Blog post "${blog.title}" moved to Recycle Bin.`, blog });
@@ -299,7 +415,13 @@ router.post("/:id/restore", async (req, res) => {
     blog.status = "Published";
     blog.deleted_at = null;
     blog.deleted_by = null;
-    // Note: no MySQL trash columns; the row was never flagged in MySQL.
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        await pool.query("UPDATE blogs SET is_trashed = FALSE, status = 'Published', updated_at = NOW() WHERE id = ? OR slug = ?", [blog.id, blog.slug]);
+      } catch (_) {}
+    }
 
     saveFallbackStore(store);
     return res.json({ success: true, message: `Blog post "${blog.title}" restored.`, blog });

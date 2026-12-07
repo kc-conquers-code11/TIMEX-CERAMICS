@@ -120,6 +120,30 @@ export async function softDeleteMedia(
   }
 }
 
+export async function bulkDeleteMedia(
+  ids: string[]
+): Promise<{
+  success: boolean;
+  deletedCount?: number;
+  deletedIds?: string[];
+  blockedCount?: number;
+  blockedItems?: { id: string; name: string; usedBy: any[] }[];
+  message?: string;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(`${API_BASE}/media/bulk-delete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    const data = await res.json();
+    return data;
+  } catch (err: any) {
+    return { success: false, error: err.message };
+  }
+}
+
 export async function restoreMedia(
   id: string
 ): Promise<{ success: boolean; message?: string; media?: MediaItem; error?: string }> {

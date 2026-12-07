@@ -265,6 +265,12 @@ function normalizeProduct(raw = {}, existing = {}, isNew = false) {
   const isActive = raw.is_active !== undefined
     ? toBoolean(raw.is_active)
     : (raw.isActive !== undefined ? toBoolean(raw.isActive) : (existing.is_active !== undefined ? toBoolean(existing.is_active) : true));
+  const rawStatusStr = String(raw.status ?? existing.status ?? "").trim();
+  const normalizedStatus = isActive
+    ? "Active"
+    : rawStatusStr.toLowerCase() === "draft"
+      ? "Draft"
+      : "Inactive";
 
   // Determine if this is a new product creation (when existing has no id)
   const isNewProduct = isNew || (!existing || !existing.id);
@@ -616,6 +622,7 @@ function normalizeProduct(raw = {}, existing = {}, isNew = false) {
     images,
     is_active: isActive,
     isActive,
+    status: normalizedStatus,
     isNewArrival,
     is_new_arrival: isNewArrival,
     isBestseller,
@@ -975,6 +982,15 @@ router.get("/", async (req, res) => {
       if (!allowTrashed) {
         parsed = parsed.filter((p) => !p.is_trashed);
       }
+      if (activeOnly === "true") {
+        parsed = parsed.filter(
+          (p) =>
+            p.is_active !== false &&
+            p.isActive !== false &&
+            String(p.status || "").toLowerCase() !== "draft" &&
+            String(p.status || "").toLowerCase() !== "inactive"
+        );
+      }
 
       if (newArrivals === "true" || tag === "new-arrival" || tag === "new_arrival") {
         parsed = parsed.filter((p) => p.isNewArrival === true || p.is_new_arrival === true);
@@ -1070,7 +1086,13 @@ router.get("/", async (req, res) => {
     }
 
     if (activeOnly === "true") {
-      result = result.filter((p) => p.is_active !== false);
+      result = result.filter(
+        (p) =>
+          p.is_active !== false &&
+          p.isActive !== false &&
+          String(p.status || "").toLowerCase() !== "draft" &&
+          String(p.status || "").toLowerCase() !== "inactive"
+      );
     }
 
     if (newArrivals === "true" || tag === "new-arrival" || tag === "new_arrival") {
@@ -1194,11 +1216,154 @@ router.post(["/bulk-tags", "/tags/bulk-sync"], async (req, res) => {
   }
 });
 
+// POST /api/v1/products/bulk-status (Move selected products to Draft/Inactive or Active)
+router.post("/bulk-status", async (req, res) => {
+  const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  const ids = Array.from(new Set(rawIds.map((id) => String(id || "").trim()).filter(Boolean)));
+  if (ids.length === 0) {
+    return res.status(400).json({ success: false, error: "At least one product ID is required." });
+  }
+
+  const rawStatus = String(req.body?.status || "Draft").trim().toLowerCase();
+  const makeActive = rawStatus === "active" || rawStatus === "published";
+  const nextStatus = makeActive ? "Active" : rawStatus === "inactive" ? "Inactive" : "Draft";
+  const idSet = new Set(ids.map((v) => v.toLowerCase()));
+
+  try {
+    const store = loadFallbackStore();
+    const existingProducts = Array.isArray(store.products) ? store.products : [];
+    let updatedCount = 0;
+
+    for (const p of existingProducts) {
+      const matches =
+        (p.id && idSet.has(String(p.id).toLowerCase())) ||
+        (p.slug && idSet.has(String(p.slug).toLowerCase())) ||
+        (p.code && idSet.has(String(p.code).toLowerCase()));
+      if (matches) {
+        p.is_active = makeActive;
+        p.isActive = makeActive;
+        p.status = nextStatus;
+        p.updated_at = new Date().toISOString();
+        updatedCount++;
+      }
+    }
+
+    store.products = existingProducts;
+    saveFallbackStore(store);
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        const [result] = await pool.query(
+          "UPDATE products SET is_active = ?, updated_at = NOW() WHERE id IN (?) OR slug IN (?) OR code IN (?)",
+          [makeActive, ids, ids, ids]
+        );
+        if (result?.affectedRows) {
+          updatedCount = Math.max(updatedCount, result.affectedRows);
+        }
+      } catch (dbErr) {
+        console.warn("[Database] Bulk product status update warning:", dbErr.message);
+      }
+    }
+
+    return res.json({
+      success: true,
+      updatedCount,
+      status: nextStatus,
+      message: `${updatedCount} product(s) updated to ${nextStatus}.`,
+    });
+  } catch (err) {
+    console.error("Bulk product status error:", err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/v1/products/bulk-delete (Soft-delete selected products -> Recycle Bin)
+router.post("/bulk-delete", async (req, res) => {
+  const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  const ids = Array.from(new Set(rawIds.map((id) => String(id || "").trim()).filter(Boolean)));
+  if (ids.length === 0) {
+    return res.status(400).json({ success: false, error: "At least one product ID is required." });
+  }
+
+  const deletedBy = req.body?.deletedBy || "admin";
+  const deletedAt = new Date().toISOString();
+  const idSet = new Set(ids.map((v) => v.toLowerCase()));
+
+  try {
+    const store = loadFallbackStore();
+    const existingProducts = Array.isArray(store.products) ? store.products : [];
+    const trashedProducts = [];
+
+    for (const p of existingProducts) {
+      const matches =
+        (p.id && idSet.has(String(p.id).toLowerCase())) ||
+        (p.slug && idSet.has(String(p.slug).toLowerCase())) ||
+        (p.code && idSet.has(String(p.code).toLowerCase()));
+      if (matches && !p.is_trashed) {
+        p.is_trashed = true;
+        p.is_active = false;
+        p.isActive = false;
+        p.deleted_at = deletedAt;
+        p.deleted_by = deletedBy;
+        trashedProducts.push(p);
+      }
+    }
+
+    let deletedCount = trashedProducts.length;
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        const [result] = await pool.query(
+          "UPDATE products SET is_trashed = TRUE, is_active = FALSE, updated_at = NOW() WHERE id IN (?) OR slug IN (?) OR code IN (?)",
+          [ids, ids, ids]
+        );
+        if (result?.affectedRows) {
+          deletedCount = Math.max(deletedCount, result.affectedRows);
+        }
+      } catch (dbErr) {
+        console.warn("[Database] Bulk product delete warning:", dbErr.message);
+      }
+    }
+
+    // Cleanly flag exclusively-owned attached images as trashed ONLY when unused by any active content
+    if (trashedProducts.length > 0 && Array.isArray(store.media)) {
+      const { loadMediaUsageStoreSnapshot, calculateMediaUsage } = require("../utils/mediaHelper");
+      const snapshot = await loadMediaUsageStoreSnapshot(store);
+      for (const prod of trashedProducts) {
+        for (const imgUrl of Array.isArray(prod.images) ? prod.images : []) {
+          const m = store.media.find((item) => item.url === imgUrl);
+          if (!m || m.is_trashed) continue;
+          const usage = calculateMediaUsage(m.url, snapshot, m.id);
+          if (usage.activeCount === 0) {
+            m.is_trashed = true;
+            m.deleted_at = deletedAt;
+            m.deleted_by = deletedBy;
+          }
+        }
+      }
+    }
+
+    saveFallbackStore(store);
+
+    return res.json({
+      success: true,
+      deletedCount,
+      message: `${deletedCount} product(s) moved to Recycle Bin.`,
+    });
+  } catch (err) {
+    console.error("Bulk delete products error:", err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // GET /api/v1/products/:idOrSlug
 router.get("/:idOrSlug", async (req, res) => {
   const { idOrSlug } = req.params;
   const lookup = (idOrSlug || "").toLowerCase().trim();
   const allowTrashed = req.query.includeTrashed === "true";
+  const activeOnly = req.query.activeOnly === "true";
 
   try {
     if (isMysqlConnected()) {
@@ -1220,6 +1385,9 @@ router.get("/:idOrSlug", async (req, res) => {
       if (normalized.is_trashed && !allowTrashed) {
         return res.status(404).json({ success: false, error: "Product not found." });
       }
+      if (activeOnly && (normalized.is_active === false || normalized.isActive === false || String(normalized.status || "").toLowerCase() === "draft")) {
+        return res.status(404).json({ success: false, error: "Product not found." });
+      }
       return res.json({ success: true, product: normalized });
     }
 
@@ -1236,6 +1404,9 @@ router.get("/:idOrSlug", async (req, res) => {
     }
     const normalized = normalizeProduct(prod);
     if (normalized.is_trashed && !allowTrashed) {
+      return res.status(404).json({ success: false, error: "Product not found." });
+    }
+    if (activeOnly && (normalized.is_active === false || normalized.isActive === false || String(normalized.status || "").toLowerCase() === "draft")) {
       return res.status(404).json({ success: false, error: "Product not found." });
     }
     return res.json({ success: true, product: normalized });
@@ -1669,9 +1840,20 @@ router.post("/:id/restore", async (req, res) => {
     const current = existingProducts[idx];
     current.is_trashed = false;
     current.is_active = true;
+    current.isActive = true;
+    current.status = "Active";
     current.deleted_at = null;
     current.deleted_by = null;
-    // Note: no MySQL trash columns; the row was never flagged in MySQL.
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        await pool.query(
+          "UPDATE products SET is_trashed = FALSE, is_active = TRUE WHERE id = ? OR slug = ? OR code = ?",
+          [current.id, current.slug, current.code]
+        );
+      } catch (_) {}
+    }
 
     // Restore any attached media that were trashed for this product
     if (Array.isArray(current.images) && Array.isArray(store.media)) {

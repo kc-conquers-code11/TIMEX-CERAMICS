@@ -101,6 +101,18 @@ function injectSnippet(html: string, target: "head" | "body-start" | "body-end",
         script.setAttribute("data-timex-slot", marker);
         elementToInsert = script;
       } else {
+        // Avoid duplicating meta tags (e.g. webmaster verification tags) already rendered server-side in <head>
+        if (target === "head" && el.tagName.toLowerCase() === "meta") {
+          const metaKey = (el.getAttribute("name") || el.getAttribute("property") || "").trim().toLowerCase();
+          if (metaKey) {
+            const existingMetas = Array.from(document.head.querySelectorAll("meta"));
+            const alreadyPresent = existingMetas.some((m) => {
+              const existingKey = (m.getAttribute("name") || m.getAttribute("property") || "").trim().toLowerCase();
+              return existingKey === metaKey;
+            });
+            if (alreadyPresent) return;
+          }
+        }
         const cloned = el.cloneNode(true) as HTMLElement;
         cloned.setAttribute("data-timex-custom-code", "true");
         cloned.setAttribute("data-timex-slot", marker);

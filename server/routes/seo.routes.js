@@ -12,6 +12,16 @@ const {
   getDefaultLlmsTxtContent,
   getDefaultCustomCode,
 } = require("../config/db");
+const {
+  TAXONOMY_SECTIONS,
+  TAXONOMY_SECTION_MAP,
+  slugify: taxSlugify,
+  sizeToSlug: taxSizeToSlug,
+  normalizePath: taxNormalizePath,
+  loadDeletedTaxonomyMap,
+  saveDeletedTaxonomyMap,
+  getSectionItems,
+} = require("../utils/taxonomySections");
 
 // Standard static pages in Timex Ceramic
 const STATIC_PAGE_DEFS = [
@@ -34,6 +44,10 @@ const STATIC_PAGE_DEFS = [
   { path: "/compare", title: "Tile Specifications Comparison Tool", focus_keyword: "compare tiles", category: "Tools" },
   { path: "/wishlist", title: "Saved Luxury Surfaces & Moodboard", focus_keyword: "saved tiles", category: "User" },
   { path: "/applications", title: "Tile Applications by Space & Environment", focus_keyword: "tile applications", category: "Catalog" },
+  { path: "/world-of-tiles", title: "World of Tiles", focus_keyword: "world of tiles", category: "Catalog" },
+  { path: "/spaces", title: "Tiles by Space & Environment", focus_keyword: "tiles by space", category: "Catalog" },
+  { path: "/book-a-showroom-visit", title: "Book a Showroom Visit", focus_keyword: "showroom visit", category: "Corporate" },
+  { path: "/watch-and-choose", title: "Watch and Choose", focus_keyword: "tile videos", category: "Content" },
 ];
 
 const COLLECTION_SLUGS = [
@@ -151,14 +165,18 @@ function getFullSeoCatalog(store) {
   const existingMetadata = store.seo_metadata || [];
   const metaMap = new Map();
   for (const m of existingMetadata) {
-    metaMap.set(m.page_path, m);
+    if (m && m.page_path) {
+      metaMap.set(normalizeLookupPath(m.page_path), m);
+    }
   }
 
   const items = [];
+  const addedPaths = new Set();
 
   // 1. Static Pages
   for (const def of STATIC_PAGE_DEFS) {
-    const custom = metaMap.get(def.path);
+    const custom = metaMap.get(normalizeLookupPath(def.path));
+    addedPaths.add(normalizeLookupPath(def.path));
     const item = {
       id: custom?.id || `seo-page-${def.path.replace(/\//g, "-") || "root"}`,
       page_path: def.path,
@@ -194,7 +212,8 @@ function getFullSeoCatalog(store) {
   const products = store.products || [];
   for (const p of products) {
     const pPath = `/product/${p.slug}`;
-    const custom = metaMap.get(pPath);
+    const custom = metaMap.get(normalizeLookupPath(pPath));
+    addedPaths.add(normalizeLookupPath(pPath));
     const mainImg = Array.isArray(p.images) && p.images.length > 0 ? p.images[0] : "https://www.timexceramic.com/images/og-image.jpg";
     const item = {
       id: custom?.id || `seo-prod-${p.id || p.slug}`,
@@ -252,7 +271,8 @@ function getFullSeoCatalog(store) {
   const blogs = store.blogs || [];
   for (const b of blogs) {
     const bPath = `/blogs/${b.slug}`;
-    const custom = metaMap.get(bPath);
+    const custom = metaMap.get(normalizeLookupPath(bPath));
+    addedPaths.add(normalizeLookupPath(bPath));
     const cover = b.coverImage || "https://www.timexceramic.com/images/og-image.jpg";
     const item = {
       id: custom?.id || `seo-blog-${b.id || b.slug}`,
@@ -300,36 +320,76 @@ function getFullSeoCatalog(store) {
     items.push(item);
   }
 
-  // 4. Categories / Collections
+  // 4. Categories / Collections (Base + Custom, excluding deleted)
+  const deletedCatIds = new Set(
+    Array.isArray(store.deleted_category_ids)
+      ? store.deleted_category_ids.map((s) => String(s).toLowerCase().trim())
+      : []
+  );
+  const customCatsList = Array.isArray(store.custom_categories) ? store.custom_categories : [];
+  const catEntryMap = new Map();
   for (const cSlug of COLLECTION_SLUGS) {
-    const cPath = `/product-category/${cSlug}`;
-    const legacyPath = `/collections/${cSlug}`;
-    const custom = metaMap.get(cPath) || metaMap.get(legacyPath);
+    if (deletedCatIds.has(cSlug) || deletedCatIds.has(`cat-${cSlug}`)) continue;
     const collName = cSlug.charAt(0).toUpperCase() + cSlug.slice(1).replace(/-/g, " ");
+    catEntryMap.set(cSlug, {
+      id: cSlug,
+      slug: cSlug,
+      name: collName,
+      url: `/product-category/${cSlug}`,
+      description: `Discover curated ${collName} tiles from Timex Ceramic. Durable, elegant, zero-porosity vitrified slabs.`,
+      banner: "https://www.timexceramic.com/images/og-image.jpg",
+    });
+  }
+  for (const c of customCatsList) {
+    if (!c || !c.slug) continue;
+    const cSlug = String(c.slug).toLowerCase().trim();
+    const cId = String(c.id || `cat-${cSlug}`).toLowerCase().trim();
+    if (deletedCatIds.has(cSlug) || deletedCatIds.has(cId)) continue;
+    const prev = catEntryMap.get(cSlug) || (c.id ? catEntryMap.get(cId) : null);
+    if (prev && prev.slug !== cSlug) catEntryMap.delete(prev.slug);
+    catEntryMap.set(cSlug, {
+      ...(prev || {}),
+      ...c,
+      slug: cSlug,
+      name: c.name || prev?.name || cSlug,
+      url: c.url && String(c.url).trim() ? String(c.url).trim() : `/product-category/${cSlug}`,
+    });
+  }
+
+  for (const catEntry of catEntryMap.values()) {
+    const cSlug = catEntry.slug;
+    const cPath = catEntry.url && catEntry.url.startsWith("/") ? catEntry.url : `/product-category/${cSlug}`;
+    const legacyPath = `/collections/${cSlug}`;
+    const custom =
+      metaMap.get(normalizeLookupPath(cPath)) ||
+      metaMap.get(normalizeLookupPath(`/product-category/${cSlug}`)) ||
+      metaMap.get(normalizeLookupPath(legacyPath));
+    addedPaths.add(normalizeLookupPath(cPath));
+    const collName = catEntry.name || (cSlug.charAt(0).toUpperCase() + cSlug.slice(1).replace(/-/g, " "));
     const item = {
       id: custom?.id || `seo-coll-${cSlug}`,
       page_path: cPath,
       content_type: "category",
       title: `${collName} Tile Collection`,
       slug: cSlug,
-      content: `Explore Timex Ceramic ${collName} surface tiles. Crafted for luxury residential and commercial architecture.`,
-      seo_title: custom?.seo_title || custom?.meta_title || `${collName} Luxury Tiles & Surfaces | Timex Ceramic`,
-      meta_description: custom?.meta_description || `Discover curated ${collName} tiles from Timex Ceramic. Durable, elegant, zero-porosity vitrified slabs.`,
-      focus_keyword: custom?.focus_keyword || `${collName.toLowerCase()} tiles`,
-      secondary_keywords: custom?.secondary_keywords || ["luxury tiles", "vitrified slabs"],
-      canonical_url: custom?.canonical_url || `https://www.timexceramic.com/product-category/${cSlug}`,
-      robots_index: custom?.robots_index !== undefined ? custom.robots_index : true,
-      robots_follow: custom?.robots_follow !== undefined ? custom.robots_follow : true,
-      og_title: custom?.og_title || `${collName} Tile Collection | Timex Ceramic`,
-      og_description: custom?.og_description || `Discover curated ${collName} tiles from Timex Ceramic.`,
-      og_image: custom?.og_image || "https://www.timexceramic.com/images/og-image.jpg",
-      twitter_title: custom?.twitter_title || `${collName} Tiles | Timex Ceramic`,
-      twitter_description: custom?.twitter_description || "",
-      twitter_image: custom?.twitter_image || "https://www.timexceramic.com/images/og-image.jpg",
-      twitter_card: custom?.twitter_card || "summary_large_image",
-      schema_type: custom?.schema_type || "CollectionPage",
-      schema_data: custom?.schema_data || "",
-      updated_at: custom?.updated_at || new Date().toISOString(),
+      content: catEntry.description || `Explore Timex Ceramic ${collName} surface tiles. Crafted for luxury residential and commercial architecture.`,
+      seo_title: custom?.seo_title || custom?.meta_title || catEntry.seoTitle || `${collName} Luxury Tiles & Surfaces | Timex Ceramic`,
+      meta_description: custom?.meta_description || catEntry.metaDescription || `Discover curated ${collName} tiles from Timex Ceramic. Durable, elegant, zero-porosity vitrified slabs.`,
+      focus_keyword: custom?.focus_keyword || catEntry.focusKeyword || `${collName.toLowerCase()} tiles`,
+      secondary_keywords: custom?.secondary_keywords || catEntry.secondaryKeywords || ["luxury tiles", "vitrified slabs"],
+      canonical_url: custom?.canonical_url || catEntry.canonicalUrl || `https://www.timexceramic.com${cPath}`,
+      robots_index: custom?.robots_index !== undefined ? custom.robots_index : (catEntry.robotsIndex !== undefined ? catEntry.robotsIndex : true),
+      robots_follow: custom?.robots_follow !== undefined ? custom.robots_follow : (catEntry.robotsFollow !== undefined ? catEntry.robotsFollow : true),
+      og_title: custom?.og_title || catEntry.ogTitle || `${collName} Tile Collection | Timex Ceramic`,
+      og_description: custom?.og_description || catEntry.ogDescription || `Discover curated ${collName} tiles from Timex Ceramic.`,
+      og_image: custom?.og_image || catEntry.ogImage || catEntry.banner || "https://www.timexceramic.com/images/og-image.jpg",
+      twitter_title: custom?.twitter_title || catEntry.twitterTitle || `${collName} Tiles | Timex Ceramic`,
+      twitter_description: custom?.twitter_description || catEntry.twitterDescription || "",
+      twitter_image: custom?.twitter_image || catEntry.twitterImage || catEntry.banner || "https://www.timexceramic.com/images/og-image.jpg",
+      twitter_card: custom?.twitter_card || catEntry.twitterCard || "summary_large_image",
+      schema_type: custom?.schema_type || catEntry.schemaType || "CollectionPage",
+      schema_data: custom?.schema_data || catEntry.schemaJson || "",
+      updated_at: custom?.updated_at || catEntry.updatedAt || new Date().toISOString(),
     };
     const { score, breakdown } = calculateItemSeoScore(item);
     item.seo_score = score;
@@ -337,7 +397,274 @@ function getFullSeoCatalog(store) {
     items.push(item);
   }
 
+  // 5. Spaces (exclude items managed under the isolated Space taxonomy section)
+  const spaceTaxPaths = new Set(
+    (Array.isArray(store.pages) ? store.pages : [])
+      .filter((p) => p && String(p.template || "") === "taxonomy:space" && p.path)
+      .map((p) => normalizeLookupPath(p.path))
+  );
+  const spaces = Array.isArray(store.tiles_by_space) ? store.tiles_by_space : [];
+  for (const sp of spaces) {
+    if (!sp || !sp.slug) continue;
+    const sPath = `/${String(sp.slug).replace(/^\/+/, "")}`;
+    const norm = normalizeLookupPath(sPath);
+    const custom = metaMap.get(norm);
+    if (
+      (custom && String(custom.content_type || "").startsWith("taxonomy:")) ||
+      spaceTaxPaths.has(norm)
+    ) {
+      addedPaths.add(norm);
+      continue;
+    }
+    if (addedPaths.has(norm)) continue;
+    addedPaths.add(norm);
+    const item = {
+      id: custom?.id || `seo-space-${sp.slug}`,
+      page_path: sPath,
+      content_type: "page",
+      content_id: sp.id,
+      title: custom?.title || sp.name || sp.pageTitle || sp.slug,
+      slug: sp.slug,
+      content: sp.description || `Explore ${sp.name} tiles by Timex Ceramic.`,
+      seo_title: custom?.seo_title || custom?.meta_title || sp.seoTitle || `${sp.name} | Timex Ceramic`,
+      meta_description: custom?.meta_description || sp.metaDescription || sp.description || "",
+      focus_keyword: custom?.focus_keyword || sp.focusKeyword || `${String(sp.name || "").toLowerCase()}`,
+      secondary_keywords: custom?.secondary_keywords || [],
+      canonical_url: custom?.canonical_url || sp.canonicalUrl || `https://www.timexceramic.com${sPath}`,
+      robots_index: custom?.robots_index !== undefined ? custom.robots_index : (sp.robotsIndex !== false),
+      robots_follow: custom?.robots_follow !== undefined ? custom.robots_follow : (sp.robotsFollow !== false),
+      og_title: custom?.og_title || sp.ogTitle || sp.seoTitle || sp.name,
+      og_description: custom?.og_description || sp.ogDescription || sp.metaDescription || sp.description || "",
+      og_image: custom?.og_image || sp.ogImage || sp.image || "https://www.timexceramic.com/images/og-image.jpg",
+      twitter_title: custom?.twitter_title || sp.seoTitle || sp.name,
+      twitter_description: custom?.twitter_description || sp.metaDescription || "",
+      twitter_image: custom?.twitter_image || custom?.og_image || sp.ogImage || sp.image || "https://www.timexceramic.com/images/og-image.jpg",
+      twitter_card: custom?.twitter_card || "summary_large_image",
+      schema_type: custom?.schema_type || sp.schemaType || "CollectionPage",
+      schema_data: custom?.schema_data || sp.schemaData || sp.schema_data || "",
+      updated_at: custom?.updated_at || sp.updatedAt || new Date().toISOString(),
+    };
+    const { score, breakdown } = calculateItemSeoScore(item);
+    item.seo_score = score;
+    item.score_breakdown = breakdown;
+    items.push(item);
+  }
+
+  // 6. Any additional CMS pages or custom SEO overrides (excluding isolated 8 taxonomy sections)
+  for (const custom of existingMetadata) {
+    if (!custom || !custom.page_path) continue;
+    if (String(custom.content_type || "").startsWith("taxonomy:")) continue;
+    const norm = normalizeLookupPath(custom.page_path);
+    if (addedPaths.has(norm)) continue;
+    addedPaths.add(norm);
+    const item = {
+      id: custom.id || `seo-custom-${norm.replace(/[^a-z0-9]/g, "-")}`,
+      page_path: norm,
+      content_type: custom.content_type || "page",
+      content_id: custom.content_id || "",
+      title: custom.title || norm,
+      slug: norm.replace(/^\//, ""),
+      content: "",
+      seo_title: custom.seo_title || custom.meta_title || custom.title || "",
+      meta_description: custom.meta_description || "",
+      focus_keyword: custom.focus_keyword || "",
+      secondary_keywords: Array.isArray(custom.secondary_keywords)
+        ? custom.secondary_keywords
+        : (custom.secondary_keywords ? String(custom.secondary_keywords).split(",").map(k => k.trim()).filter(Boolean) : []),
+      canonical_url: custom.canonical_url || `https://www.timexceramic.com${norm === "/" ? "" : norm}`,
+      robots_index: custom.robots_index !== undefined ? custom.robots_index : true,
+      robots_follow: custom.robots_follow !== undefined ? custom.robots_follow : true,
+      og_title: custom.og_title || custom.seo_title || custom.title || "",
+      og_description: custom.og_description || custom.meta_description || "",
+      og_image: custom.og_image || "https://www.timexceramic.com/images/og-image.jpg",
+      twitter_title: custom.twitter_title || custom.og_title || custom.seo_title || "",
+      twitter_description: custom.twitter_description || custom.og_description || custom.meta_description || "",
+      twitter_image: custom.twitter_image || custom.og_image || "https://www.timexceramic.com/images/og-image.jpg",
+      twitter_card: custom.twitter_card || "summary_large_image",
+      schema_type: custom.schema_type || "WebPage",
+      schema_data: custom.schema_data || "",
+      updated_at: custom.updated_at || new Date().toISOString(),
+    };
+    const { score, breakdown } = calculateItemSeoScore(item);
+    item.seo_score = score;
+    item.score_breakdown = breakdown;
+    items.push(item);
+  }
+
+  // Filter out paths explicitly deleted via Page SEO Manager
+  const hiddenSet = new Set(
+    (Array.isArray(store.seo_hidden_paths) ? store.seo_hidden_paths : [])
+      .map((p) => normalizeLookupPath(p))
+  );
+  if (hiddenSet.size > 0) {
+    return items.filter((it) => !hiddenSet.has(normalizeLookupPath(it.page_path)));
+  }
+
   return items;
+}
+
+function parseJsonField(val, fallback) {
+  if (val === undefined || val === null || val === "") return fallback;
+  if (typeof val === "object") return val;
+  if (typeof val === "string") {
+    try {
+      return JSON.parse(val);
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
+async function loadStoreWithMysqlOverlay() {
+  const base = loadFallbackStore();
+  const store = { ...base };
+
+  if (!isMysqlConnected()) {
+    return store;
+  }
+
+  try {
+    const pool = getPool();
+
+    // 1. Overlay live MySQL seo_metadata table
+    try {
+      const [seoRows] = await pool.query("SELECT * FROM seo_metadata ORDER BY updated_at DESC");
+      if (Array.isArray(seoRows) && seoRows.length > 0) {
+        const mergedMap = new Map();
+        for (const item of Array.isArray(store.seo_metadata) ? store.seo_metadata : []) {
+          if (item && item.page_path) mergedMap.set(item.page_path, item);
+        }
+        for (const r of seoRows) {
+          if (!r || !r.page_path) continue;
+          const secKw = Array.isArray(r.secondary_keywords)
+            ? r.secondary_keywords
+            : typeof r.secondary_keywords === "string" && r.secondary_keywords.trim()
+              ? r.secondary_keywords.split(",").map((k) => k.trim()).filter(Boolean)
+              : [];
+          mergedMap.set(r.page_path, {
+            ...r,
+            seo_title: r.seo_title || r.meta_title || "",
+            meta_title: r.meta_title || r.seo_title || "",
+            secondary_keywords: secKw,
+            robots_index: r.robots_index === undefined || r.robots_index === null ? true : Boolean(Number(r.robots_index) !== 0 && r.robots_index !== false),
+            robots_follow: r.robots_follow === undefined || r.robots_follow === null ? true : Boolean(Number(r.robots_follow) !== 0 && r.robots_follow !== false),
+          });
+        }
+        store.seo_metadata = Array.from(mergedMap.values());
+      }
+    } catch (e) {
+      console.warn("MySQL seo_metadata overlay warning:", e.message);
+    }
+
+    // 2. Overlay live MySQL products table
+    try {
+      const [prodRows] = await pool.query(
+        "SELECT id, slug, name, code, sku, description, images_json, category_name, size, finish, price, is_active, meta_title, meta_description, keywords, updated_at FROM products"
+      );
+      if (Array.isArray(prodRows) && prodRows.length > 0) {
+        const prodMap = new Map();
+        for (const p of Array.isArray(store.products) ? store.products : []) {
+          if (p && p.slug) prodMap.set(String(p.slug).toLowerCase(), p);
+        }
+        for (const r of prodRows) {
+          if (!r || !r.slug) continue;
+          const key = String(r.slug).toLowerCase();
+          const prev = prodMap.get(key) || {};
+          prodMap.set(key, {
+            ...prev,
+            id: r.id || prev.id,
+            slug: r.slug,
+            name: r.name || prev.name || "",
+            code: r.code || prev.code || "",
+            sku: r.sku || prev.sku || "",
+            description: r.description ?? prev.description ?? "",
+            images: parseJsonField(r.images_json, prev.images || []),
+            category: r.category_name || prev.category || "",
+            size: r.size || prev.size || "",
+            finish: r.finish || prev.finish || "",
+            price: r.price ?? prev.price ?? 0,
+            status: r.is_active === 0 || r.is_active === false ? "Inactive" : "Active",
+            metaTitle: r.meta_title || prev.metaTitle || "",
+            meta_title: r.meta_title || prev.meta_title || "",
+            metaDescription: r.meta_description || prev.metaDescription || "",
+            meta_description: r.meta_description || prev.meta_description || "",
+            keywords: r.keywords || prev.keywords || "",
+            updated_at: r.updated_at || prev.updated_at,
+          });
+        }
+        store.products = Array.from(prodMap.values());
+      }
+    } catch (e) {
+      console.warn("MySQL products overlay warning:", e.message);
+    }
+
+    // 3. Overlay live MySQL blogs table
+    try {
+      const [blogRows] = await pool.query(
+        "SELECT id, slug, title, category, cover_image, excerpt, tags_json, status, meta_title, meta_description, keywords, created_at, updated_at FROM blogs"
+      );
+      if (Array.isArray(blogRows) && blogRows.length > 0) {
+        const blogMap = new Map();
+        for (const b of Array.isArray(store.blogs) ? store.blogs : []) {
+          if (b && b.slug) blogMap.set(String(b.slug).toLowerCase(), b);
+        }
+        for (const r of blogRows) {
+          if (!r || !r.slug) continue;
+          const key = String(r.slug).toLowerCase();
+          const prev = blogMap.get(key) || {};
+          blogMap.set(key, {
+            ...prev,
+            id: r.id || prev.id,
+            slug: r.slug,
+            title: r.title || prev.title || "",
+            category: r.category || prev.category || "",
+            coverImage: r.cover_image || prev.coverImage || "",
+            excerpt: r.excerpt ?? prev.excerpt ?? "",
+            tags: parseJsonField(r.tags_json, prev.tags || []),
+            status: r.status || prev.status || "Published",
+            metaTitle: r.meta_title || prev.metaTitle || "",
+            meta_title: r.meta_title || prev.meta_title || "",
+            metaDescription: r.meta_description || prev.metaDescription || "",
+            meta_description: r.meta_description || prev.meta_description || "",
+            keywords: r.keywords || prev.keywords || "",
+            createdAt: r.created_at || prev.createdAt,
+            updatedAt: r.updated_at || prev.updatedAt,
+          });
+        }
+        store.blogs = Array.from(blogMap.values());
+      }
+    } catch (e) {
+      console.warn("MySQL blogs overlay warning:", e.message);
+    }
+
+    // 4. Overlay seo_hidden_paths from MySQL site_settings
+    try {
+      const [hiddenRows] = await pool.query(
+        "SELECT setting_value FROM site_settings WHERE setting_key = 'seo_hidden_paths' LIMIT 1"
+      );
+      if (Array.isArray(hiddenRows) && hiddenRows[0]?.setting_value) {
+        const parsedHidden = parseJsonField(hiddenRows[0].setting_value, []);
+        if (Array.isArray(parsedHidden)) {
+          store.seo_hidden_paths = Array.from(
+            new Set([...(Array.isArray(store.seo_hidden_paths) ? store.seo_hidden_paths : []), ...parsedHidden])
+          );
+        }
+      }
+    } catch (_) {}
+  } catch (err) {
+    console.warn("loadStoreWithMysqlOverlay error:", err.message);
+  }
+
+  return store;
+}
+
+function normalizeLookupPath(rawPath) {
+  let p = String(rawPath || "").trim();
+  if (!p) return "/";
+  if (!p.startsWith("/")) p = "/" + p;
+  if (p.length > 1 && p.endsWith("/")) p = p.slice(0, -1);
+  return p.toLowerCase();
 }
 
 // =============================================================================
@@ -345,9 +672,9 @@ function getFullSeoCatalog(store) {
 // =============================================================================
 
 // GET /api/v1/seo (Fetch unified catalog of SEO items)
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   try {
-    const store = loadFallbackStore();
+    const store = await loadStoreWithMysqlOverlay();
     const catalog = getFullSeoCatalog(store);
     const contentType = req.query.type;
     const search = req.query.q ? req.query.q.toLowerCase().trim() : "";
@@ -378,16 +705,17 @@ router.get("/", (req, res) => {
 });
 
 // GET /api/v1/seo/by-path?path=/products
-router.get("/by-path", (req, res) => {
+router.get("/by-path", async (req, res) => {
   const pagePath = req.query.path;
   if (!pagePath) {
     return res.status(400).json({ success: false, error: "Path parameter is required." });
   }
 
   try {
-    const store = loadFallbackStore();
+    const store = await loadStoreWithMysqlOverlay();
     const catalog = getFullSeoCatalog(store);
-    const item = catalog.find(i => i.page_path === pagePath || i.page_path === pagePath.replace(/\/$/, ""));
+    const target = normalizeLookupPath(pagePath);
+    const item = catalog.find(i => normalizeLookupPath(i.page_path) === target);
     if (!item) {
       return res.status(404).json({ success: false, error: "SEO record not found." });
     }
@@ -410,8 +738,14 @@ router.post("/", async (req, res) => {
       store.seo_metadata = [];
     }
 
-    const normPath = data.page_path.trim();
-    const existingIdx = store.seo_metadata.findIndex(s => s.page_path === normPath || (data.id && s.id === data.id));
+    let rawPath = String(data.page_path || "").trim();
+    if (!rawPath.startsWith("/")) rawPath = "/" + rawPath;
+    if (rawPath.length > 1) rawPath = rawPath.replace(/\/+$/, "");
+    const normPath = rawPath;
+    const normKey = normalizeLookupPath(normPath);
+    const existingIdx = store.seo_metadata.findIndex(
+      s => normalizeLookupPath(s.page_path) === normKey || (data.id && s.id === data.id)
+    );
 
     const record = {
       id: data.id || (existingIdx >= 0 ? store.seo_metadata[existingIdx].id : `seo-${crypto.randomBytes(4).toString("hex")}`),
@@ -446,6 +780,23 @@ router.post("/", async (req, res) => {
       };
     } else {
       store.seo_metadata.push(record);
+    }
+
+    if (Array.isArray(store.seo_hidden_paths)) {
+      store.seo_hidden_paths = store.seo_hidden_paths.filter(
+        (p) => normalizeLookupPath(p) !== normKey
+      );
+      if (isMysqlConnected()) {
+        try {
+          const pool = getPool();
+          await pool.query(
+            `INSERT INTO site_settings (setting_key, setting_value)
+             VALUES ('seo_hidden_paths', ?)
+             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
+            [JSON.stringify(store.seo_hidden_paths)]
+          );
+        } catch (_) {}
+      }
     }
 
     // Bidirectional sync with Products if page is /product/[slug]
@@ -521,6 +872,16 @@ router.post("/", async (req, res) => {
     if (isMysqlConnected()) {
       try {
         const pool = getPool();
+        const [existingDb] = await pool.query(
+          "SELECT id FROM seo_metadata WHERE LOWER(page_path) IN (?, ?) ORDER BY updated_at DESC LIMIT 1",
+          [normKey, normKey === "/" ? "/" : `${normKey}/`]
+        );
+        if (Array.isArray(existingDb) && existingDb.length > 0 && existingDb[0]?.id) {
+          record.id = existingDb[0].id;
+          if (existingIdx >= 0) {
+            store.seo_metadata[existingIdx].id = existingDb[0].id;
+          }
+        }
         await pool.query(
           `INSERT INTO seo_metadata (
             id, page_path, content_type, title, meta_title, meta_description, focus_keyword,
@@ -570,27 +931,124 @@ router.post("/", async (req, res) => {
   }
 });
 
-// DELETE /api/v1/seo/:id
-router.delete("/:id", (req, res) => {
-  const { id } = req.params;
-  try {
-    const store = loadFallbackStore();
-    const prevLen = (store.seo_metadata || []).length;
-    store.seo_metadata = (store.seo_metadata || []).filter(s => s.id !== id && s.page_path !== id);
-    if (store.seo_metadata.length === prevLen) {
-      return res.status(404).json({ success: false, error: "SEO record not found in overrides." });
+async function deleteGeneralSeoEntries(rawIds, rawPaths, store) {
+  const idSet = new Set(
+    (Array.isArray(rawIds) ? rawIds : [])
+      .map((v) => String(v || "").trim())
+      .filter(Boolean)
+  );
+  const pathSet = new Set(
+    (Array.isArray(rawPaths) ? rawPaths : [])
+      .map((p) => normalizeLookupPath(p))
+      .filter(Boolean)
+  );
+
+  // Also resolve page_paths from current catalog for any selected catalog IDs
+  const fullCatalog = getFullSeoCatalog(store);
+  const matchedCatalogItems = fullCatalog.filter(
+    (it) =>
+      idSet.has(String(it.id || "").trim()) ||
+      pathSet.has(normalizeLookupPath(it.page_path))
+  );
+  for (const m of matchedCatalogItems) {
+    if (m.page_path) pathSet.add(normalizeLookupPath(m.page_path));
+    if (m.id) idSet.add(String(m.id).trim());
+  }
+
+  if (idSet.size === 0 && pathSet.size === 0) {
+    return { error: "No matching SEO items selected.", statusCode: 400 };
+  }
+
+  store.seo_metadata = (Array.isArray(store.seo_metadata) ? store.seo_metadata : []).filter(
+    (s) =>
+      s &&
+      !idSet.has(String(s.id || "").trim()) &&
+      (!s.page_path || !pathSet.has(normalizeLookupPath(s.page_path)))
+  );
+
+  if (!Array.isArray(store.seo_hidden_paths)) store.seo_hidden_paths = [];
+  const nextHidden = new Set(store.seo_hidden_paths.map((p) => normalizeLookupPath(p)));
+  for (const p of pathSet) {
+    nextHidden.add(p);
+  }
+  store.seo_hidden_paths = Array.from(nextHidden);
+
+  if (isMysqlConnected()) {
+    try {
+      const pool = getPool();
+      const idArr = Array.from(idSet);
+      const pathArr = Array.from(pathSet);
+      if (idArr.length > 0) {
+        await pool.query(
+          `DELETE FROM seo_metadata WHERE id IN (${idArr.map(() => "?").join(", ")})`,
+          idArr
+        );
+      }
+      if (pathArr.length > 0) {
+        await pool.query(
+          `DELETE FROM seo_metadata WHERE LOWER(page_path) IN (${pathArr.map(() => "?").join(", ")})`,
+          pathArr
+        );
+      }
+      await pool.query(
+        `INSERT INTO site_settings (setting_key, setting_value)
+         VALUES ('seo_hidden_paths', ?)
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
+        [JSON.stringify(store.seo_hidden_paths)]
+      );
+    } catch (dbErr) {
+      console.warn("MySQL SEO delete warning:", dbErr.message);
     }
-    saveFallbackStore(store);
-    return res.json({ success: true, message: "SEO override reset to defaults." });
+  }
+
+  saveFallbackStore(store);
+  return {
+    success: true,
+    deletedCount: Math.max(matchedCatalogItems.length, pathSet.size, idSet.size),
+    message: "Selected SEO item(s) deleted cleanly.",
+  };
+}
+
+// POST /api/v1/seo/bulk-delete (Remove multiple SEO items / overrides from Page SEO Manager cleanly)
+router.post("/bulk-delete", async (req, res) => {
+  try {
+    const store = await loadStoreWithMysqlOverlay();
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    const paths = Array.isArray(req.body?.paths) ? req.body.paths : [];
+    const result = await deleteGeneralSeoEntries(ids, paths, store);
+    if (result.error) {
+      return res.status(result.statusCode || 400).json({ success: false, error: result.error });
+    }
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// DELETE /api/v1/seo/:id
+router.delete("/:id", async (req, res) => {
+  const { id } = req.params;
+  const pagePathQuery = req.query.page_path ? String(req.query.page_path) : "";
+  try {
+    const store = await loadStoreWithMysqlOverlay();
+    const result = await deleteGeneralSeoEntries(
+      [id],
+      pagePathQuery ? [pagePathQuery] : id.startsWith("/") ? [id] : [],
+      store
+    );
+    if (result.error) {
+      return res.status(result.statusCode || 404).json({ success: false, error: result.error });
+    }
+    return res.json(result);
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
 });
 
 // GET /api/v1/seo/dashboard-stats (Calculated dynamic statistics)
-router.get("/dashboard-stats", (req, res) => {
+router.get("/dashboard-stats", async (req, res) => {
   try {
-    const store = loadFallbackStore();
+    const store = await loadStoreWithMysqlOverlay();
     const catalog = getFullSeoCatalog(store);
     const redirects = store.seo_redirects || [];
     const logs404 = store.seo_404_logs || [];
@@ -1611,12 +2069,98 @@ function analyzeCustomCodeSafety(headCode, bodyStartCode, bodyEndCode) {
   return issues;
 }
 
+async function readCustomCodeState(store) {
+  let customCode = store.custom_code || getDefaultCustomCode();
+  let backups = Array.isArray(store.custom_code_backups) ? store.custom_code_backups : [];
+  let legacyVerificationCodes = store.seo_settings?.verification_codes || null;
+
+  if (isMysqlConnected()) {
+    try {
+      const pool = getPool();
+      const [ccRows] = await pool.query(
+        "SELECT setting_value, updated_at FROM site_settings WHERE setting_key = 'custom_code' LIMIT 1"
+      );
+      if (Array.isArray(ccRows) && ccRows.length > 0 && ccRows[0]?.setting_value) {
+        const parsed = parseJsonField(ccRows[0].setting_value, null);
+        if (parsed && typeof parsed === "object") {
+          customCode = {
+            ...customCode,
+            ...parsed,
+            updated_at: parsed.updated_at || ccRows[0].updated_at || customCode.updated_at,
+          };
+          if (Array.isArray(parsed.backups) && parsed.backups.length > 0) {
+            backups = parsed.backups;
+          }
+        }
+      }
+
+      if (customCode.verification_codes === undefined) {
+        const [setRows] = await pool.query(
+          "SELECT verification_codes FROM seo_settings ORDER BY updated_at DESC LIMIT 1"
+        );
+        if (Array.isArray(setRows) && setRows.length > 0 && setRows[0]?.verification_codes) {
+          const parsedVer = parseJsonField(setRows[0].verification_codes, null);
+          if (parsedVer && typeof parsedVer === "object") {
+            legacyVerificationCodes = parsedVer;
+          }
+        }
+      }
+    } catch (dbErr) {
+      console.warn("MySQL custom-code read warning:", dbErr.message);
+    }
+  }
+
+  if (customCode.verification_codes === undefined && legacyVerificationCodes) {
+    customCode = {
+      ...customCode,
+      verification_codes: {
+        google: legacyVerificationCodes.google || "",
+        bing: legacyVerificationCodes.bing || "",
+        other: legacyVerificationCodes.other || "",
+      },
+    };
+  }
+
+  return { customCode, backups };
+}
+
+async function syncCustomCodeMysql(customCode, backups) {
+  if (!isMysqlConnected()) return;
+  try {
+    const pool = getPool();
+    const payload = JSON.stringify({
+      ...customCode,
+      backups: Array.isArray(backups) ? backups.slice(0, 25) : [],
+    });
+    await pool.query(
+      `INSERT INTO site_settings (id, setting_key, setting_value)
+       VALUES ('site-custom-code', 'custom_code', ?)
+       ON DUPLICATE KEY UPDATE
+         setting_value = VALUES(setting_value),
+         updated_at = NOW()`,
+      [payload]
+    );
+  } catch (dbErr) {
+    console.warn("MySQL custom-code sync warning:", dbErr.message);
+  }
+}
+
+function normalizeVerificationCodesPayload(raw, fallback) {
+  if (!raw || typeof raw !== "object") {
+    return fallback !== undefined ? fallback : { google: "", bing: "", other: "" };
+  }
+  return {
+    google: typeof raw.google === "string" ? raw.google.trim() : (fallback?.google || ""),
+    bing: typeof raw.bing === "string" ? raw.bing.trim() : (fallback?.bing || ""),
+    other: typeof raw.other === "string" ? raw.other.trim() : (fallback?.other || ""),
+  };
+}
+
 // GET /api/v1/seo/custom-code
-router.get("/custom-code", (req, res) => {
+router.get("/custom-code", async (req, res) => {
   try {
     const store = loadFallbackStore();
-    const customCode = store.custom_code || getDefaultCustomCode();
-    const backups = Array.isArray(store.custom_code_backups) ? store.custom_code_backups : [];
+    const { customCode, backups } = await readCustomCodeState(store);
     const safety = analyzeCustomCodeSafety(customCode.head_code, customCode.body_start_code, customCode.body_end_code);
 
     return res.json({
@@ -1631,38 +2175,42 @@ router.get("/custom-code", (req, res) => {
 });
 
 // POST /api/v1/seo/custom-code
-router.post("/custom-code", (req, res) => {
+router.post("/custom-code", async (req, res) => {
   try {
-    const { enabled, head_code, body_start_code, body_end_code, note } = req.body;
+    const { enabled, head_code, body_start_code, body_end_code, verification_codes, note } = req.body;
     const store = loadFallbackStore();
-
-    if (!Array.isArray(store.custom_code_backups)) {
-      store.custom_code_backups = [];
-    }
+    const { customCode: existingCode, backups: existingBackups } = await readCustomCodeState(store);
+    const backups = [...existingBackups];
 
     // Archive previous code before replacing
-    if (store.custom_code) {
-      store.custom_code_backups.unshift({
+    if (existingCode) {
+      backups.unshift({
         id: `code-backup-${Date.now()}`,
         timestamp: new Date().toISOString(),
-        custom_code: JSON.parse(JSON.stringify(store.custom_code)),
+        custom_code: JSON.parse(JSON.stringify(existingCode)),
         note: note || "Pre-update automatic backup",
       });
-      if (store.custom_code_backups.length > 25) {
-        store.custom_code_backups = store.custom_code_backups.slice(0, 25);
+      if (backups.length > 25) {
+        backups.length = 25;
       }
     }
 
     const updatedCustomCode = {
       enabled: enabled !== false,
-      head_code: typeof head_code === "string" ? head_code : (store.custom_code?.head_code || ""),
-      body_start_code: typeof body_start_code === "string" ? body_start_code : (store.custom_code?.body_start_code || ""),
-      body_end_code: typeof body_end_code === "string" ? body_end_code : (store.custom_code?.body_end_code || ""),
+      head_code: typeof head_code === "string" ? head_code : (existingCode?.head_code || ""),
+      body_start_code: typeof body_start_code === "string" ? body_start_code : (existingCode?.body_start_code || ""),
+      body_end_code: typeof body_end_code === "string" ? body_end_code : (existingCode?.body_end_code || ""),
+      verification_codes: normalizeVerificationCodesPayload(
+        verification_codes,
+        existingCode?.verification_codes
+      ),
       updated_at: new Date().toISOString(),
     };
 
     store.custom_code = updatedCustomCode;
+    store.custom_code_backups = backups;
     saveFallbackStore(store);
+    await syncCustomCodeMysql(updatedCustomCode, backups);
 
     const safety = analyzeCustomCodeSafety(
       updatedCustomCode.head_code,
@@ -1676,7 +2224,7 @@ router.post("/custom-code", (req, res) => {
       custom_code: updatedCustomCode,
       safety,
       backup_created: true,
-      backups_count: store.custom_code_backups.length,
+      backups_count: backups.length,
     });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
@@ -1684,45 +2232,684 @@ router.post("/custom-code", (req, res) => {
 });
 
 // POST /api/v1/seo/custom-code/restore
-router.post("/custom-code/restore", (req, res) => {
+router.post("/custom-code/restore", async (req, res) => {
   try {
     const { backup_id, reset_to_default } = req.body;
     const store = loadFallbackStore();
+    const { customCode: existingCode, backups: existingBackups } = await readCustomCodeState(store);
+    const backups = [...existingBackups];
 
     let targetCode = null;
     if (reset_to_default) {
-      targetCode = getDefaultCustomCode();
+      targetCode = {
+        ...getDefaultCustomCode(),
+        verification_codes: existingCode?.verification_codes || { google: "", bing: "", other: "" },
+      };
     } else if (backup_id) {
-      const backups = store.custom_code_backups || [];
       const found = backups.find(b => b.id === backup_id);
       if (!found || !found.custom_code) {
         return res.status(404).json({ success: false, error: "Backup ID not found." });
       }
-      targetCode = found.custom_code;
+      targetCode = JSON.parse(JSON.stringify(found.custom_code));
     } else {
       return res.status(400).json({ success: false, error: "Specify backup_id or reset_to_default." });
     }
 
     // Archive current code before restoring
-    if (store.custom_code) {
-      if (!Array.isArray(store.custom_code_backups)) store.custom_code_backups = [];
-      store.custom_code_backups.unshift({
+    if (existingCode) {
+      backups.unshift({
         id: `code-backup-${Date.now()}`,
         timestamp: new Date().toISOString(),
-        custom_code: JSON.parse(JSON.stringify(store.custom_code)),
+        custom_code: JSON.parse(JSON.stringify(existingCode)),
         note: `Backup prior to restoring ${reset_to_default ? "defaults" : backup_id}`,
       });
+      if (backups.length > 25) {
+        backups.length = 25;
+      }
     }
 
     targetCode.updated_at = new Date().toISOString();
     store.custom_code = targetCode;
+    store.custom_code_backups = backups;
     saveFallbackStore(store);
+    await syncCustomCodeMysql(targetCode, backups);
 
     return res.json({
       success: true,
       message: reset_to_default ? "Restored default custom code template." : "Restored selected custom code backup.",
       custom_code: targetCode,
     });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ==========================================
+// TAXONOMY SECTION PAGE SEO (8 ISOLATED SECTIONS)
+// ==========================================
+
+async function upsertSeoMetadataMysql(seoRec) {
+  if (!isMysqlConnected()) return;
+  try {
+    const pool = getPool();
+    const normKey = taxNormalizePath(seoRec.page_path);
+    const [existingDb] = await pool.query(
+      "SELECT id FROM seo_metadata WHERE LOWER(page_path) IN (?, ?) ORDER BY updated_at DESC LIMIT 1",
+      [normKey, normKey === "/" ? "/" : `${normKey}/`]
+    );
+    if (Array.isArray(existingDb) && existingDb[0]?.id) {
+      seoRec.id = existingDb[0].id;
+    }
+    await pool.query(
+      `INSERT INTO seo_metadata (
+        id, page_path, content_type, title, meta_title, meta_description, focus_keyword,
+        secondary_keywords, canonical_url, robots_index, robots_follow, og_title,
+        og_description, og_image, twitter_title, twitter_description, twitter_image,
+        twitter_card, schema_type, schema_data, seo_score
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        content_type = VALUES(content_type),
+        title = VALUES(title),
+        meta_title = VALUES(meta_title),
+        meta_description = VALUES(meta_description),
+        focus_keyword = VALUES(focus_keyword),
+        secondary_keywords = VALUES(secondary_keywords),
+        canonical_url = VALUES(canonical_url),
+        robots_index = VALUES(robots_index),
+        robots_follow = VALUES(robots_follow),
+        og_title = VALUES(og_title),
+        og_description = VALUES(og_description),
+        og_image = VALUES(og_image),
+        twitter_title = VALUES(twitter_title),
+        twitter_description = VALUES(twitter_description),
+        twitter_image = VALUES(twitter_image),
+        twitter_card = VALUES(twitter_card),
+        schema_type = VALUES(schema_type),
+        schema_data = VALUES(schema_data),
+        seo_score = VALUES(seo_score)`,
+      [
+        seoRec.id, seoRec.page_path, seoRec.content_type, seoRec.title, seoRec.meta_title,
+        seoRec.meta_description, seoRec.focus_keyword,
+        Array.isArray(seoRec.secondary_keywords) ? seoRec.secondary_keywords.join(", ") : (seoRec.secondary_keywords || ""),
+        seoRec.canonical_url, Boolean(seoRec.robots_index), Boolean(seoRec.robots_follow),
+        seoRec.og_title, seoRec.og_description, seoRec.og_image,
+        seoRec.twitter_title, seoRec.twitter_description, seoRec.twitter_image,
+        seoRec.twitter_card || "summary_large_image", seoRec.schema_type || "CollectionPage",
+        seoRec.schema_data || "", seoRec.seo_score || 75,
+      ]
+    );
+  } catch (err) {
+    console.warn("MySQL taxonomy SEO upsert warning:", err.message);
+  }
+}
+
+async function upsertTaxonomyPageMysql(pageRec) {
+  if (!isMysqlConnected()) return;
+  try {
+    const pool = getPool();
+    await pool.query(
+      `INSERT INTO pages (id, title, slug, path, template, status, meta_title, meta_description, content_json, is_trashed)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         title = VALUES(title),
+         slug = VALUES(slug),
+         path = VALUES(path),
+         template = VALUES(template),
+         status = VALUES(status),
+         meta_title = VALUES(meta_title),
+         meta_description = VALUES(meta_description),
+         content_json = VALUES(content_json),
+         is_trashed = VALUES(is_trashed),
+         updated_at = NOW()`,
+      [
+        pageRec.id,
+        pageRec.title,
+        pageRec.slug,
+        pageRec.path,
+        pageRec.template,
+        pageRec.status || "Published",
+        pageRec.metaTitle || "",
+        pageRec.metaDescription || "",
+        typeof pageRec.content_json === "string" ? pageRec.content_json : JSON.stringify(pageRec.content_json || {}),
+        Boolean(pageRec.is_trashed),
+      ]
+    );
+  } catch (err) {
+    console.warn("MySQL taxonomy page upsert warning:", err.message);
+  }
+}
+
+async function deleteTaxonomySectionItems(sectionKey, rawIdentifiers, store) {
+  const sectionDef = TAXONOMY_SECTION_MAP[sectionKey];
+  if (!sectionDef) {
+    return { error: "Invalid section key.", statusCode: 400 };
+  }
+
+  const currentItems = await getSectionItems(sectionKey, store, calculateItemSeoScore);
+  const idSet = new Set(
+    (Array.isArray(rawIdentifiers) ? rawIdentifiers : [rawIdentifiers])
+      .map((v) => String(v || "").toLowerCase().trim())
+      .filter(Boolean)
+  );
+  if (idSet.size === 0) {
+    return { error: "At least one item identifier is required.", statusCode: 400 };
+  }
+
+  const matched = currentItems.filter(
+    (item) =>
+      idSet.has(String(item.id || "").toLowerCase()) ||
+      idSet.has(`tax-${sectionKey}-${String(item.slug || "").toLowerCase()}`) ||
+      idSet.has(`page-tax-${sectionKey}-${String(item.slug || "").toLowerCase()}`) ||
+      idSet.has(String(item.slug || "").toLowerCase()) ||
+      idSet.has(taxNormalizePath(item.page_path)) ||
+      idSet.has(String(item.name || "").toLowerCase())
+  );
+
+  if (matched.length === 0) {
+    return { error: "No matching items found in this section.", statusCode: 404 };
+  }
+
+  const deletedMap = await loadDeletedTaxonomyMap(store);
+  if (!Array.isArray(deletedMap[sectionKey])) deletedMap[sectionKey] = [];
+  const delListSet = new Set(deletedMap[sectionKey].map((v) => String(v).toLowerCase()));
+
+  const templateTag = `taxonomy:${sectionKey}`;
+  const matchedSlugs = new Set();
+  const matchedPaths = new Set();
+  const matchedNames = new Set();
+
+  for (const m of matched) {
+    const sl = String(m.slug || "").toLowerCase();
+    const pt = taxNormalizePath(m.page_path);
+    const nm = String(m.name || "").toLowerCase();
+    matchedSlugs.add(sl);
+    matchedPaths.add(pt);
+    matchedNames.add(nm);
+    delListSet.add(sl);
+    delListSet.add(pt);
+    if (sectionKey === "color") {
+      delListSet.add(sl.replace(/-color$/, ""));
+      matchedPaths.add(taxNormalizePath(`/color/${sl.replace(/-color$/, "")}`));
+    }
+  }
+  deletedMap[sectionKey] = Array.from(delListSet);
+
+  // Clean matching store.pages entries strictly in this template
+  if (Array.isArray(store.pages)) {
+    store.pages = store.pages.filter((p) => {
+      if (!p || p.template !== templateTag) return true;
+      const pSlug = String(p.slug || "").toLowerCase();
+      const pPath = taxNormalizePath(p.path || "");
+      return !matchedSlugs.has(pSlug) && !matchedPaths.has(pPath) && !idSet.has(String(p.id || "").toLowerCase());
+    });
+  }
+
+  // Clean matching seo_metadata entries
+  if (Array.isArray(store.seo_metadata)) {
+    store.seo_metadata = store.seo_metadata.filter(
+      (s) => !s?.page_path || !matchedPaths.has(taxNormalizePath(s.page_path))
+    );
+  }
+
+  // Section-specific store cleanups
+  if (sectionKey === "space") {
+    if (!Array.isArray(store.deleted_spaces)) store.deleted_spaces = [];
+    for (const sl of matchedSlugs) {
+      if (!store.deleted_spaces.includes(sl)) store.deleted_spaces.push(sl);
+    }
+    if (Array.isArray(store.tiles_by_space)) {
+      store.tiles_by_space = store.tiles_by_space.filter(
+        (sp) => !sp?.slug || !matchedSlugs.has(String(sp.slug).toLowerCase())
+      );
+    }
+  } else if (sectionKey === "color") {
+    const rawColorSlugs = new Set(Array.from(matchedSlugs).map((s) => s.replace(/-color$/, "")));
+    if (Array.isArray(store.colors)) {
+      store.colors = store.colors.filter(
+        (c) => !rawColorSlugs.has(String(c.slug || "").toLowerCase()) && !matchedNames.has(String(c.name || "").toLowerCase())
+      );
+    }
+  } else if (sectionKey === "shape" && Array.isArray(store.custom_shapes)) {
+    store.custom_shapes = store.custom_shapes.filter((s) => {
+      const nm = typeof s === "string" ? s : s?.name;
+      return !nm || !matchedNames.has(String(nm).toLowerCase());
+    });
+  } else if (sectionKey === "size" && Array.isArray(store.custom_tiles_by_size)) {
+    store.custom_tiles_by_size = store.custom_tiles_by_size.filter((s) => {
+      const nm = typeof s === "string" ? s : s?.name;
+      return !nm || !matchedNames.has(String(nm).toLowerCase());
+    });
+  }
+
+  await saveDeletedTaxonomyMap(store, deletedMap);
+
+  if (isMysqlConnected()) {
+    try {
+      const pool = getPool();
+      const pathArr = Array.from(matchedPaths);
+      const slugArr = Array.from(matchedSlugs);
+      if (pathArr.length > 0 || slugArr.length > 0) {
+        const pagePlaceholders = pathArr.map(() => "?").join(", ");
+        const slugPlaceholders = slugArr.map(() => "?").join(", ");
+        if (pathArr.length > 0 && slugArr.length > 0) {
+          await pool.query(
+            `DELETE FROM pages WHERE template = ? AND (LOWER(path) IN (${pagePlaceholders}) OR LOWER(slug) IN (${slugPlaceholders}))`,
+            [templateTag, ...pathArr, ...slugArr]
+          );
+        }
+        if (pathArr.length > 0) {
+          await pool.query(
+            `DELETE FROM seo_metadata WHERE LOWER(page_path) IN (${pagePlaceholders})`,
+            pathArr
+          );
+        }
+        if (sectionKey === "space" && slugArr.length > 0) {
+          await pool.query(
+            `DELETE FROM spaces WHERE LOWER(slug) IN (${slugPlaceholders})`,
+            slugArr
+          );
+        }
+        if (sectionKey === "color" && slugArr.length > 0) {
+          const colorSlugs = slugArr.map((s) => s.replace(/-color$/, ""));
+          await pool.query(
+            `DELETE FROM colors WHERE LOWER(slug) IN (${colorSlugs.map(() => "?").join(", ")})`,
+            colorSlugs
+          );
+        }
+      }
+    } catch (dbErr) {
+      console.warn("MySQL taxonomy delete warning:", dbErr.message);
+    }
+  }
+
+  return { success: true, deletedCount: matched.length, deletedItems: matched };
+}
+
+// Public navigation & frontend route resolution snapshot
+router.get("/taxonomy-navigation", async (req, res) => {
+  try {
+    const store = loadFallbackStore();
+    const sections = {};
+    for (const def of TAXONOMY_SECTIONS) {
+      const items = await getSectionItems(def.key, store, calculateItemSeoScore);
+      sections[def.key] = items
+        .filter((i) => i.status !== "draft")
+        .map((i) => ({
+          name: i.name,
+          title: i.title,
+          slug: i.slug,
+          href: i.page_path,
+          filterKey: i.filterKey,
+          filterValue: i.filterValue,
+          eyebrow: i.eyebrow,
+          description: i.page_description,
+          bodyContent: i.body_content,
+        }));
+    }
+    return res.json({ success: true, sections });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// GET /api/v1/seo/taxonomy-sections/:sectionKey
+router.get("/taxonomy-sections/:sectionKey", async (req, res) => {
+  try {
+    const { sectionKey } = req.params;
+    const sectionDef = TAXONOMY_SECTION_MAP[sectionKey];
+    if (!sectionDef) {
+      return res.status(404).json({ success: false, error: "Invalid Page SEO section." });
+    }
+    const store = loadFallbackStore();
+    const items = await getSectionItems(sectionKey, store, calculateItemSeoScore);
+    return res.json({ success: true, section: sectionDef, items });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/v1/seo/taxonomy-sections/:sectionKey (Create or Update item + page content + SEO)
+router.post("/taxonomy-sections/:sectionKey", async (req, res) => {
+  try {
+    const { sectionKey } = req.params;
+    const sectionDef = TAXONOMY_SECTION_MAP[sectionKey];
+    if (!sectionDef) {
+      return res.status(404).json({ success: false, error: "Invalid Page SEO section." });
+    }
+
+    const body = req.body || {};
+    const name = String(body.name || body.title || "").trim();
+    if (!name) {
+      return res.status(400).json({ success: false, error: "Item / page name is required." });
+    }
+
+    const store = loadFallbackStore();
+    if (!Array.isArray(store.pages)) store.pages = [];
+    if (!Array.isArray(store.seo_metadata)) store.seo_metadata = [];
+
+    const existingItems = await getSectionItems(sectionKey, store, calculateItemSeoScore);
+    const oldId = body.originalId || body.id || "";
+    const oldSlug = body.originalSlug ? String(body.originalSlug).toLowerCase().trim() : "";
+    const oldPath = body.originalPath ? taxNormalizePath(body.originalPath) : "";
+
+    let derivedSlug = body.slug
+      ? taxSlugify(body.slug)
+      : sectionKey === "size"
+        ? taxSizeToSlug(name)
+        : taxSlugify(name + (sectionDef.slugSuffix && !name.toLowerCase().includes(sectionDef.slugSuffix.replace("-", "")) ? sectionDef.slugSuffix : ""));
+    if (!derivedSlug) {
+      derivedSlug = `tax-${Date.now()}`;
+    }
+
+    let rawPagePath = String(body.page_path || "").trim();
+    if (!rawPagePath) {
+      rawPagePath = `/${derivedSlug}`;
+    } else if (!rawPagePath.startsWith("/")) {
+      rawPagePath = `/${rawPagePath}`;
+    }
+    if (rawPagePath.length > 1) rawPagePath = rawPagePath.replace(/\/+$/, "");
+    const normPagePath = taxNormalizePath(rawPagePath);
+
+    // Prevent collision with a different item in the same section
+    const collision = existingItems.find((it) => {
+      const sameOriginal =
+        (oldId && it.id === oldId) ||
+        (oldSlug && it.slug.toLowerCase() === oldSlug) ||
+        (oldPath && taxNormalizePath(it.page_path) === oldPath);
+      if (sameOriginal) return false;
+      return it.slug.toLowerCase() === derivedSlug || taxNormalizePath(it.page_path) === normPagePath;
+    });
+    if (collision && !oldId && !oldSlug && !oldPath) {
+      return res.status(409).json({
+        success: false,
+        error: `An item with slug "${derivedSlug}" or URL "${rawPagePath}" already exists in ${sectionDef.label}.`,
+      });
+    }
+
+    const title = String(body.title || name).trim();
+    const filterValue = String(body.filterValue || name).trim();
+    const eyebrow = String(body.eyebrow || sectionDef.eyebrow).trim();
+    const pageDescription = String(body.page_description !== undefined ? body.page_description : (body.description || "")).trim();
+    const bodyContent = String(body.body_content !== undefined ? body.body_content : "").trim();
+    const status = String(body.status || "published").toLowerCase() === "draft" ? "draft" : "published";
+
+    const deletedMap = await loadDeletedTaxonomyMap(store);
+    if (Array.isArray(deletedMap[sectionKey])) {
+      deletedMap[sectionKey] = deletedMap[sectionKey].filter((d) => {
+        const dl = String(d).toLowerCase();
+        return dl !== derivedSlug && dl !== normPagePath && (sectionKey !== "color" || dl !== derivedSlug.replace(/-color$/, ""));
+      });
+    }
+
+    // If user renamed the slug/path of an item, retire the old slug & seo_metadata path
+    if (oldSlug && oldSlug !== derivedSlug) {
+      if (!Array.isArray(deletedMap[sectionKey])) deletedMap[sectionKey] = [];
+      if (!deletedMap[sectionKey].includes(oldSlug)) deletedMap[sectionKey].push(oldSlug);
+      store.pages = store.pages.filter(
+        (p) => !(p.template === `taxonomy:${sectionKey}` && String(p.slug || "").toLowerCase() === oldSlug)
+      );
+    }
+    if (oldPath && oldPath !== normPagePath) {
+      store.seo_metadata = store.seo_metadata.filter(
+        (s) => !s?.page_path || taxNormalizePath(s.page_path) !== oldPath
+      );
+      if (isMysqlConnected()) {
+        try {
+          const pool = getPool();
+          await pool.query("DELETE FROM seo_metadata WHERE LOWER(page_path) = ?", [oldPath]);
+        } catch (_) {}
+      }
+    }
+
+    const seoTitle = String(body.seo_title || body.meta_title || `${title} | Timex Ceramic`).trim();
+    const metaDescription = String(body.meta_description || pageDescription || "").trim();
+    const focusKeyword = String(body.focus_keyword || `${name.toLowerCase()} tiles`).trim();
+    const secondaryKeywords = Array.isArray(body.secondary_keywords)
+      ? body.secondary_keywords
+      : String(body.secondary_keywords || "").split(",").map((k) => k.trim()).filter(Boolean);
+    const canonicalUrl = String(body.canonical_url || `https://www.timexceramic.com${rawPagePath}`).trim();
+    const ogTitle = String(body.og_title || seoTitle).trim();
+    const ogDescription = String(body.og_description || metaDescription).trim();
+    const ogImage = String(body.og_image || "https://www.timexceramic.com/images/og-image.jpg").trim();
+    const twitterTitle = String(body.twitter_title || ogTitle).trim();
+    const twitterDescription = String(body.twitter_description || ogDescription).trim();
+    const twitterImage = String(body.twitter_image || ogImage).trim();
+    const twitterCard = String(body.twitter_card || "summary_large_image").trim();
+    const schemaType = String(body.schema_type || "CollectionPage").trim();
+    const schemaData = String(body.schema_data || "").trim();
+    const robotsIndex = body.robots_index !== undefined ? Boolean(body.robots_index) : true;
+    const robotsFollow = body.robots_follow !== undefined ? Boolean(body.robots_follow) : true;
+
+    const templateTag = `taxonomy:${sectionKey}`;
+    const pageId = `page-tax-${sectionKey}-${derivedSlug}`;
+    const contentPayload = {
+      sectionKey,
+      name,
+      title,
+      eyebrow,
+      description: pageDescription,
+      bodyContent,
+      filterKey: sectionDef.filterKey,
+      filterValue,
+      ogImage,
+      hexCode: body.hexCode || "",
+    };
+
+    const pageRecord = {
+      id: pageId,
+      title,
+      slug: derivedSlug,
+      path: rawPagePath,
+      template: templateTag,
+      status: status === "draft" ? "Draft" : "Published",
+      metaTitle: seoTitle,
+      metaDescription,
+      content_json: JSON.stringify(contentPayload),
+      is_trashed: false,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const pIdx = store.pages.findIndex(
+      (p) => p && (p.id === pageId || (p.template === templateTag && String(p.slug || "").toLowerCase() === derivedSlug))
+    );
+    if (pIdx >= 0) {
+      store.pages[pIdx] = { ...store.pages[pIdx], ...pageRecord };
+    } else {
+      store.pages.push(pageRecord);
+    }
+
+    const seoIdx = store.seo_metadata.findIndex((s) => s && taxNormalizePath(s.page_path) === normPagePath);
+    const seoRecord = {
+      id: seoIdx >= 0 ? store.seo_metadata[seoIdx].id : `seo-tax-${sectionKey}-${derivedSlug}`,
+      page_path: rawPagePath,
+      content_type: templateTag,
+      title,
+      meta_title: seoTitle,
+      seo_title: seoTitle,
+      meta_description: metaDescription,
+      focus_keyword: focusKeyword,
+      secondary_keywords: secondaryKeywords,
+      canonical_url: canonicalUrl,
+      robots_index: robotsIndex,
+      robots_follow: robotsFollow,
+      og_title: ogTitle,
+      og_description: ogDescription,
+      og_image: ogImage,
+      twitter_title: twitterTitle,
+      twitter_description: twitterDescription,
+      twitter_image: twitterImage,
+      twitter_card: twitterCard,
+      schema_type: schemaType,
+      schema_data: schemaData,
+      updated_at: new Date().toISOString(),
+    };
+    const { score } = calculateItemSeoScore(seoRecord);
+    seoRecord.seo_score = score;
+
+    if (seoIdx >= 0) {
+      store.seo_metadata[seoIdx] = { ...store.seo_metadata[seoIdx], ...seoRecord };
+    } else {
+      store.seo_metadata.push(seoRecord);
+    }
+
+    // Section-specific sync (spaces / colors / shapes / sizes)
+    if (sectionKey === "space") {
+      if (!Array.isArray(store.tiles_by_space) || store.tiles_by_space.length === 0) {
+        const defaultSpaces = require("../data/defaultSpaces.json");
+        store.tiles_by_space = JSON.parse(JSON.stringify(defaultSpaces || []));
+      }
+      if (Array.isArray(store.deleted_spaces)) {
+        store.deleted_spaces = store.deleted_spaces.filter((s) => String(s).toLowerCase() !== derivedSlug);
+      }
+      const spIdx = store.tiles_by_space.findIndex(
+        (sp) => sp && (String(sp.slug).toLowerCase() === derivedSlug || (oldSlug && String(sp.slug).toLowerCase() === oldSlug))
+      );
+      const existingSp = spIdx >= 0 ? store.tiles_by_space[spIdx] : {};
+      const nextSp = {
+        ...existingSp,
+        id: existingSp.id || derivedSlug,
+        name,
+        slug: derivedSlug,
+        pageTitle: title,
+        description: pageDescription || existingSp.description || "",
+        image: existingSp.image || ogImage || "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80",
+        status,
+        order: existingSp.order ?? store.tiles_by_space.length + 1,
+        seoTitle,
+        metaDescription,
+        focusKeyword,
+        canonicalUrl,
+        robotsIndex,
+        robotsFollow,
+        ogTitle,
+        ogDescription,
+        ogImage,
+        schemaType,
+        schemaData,
+        updated_at: new Date().toISOString(),
+      };
+      if (spIdx >= 0) store.tiles_by_space[spIdx] = nextSp;
+      else store.tiles_by_space.push(nextSp);
+
+      if (isMysqlConnected()) {
+        try {
+          const pool = getPool();
+          await pool.query(
+            `INSERT INTO spaces (
+              id, name, slug, page_title, description, image, status, display_order,
+              seo_title, meta_description, focus_keyword, canonical_url, robots_index,
+              robots_follow, og_title, og_description, og_image, schema_type, schema_data
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+              name = VALUES(name), slug = VALUES(slug), page_title = VALUES(page_title),
+              description = VALUES(description), status = VALUES(status),
+              seo_title = VALUES(seo_title), meta_description = VALUES(meta_description),
+              focus_keyword = VALUES(focus_keyword), canonical_url = VALUES(canonical_url),
+              robots_index = VALUES(robots_index), robots_follow = VALUES(robots_follow),
+              og_title = VALUES(og_title), og_description = VALUES(og_description),
+              og_image = VALUES(og_image), schema_type = VALUES(schema_type),
+              schema_data = VALUES(schema_data), updated_at = NOW()`,
+            [
+              nextSp.id, nextSp.name, nextSp.slug, nextSp.pageTitle, nextSp.description,
+              nextSp.image, nextSp.status, nextSp.order || 1, seoTitle, metaDescription,
+              focusKeyword, canonicalUrl, robotsIndex, robotsFollow, ogTitle, ogDescription,
+              ogImage, schemaType, schemaData,
+            ]
+          );
+        } catch (_) {}
+      }
+    } else if (sectionKey === "color") {
+      if (!Array.isArray(store.colors) || store.colors.length === 0) {
+        const defaultColors = require("../data/defaultColors.json");
+        store.colors = JSON.parse(JSON.stringify(defaultColors || []));
+      }
+      const colorSlug = derivedSlug.replace(/-color$/, "");
+      const cIdx = store.colors.findIndex(
+        (c) => c && (String(c.slug || "").toLowerCase() === colorSlug || String(c.name || "").toLowerCase() === name.toLowerCase())
+      );
+      const existingC = cIdx >= 0 ? store.colors[cIdx] : {};
+      const nextColor = {
+        ...existingC,
+        id: existingC.id || `col-${colorSlug}`,
+        name,
+        slug: colorSlug,
+        hexCode: body.hexCode || existingC.hexCode || "#C95745",
+        isActive: status !== "draft",
+        displayOrder: existingC.displayOrder ?? store.colors.length + 1,
+      };
+      if (cIdx >= 0) store.colors[cIdx] = nextColor;
+      else store.colors.push(nextColor);
+
+      if (isMysqlConnected()) {
+        try {
+          const pool = getPool();
+          await pool.query(
+            `INSERT INTO colors (id, name, slug, hex_code, display_order, is_active)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE name = VALUES(name), hex_code = VALUES(hex_code), is_active = VALUES(is_active)`,
+            [nextColor.id, nextColor.name, nextColor.slug, nextColor.hexCode, nextColor.displayOrder || 1, Boolean(nextColor.isActive)]
+          );
+        } catch (_) {}
+      }
+    } else if (sectionKey === "shape") {
+      if (!Array.isArray(store.custom_shapes)) store.custom_shapes = [];
+      if (!store.custom_shapes.some((s) => (typeof s === "string" ? s : s?.name)?.toLowerCase() === name.toLowerCase())) {
+        store.custom_shapes.push(name);
+      }
+    } else if (sectionKey === "size") {
+      if (!Array.isArray(store.custom_tiles_by_size)) store.custom_tiles_by_size = [];
+      if (!store.custom_tiles_by_size.some((s) => (typeof s === "string" ? s : s?.name)?.toLowerCase() === name.toLowerCase())) {
+        store.custom_tiles_by_size.push(name);
+      }
+    }
+
+    await saveDeletedTaxonomyMap(store, deletedMap);
+    await upsertTaxonomyPageMysql(pageRecord);
+    await upsertSeoMetadataMysql(seoRecord);
+
+    const updatedItems = await getSectionItems(sectionKey, store, calculateItemSeoScore);
+    const savedItem = updatedItems.find((i) => i.slug.toLowerCase() === derivedSlug) || {
+      ...contentPayload,
+      ...seoRecord,
+      id: `tax-${sectionKey}-${derivedSlug}`,
+      slug: derivedSlug,
+      status,
+      page_description: pageDescription,
+      body_content: bodyContent,
+    };
+
+    return res.json({ success: true, item: savedItem });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/v1/seo/taxonomy-sections/:sectionKey/bulk-delete
+router.post("/taxonomy-sections/:sectionKey/bulk-delete", async (req, res) => {
+  try {
+    const { sectionKey } = req.params;
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    const store = loadFallbackStore();
+    const result = await deleteTaxonomySectionItems(sectionKey, ids, store);
+    if (result.error) {
+      return res.status(result.statusCode || 400).json({ success: false, error: result.error });
+    }
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// DELETE /api/v1/seo/taxonomy-sections/:sectionKey/:id
+router.delete("/taxonomy-sections/:sectionKey/:id", async (req, res) => {
+  try {
+    const { sectionKey, id } = req.params;
+    const store = loadFallbackStore();
+    const result = await deleteTaxonomySectionItems(sectionKey, [id], store);
+    if (result.error) {
+      return res.status(result.statusCode || 400).json({ success: false, error: result.error });
+    }
+    return res.json(result);
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }

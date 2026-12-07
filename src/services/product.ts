@@ -94,12 +94,10 @@ export function matchProductSearch(p: any, query: string): boolean {
 // In-memory cache for SSR & server-side requests
 let _cachedProducts: any[] | null = null;
 let _cachedMtime = 0;
-let _lastCacheCheck = 0;
 
 export function invalidateProductCache(): void {
   _cachedProducts = null;
   _cachedMtime = 0;
-  _lastCacheCheck = 0;
 }
 
 // Single Source of Truth for Product Data
@@ -113,15 +111,8 @@ export function getStoredProducts(): any[] {
         ? "/tmp/data/store.json"
         : path.resolve(process.cwd(), "server/data/store.json");
       if (fs.existsSync(storePath)) {
-        const now = Date.now();
-        // Return memory cached products immediately if checked within last 2.5 seconds
-        if (_cachedProducts && now - _lastCacheCheck < 2500) {
-          return _cachedProducts;
-        }
-
         const stat = fs.statSync(storePath);
         if (_cachedProducts && stat.mtimeMs === _cachedMtime) {
-          _lastCacheCheck = now;
           return _cachedProducts;
         }
 
@@ -270,14 +261,16 @@ export function getStoredProducts(): any[] {
               });
             }
             const images = Array.isArray(p.images) ? p.images : [];
-            const isActive = p.status === "Inactive" || p.status === "Inactive (Draft)"
-              ? false
-              : p.isActive !== undefined
-              ? Boolean(p.isActive)
-              : p.is_active !== undefined
-              ? Boolean(p.is_active)
-              : true;
-            const status = isActive ? "Active" : "Inactive";
+            const rawStatus = String(p.status || "").trim().toLowerCase();
+            const isActive =
+              rawStatus === "inactive" || rawStatus === "inactive (draft)" || rawStatus === "draft"
+                ? false
+                : p.isActive !== undefined
+                ? Boolean(p.isActive)
+                : p.is_active !== undefined
+                ? Boolean(p.is_active)
+                : true;
+            const status = isActive ? "Active" : rawStatus === "draft" ? "Draft" : "Inactive";
             const metaTitle = p.metaTitle || p.meta_title || `${name} | Timex Ceramic`;
             const metaDescription = p.metaDescription || p.meta_description || p.description || "";
             const keywords = p.keywords || `${name}, ${categoryName}, tiles, timex ceramic`;
@@ -397,7 +390,6 @@ export function getStoredProducts(): any[] {
           });
           _cachedProducts = parsedProducts;
           _cachedMtime = stat.mtimeMs;
-          _lastCacheCheck = now;
           return parsedProducts;
         }
       }
@@ -426,7 +418,8 @@ export async function getProducts(filters?: ProductFilterInput): Promise<any[]> 
   let result = catalog.filter((p) => {
     if (!filters?.includeTrashed && (p.is_trashed || p.isTrashed)) return false;
     if (filters?.includeInactive) return true;
-    return p.isActive !== false && p.is_active !== false && p.status !== "Inactive";
+    const st = String(p.status || "").trim().toLowerCase();
+    return p.isActive !== false && p.is_active !== false && st !== "inactive" && st !== "draft";
   });
 
   if (filters) {
@@ -554,7 +547,8 @@ export async function getProductBySlug(slug: string, includeInactive = false): P
 
   if (!prod) return null;
   if (prod.is_trashed || prod.isTrashed) return null;
-  if (!includeInactive && (prod.isActive === false || prod.is_active === false || prod.status === "Inactive")) {
+  const prodStatus = String(prod.status || "").trim().toLowerCase();
+  if (!includeInactive && (prod.isActive === false || prod.is_active === false || prodStatus === "inactive" || prodStatus === "draft")) {
     return null;
   }
   return prod;
@@ -583,7 +577,8 @@ export async function getProductByCode(code: string, includeInactive = false): P
 
   if (!prod) return null;
   if (prod.is_trashed || prod.isTrashed) return null;
-  if (!includeInactive && (prod.isActive === false || prod.is_active === false || prod.status === "Inactive")) {
+  const codeStatus = String(prod.status || "").trim().toLowerCase();
+  if (!includeInactive && (prod.isActive === false || prod.is_active === false || codeStatus === "inactive" || codeStatus === "draft")) {
     return null;
   }
   return prod;

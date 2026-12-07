@@ -149,7 +149,7 @@ export function FeaturedCollectionsCarouselSection({
 
     async function loadLiveProducts() {
       try {
-        const res = await fetch(`/api/v1/products?_t=${Date.now()}`);
+        const res = await fetch(`/api/v1/products?activeOnly=true&_t=${Date.now()}`);
         if (res.ok) {
           const data = await res.json();
           const list = Array.isArray(data?.products)
@@ -157,8 +157,17 @@ export function FeaturedCollectionsCarouselSection({
             : Array.isArray(data)
             ? data
             : [];
-          if (list.length > 0 && isMounted) {
-            setProducts(list);
+          if (isMounted) {
+            setProducts(
+              list.filter(
+                (p: any) =>
+                  !p.is_trashed &&
+                  p.isActive !== false &&
+                  p.is_active !== false &&
+                  String(p.status || "").toLowerCase() !== "draft" &&
+                  String(p.status || "").toLowerCase() !== "inactive"
+              )
+            );
           }
         }
       } catch (e) {
@@ -167,9 +176,7 @@ export function FeaturedCollectionsCarouselSection({
     }
 
     loadLiveCategories();
-    if (initialProducts.length === 0) {
-      loadLiveProducts();
-    }
+    loadLiveProducts();
 
     const handleTaxonomyUpdate = () => loadLiveCategories();
     const handleProductUpdate = () => loadLiveProducts();
@@ -271,7 +278,12 @@ export function FeaturedCollectionsCarouselSection({
     link: "/product/vestige-series",
   };
 
-  const featuredCards: FeaturedCard[] = [comboCard, luminaCard, vestigeCard];
+  const hasCatalogData = products.length > 0;
+  const featuredCards: FeaturedCard[] = [
+    !hasCatalogData || comboProd ? comboCard : null,
+    !hasCatalogData || luminaProd ? luminaCard : null,
+    !hasCatalogData || vestigeProd ? vestigeCard : null,
+  ].filter((c): c is FeaturedCard => Boolean(c));
 
   return (
     <section className="py-20 md:py-24 lg:py-28 relative z-10 bg-[#EDEAE4] border-t border-[#E2DED6] overflow-hidden">

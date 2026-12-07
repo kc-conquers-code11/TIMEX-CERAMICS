@@ -427,7 +427,6 @@ function getFullCategoriesList(store) {
       description: custom.description || existing.description || "",
       banner: custom.banner || existing.banner || "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80",
       mediaId: custom.mediaId || existing.mediaId || "",
-      url: `/product-category/${slug}`,
       status: custom.status || existing.status || "published",
       order: custom.order !== undefined ? Number(custom.order) : (existing.order || BASE_CATEGORIES.length + index + 1),
       seoTitle: custom.seoTitle || existing.seoTitle || `${custom.name} Tiles | Timex Ceramic`,
@@ -446,6 +445,9 @@ function getFullCategoriesList(store) {
       twitterCard: custom.twitterCard || existing.twitterCard || "summary_large_image",
       schemaType: custom.schemaType || existing.schemaType || "CollectionPage",
       schemaJson: custom.schemaJson || existing.schemaJson || "",
+      url: custom.url && String(custom.url).trim()
+        ? (String(custom.url).trim().startsWith("/") || String(custom.url).trim().startsWith("http") ? String(custom.url).trim() : `/${String(custom.url).trim()}`)
+        : `/product-category/${slug}`,
       showInNav: custom.showInNav !== undefined ? custom.showInNav : (existing.showInNav !== undefined ? existing.showInNav : true),
       showInExplore: custom.showInExplore !== undefined ? custom.showInExplore : (existing.showInExplore !== undefined ? existing.showInExplore : true),
       showInWorldOfTiles: custom.showInWorldOfTiles !== undefined ? custom.showInWorldOfTiles : (existing.showInWorldOfTiles !== undefined ? existing.showInWorldOfTiles : true),
@@ -590,9 +592,20 @@ router.post("/category", async (req, res) => {
     }
 
     const cleanName = name.trim();
-    const slug = slugify(customSlug || cleanName);
+    const rawCustomUrl = req.body.url ? String(req.body.url).trim() : "";
+    let slugSource = customSlug || cleanName;
+    if (!customSlug && rawCustomUrl) {
+      const m = rawCustomUrl.match(/^\/?(?:product-category|collections)\/([^/?#]+)\/?$/);
+      if (m && m[1]) slugSource = m[1];
+    }
+    const slug = slugify(slugSource);
     const id = `cat-${slug}`;
-    const url = `/product-category/${slug}`;
+    let url = rawCustomUrl
+      ? (rawCustomUrl.startsWith("/") || rawCustomUrl.startsWith("http") ? rawCustomUrl : `/${rawCustomUrl}`)
+      : `/product-category/${slug}`;
+    if (url.length > 1 && url.endsWith("/") && !url.startsWith("http")) {
+      url = url.slice(0, -1);
+    }
 
     const store = loadFallbackStore();
     if (!Array.isArray(store.custom_categories)) {
@@ -611,13 +624,20 @@ router.post("/category", async (req, res) => {
       });
     }
 
+    const resolvedBanner =
+      (banner && String(banner).trim()) ||
+      (req.body.image && String(req.body.image).trim()) ||
+      "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80";
+
     const newCategory = {
       id,
       name: cleanName,
       slug,
+      url,
       parentId: parentId || null,
       description: description ? description.trim() : "",
-      banner: banner ? banner.trim() : "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80",
+      banner: resolvedBanner,
+      image: resolvedBanner,
       mediaId: mediaId || "",
       status: status === "draft" ? "draft" : "published",
       order: order !== undefined ? Number(order) : store.custom_categories.length + BASE_CATEGORIES.length + 1,
@@ -630,10 +650,10 @@ router.post("/category", async (req, res) => {
       robotsFollow: robotsFollow !== undefined ? Boolean(robotsFollow) : true,
       ogTitle: ogTitle ? ogTitle.trim() : (seoTitle ? seoTitle.trim() : `${cleanName} Tiles`),
       ogDescription: ogDescription ? ogDescription.trim() : (metaDescription ? metaDescription.trim() : ""),
-      ogImage: ogImage ? ogImage.trim() : (banner ? banner.trim() : ""),
+      ogImage: ogImage ? ogImage.trim() : resolvedBanner,
       twitterTitle: req.body.twitterTitle ? req.body.twitterTitle.trim() : (ogTitle || `${cleanName} Tiles`),
       twitterDescription: req.body.twitterDescription ? req.body.twitterDescription.trim() : (ogDescription || metaDescription || ""),
-      twitterImage: req.body.twitterImage ? req.body.twitterImage.trim() : (ogImage || banner || ""),
+      twitterImage: req.body.twitterImage ? req.body.twitterImage.trim() : (ogImage || resolvedBanner),
       twitterCard: req.body.twitterCard || "summary_large_image",
       schemaType: req.body.schemaType || "CollectionPage",
       schemaJson: req.body.schemaJson || "",
@@ -691,9 +711,10 @@ router.post("/category", async (req, res) => {
     if (!Array.isArray(store.seo_metadata)) {
       store.seo_metadata = [];
     }
-    const catPagePath = `/product-category/${newCategory.slug}`;
-    store.seo_metadata.push({
-      id: `seo-cat-${newCategory.slug}`,
+    const catPagePath = newCategory.url && newCategory.url.startsWith("/") ? newCategory.url : `/product-category/${newCategory.slug}`;
+    const seoIdxNew = store.seo_metadata.findIndex((s) => s.page_path === catPagePath);
+    const seoPayloadNew = {
+      id: seoIdxNew >= 0 ? store.seo_metadata[seoIdxNew].id : `seo-cat-${newCategory.slug}`,
       page_path: catPagePath,
       content_type: "category",
       title: newCategory.name,
@@ -701,6 +722,7 @@ router.post("/category", async (req, res) => {
       seo_title: newCategory.seoTitle || `${newCategory.name} Tiles & Slabs | Timex Ceramic`,
       meta_description: newCategory.metaDescription || newCategory.description || "",
       focus_keyword: newCategory.focusKeyword || `${newCategory.name.toLowerCase()} tiles`,
+      secondary_keywords: newCategory.secondaryKeywords || "",
       canonical_url: newCategory.canonicalUrl || `https://www.timexceramic.com${catPagePath}`,
       robots_index: newCategory.robotsIndex !== undefined ? Boolean(newCategory.robotsIndex) : true,
       robots_follow: newCategory.robotsFollow !== undefined ? Boolean(newCategory.robotsFollow) : true,
@@ -710,8 +732,15 @@ router.post("/category", async (req, res) => {
       twitter_title: newCategory.twitterTitle || newCategory.ogTitle || newCategory.seoTitle || newCategory.name,
       twitter_description: newCategory.twitterDescription || newCategory.ogDescription || newCategory.metaDescription || "",
       twitter_image: newCategory.twitterImage || newCategory.ogImage || newCategory.banner || "",
+      schema_type: newCategory.schemaType || "CollectionPage",
+      schema_data: newCategory.schemaJson || "",
       updated_at: new Date().toISOString(),
-    });
+    };
+    if (seoIdxNew >= 0) {
+      store.seo_metadata[seoIdxNew] = { ...store.seo_metadata[seoIdxNew], ...seoPayloadNew };
+    } else {
+      store.seo_metadata.push(seoPayloadNew);
+    }
 
     saveFallbackStore(store);
 
@@ -720,32 +749,61 @@ router.post("/category", async (req, res) => {
         const pool = getPool();
         await pool.query(
           `INSERT INTO categories (
-            id, name, slug, description, banner, parent_id, media_id, status, display_order,
-            seo_title, meta_description, focus_keyword, canonical_url, og_title, og_description,
+            id, name, slug, url, description, banner, parent_id, media_id, status, display_order,
+            seo_title, meta_description, focus_keyword, secondary_keywords, canonical_url,
+            robots_index, robots_follow, og_title, og_description,
             og_image, twitter_title, twitter_description, twitter_image, twitter_card,
             schema_type, schema_json, custom_code, show_in_nav, show_in_explore, show_in_world_of_tiles,
             redirect_urls_json, is_trashed, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
           ON DUPLICATE KEY UPDATE
-            name = VALUES(name), description = VALUES(description), banner = VALUES(banner),
+            name = VALUES(name), slug = VALUES(slug), url = VALUES(url), description = VALUES(description), banner = VALUES(banner),
             status = VALUES(status), display_order = VALUES(display_order), seo_title = VALUES(seo_title),
-            meta_description = VALUES(meta_description), focus_keyword = VALUES(focus_keyword),
-            canonical_url = VALUES(canonical_url), og_title = VALUES(og_title), og_description = VALUES(og_description),
-            og_image = VALUES(og_image), schema_type = VALUES(schema_type), schema_json = VALUES(schema_json),
+            meta_description = VALUES(meta_description), focus_keyword = VALUES(focus_keyword), secondary_keywords = VALUES(secondary_keywords),
+            canonical_url = VALUES(canonical_url), robots_index = VALUES(robots_index), robots_follow = VALUES(robots_follow),
+            og_title = VALUES(og_title), og_description = VALUES(og_description),
+            og_image = VALUES(og_image), twitter_title = VALUES(twitter_title), twitter_description = VALUES(twitter_description),
+            twitter_image = VALUES(twitter_image), twitter_card = VALUES(twitter_card),
+            schema_type = VALUES(schema_type), schema_json = VALUES(schema_json),
             custom_code = VALUES(custom_code), show_in_nav = VALUES(show_in_nav), show_in_explore = VALUES(show_in_explore),
             show_in_world_of_tiles = VALUES(show_in_world_of_tiles), redirect_urls_json = VALUES(redirect_urls_json),
             is_trashed = VALUES(is_trashed), updated_at = NOW()`,
           [
-            newCategory.id, newCategory.name, newCategory.slug, newCategory.description || "", newCategory.banner || "",
+            newCategory.id, newCategory.name, newCategory.slug, newCategory.url, newCategory.description || "", newCategory.banner || "",
             newCategory.parentId || null, newCategory.mediaId || null, newCategory.status || "published", newCategory.order || 1,
             newCategory.seoTitle || newCategory.name, newCategory.metaDescription || newCategory.description || "",
-            newCategory.focusKeyword || "", newCategory.canonicalUrl || `/product-category/${newCategory.slug}`,
+            newCategory.focusKeyword || "", newCategory.secondaryKeywords || "",
+            newCategory.canonicalUrl || `/product-category/${newCategory.slug}`,
+            newCategory.robotsIndex !== false, newCategory.robotsFollow !== false,
             newCategory.ogTitle || newCategory.seoTitle || "", newCategory.ogDescription || newCategory.metaDescription || "",
             newCategory.ogImage || "", newCategory.twitterTitle || "", newCategory.twitterDescription || "",
             newCategory.twitterImage || "", newCategory.twitterCard || "summary_large_image",
             newCategory.schemaType || "CollectionPage", newCategory.schemaJson || "", newCategory.customCode || "",
             newCategory.showInNav !== false, newCategory.showInExplore !== false, newCategory.showInWorldOfTiles !== false,
             JSON.stringify(newCategory.redirectUrls || []), Boolean(newCategory.is_trashed)
+          ]
+        );
+        await pool.query(
+          `INSERT INTO seo_metadata (
+            id, page_path, content_type, title, meta_title, meta_description, focus_keyword,
+            secondary_keywords, canonical_url, robots_index, robots_follow, og_title,
+            og_description, og_image, twitter_title, twitter_description, twitter_image,
+            twitter_card, schema_type, schema_data
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON DUPLICATE KEY UPDATE
+            title = VALUES(title), meta_title = VALUES(meta_title), meta_description = VALUES(meta_description),
+            focus_keyword = VALUES(focus_keyword), secondary_keywords = VALUES(secondary_keywords),
+            canonical_url = VALUES(canonical_url), robots_index = VALUES(robots_index), robots_follow = VALUES(robots_follow),
+            og_title = VALUES(og_title), og_description = VALUES(og_description), og_image = VALUES(og_image),
+            twitter_title = VALUES(twitter_title), twitter_description = VALUES(twitter_description), twitter_image = VALUES(twitter_image),
+            schema_type = VALUES(schema_type), schema_data = VALUES(schema_data)`,
+          [
+            seoPayloadNew.id, seoPayloadNew.page_path, "category", seoPayloadNew.title, seoPayloadNew.meta_title,
+            seoPayloadNew.meta_description, seoPayloadNew.focus_keyword, seoPayloadNew.secondary_keywords || "",
+            seoPayloadNew.canonical_url, seoPayloadNew.robots_index, seoPayloadNew.robots_follow,
+            seoPayloadNew.og_title, seoPayloadNew.og_description, seoPayloadNew.og_image,
+            seoPayloadNew.twitter_title, seoPayloadNew.twitter_description, seoPayloadNew.twitter_image,
+            "summary_large_image", seoPayloadNew.schema_type || "CollectionPage", seoPayloadNew.schema_data || ""
           ]
         );
       } catch (dbErr) {
@@ -809,6 +867,7 @@ router.put("/category/:identifier", async (req, res) => {
 
     const oldSlug = cat.slug;
     const oldId = cat.id;
+    const oldUrl = cat.url || `/product-category/${oldSlug}`;
 
     if (body.name !== undefined && body.name.trim()) {
       cat.name = body.name.trim();
@@ -824,6 +883,10 @@ router.put("/category/:identifier", async (req, res) => {
     }
     if (body.banner !== undefined) {
       cat.banner = body.banner.trim();
+      cat.image = cat.banner;
+    } else if (body.image !== undefined) {
+      cat.banner = String(body.image).trim();
+      cat.image = cat.banner;
     }
     if (body.mediaId !== undefined) {
       cat.mediaId = body.mediaId;
@@ -898,7 +961,26 @@ router.put("/category/:identifier", async (req, res) => {
       cat.redirectUrls = Array.isArray(body.redirectUrls) ? body.redirectUrls : [];
     }
 
-    cat.url = `/product-category/${cat.slug}`;
+    if (body.url !== undefined) {
+      const rawUrl = String(body.url || "").trim();
+      if (rawUrl) {
+        let normUrl = rawUrl.startsWith("/") || rawUrl.startsWith("http") ? rawUrl : `/${rawUrl}`;
+        if (normUrl.length > 1 && normUrl.endsWith("/") && !normUrl.startsWith("http")) {
+          normUrl = normUrl.slice(0, -1);
+        }
+        cat.url = normUrl;
+        if (body.slug === undefined) {
+          const m = normUrl.match(/^\/(?:product-category|collections)\/([^/?#]+)$/);
+          if (m && m[1]) cat.slug = slugify(m[1]);
+        }
+      } else {
+        cat.url = `/product-category/${cat.slug}`;
+      }
+    } else if (oldSlug !== cat.slug && (!cat.url || cat.url === `/product-category/${oldSlug}`)) {
+      cat.url = `/product-category/${cat.slug}`;
+    } else {
+      cat.url = cat.url || `/product-category/${cat.slug}`;
+    }
     cat.updatedAt = new Date().toISOString();
 
     // Safely update product references if slug changed
@@ -975,54 +1057,70 @@ router.put("/category/:identifier", async (req, res) => {
       } catch (_) {}
     }
 
-    // Sync collection_seo
+    // Sync collection_seo (preserve existing SEO fields unless explicitly provided in request)
     if (!store.collection_seo || typeof store.collection_seo !== "object") {
       store.collection_seo = {};
     }
+    const prevCollSeo = store.collection_seo[oldSlug] || store.collection_seo[cat.slug] || {};
     if (store.collection_seo[oldSlug] && oldSlug !== cat.slug) {
       delete store.collection_seo[oldSlug];
     }
     store.collection_seo[cat.slug] = {
-      ...(store.collection_seo[cat.slug] || {}),
+      ...prevCollSeo,
       slug: cat.slug,
       name: cat.name,
-      metaTitle: cat.seoTitle || `${cat.name} Tiles & Slabs | Timex Ceramic`,
-      metaDescription: cat.metaDescription || cat.description || "",
-      banner: cat.banner || store.collection_seo[cat.slug]?.banner || "",
+      metaTitle: body.seoTitle !== undefined ? cat.seoTitle : (prevCollSeo.metaTitle || cat.seoTitle || `${cat.name} Tiles & Slabs | Timex Ceramic`),
+      metaDescription: body.metaDescription !== undefined ? cat.metaDescription : (prevCollSeo.metaDescription || cat.metaDescription || cat.description || ""),
+      banner: cat.banner || prevCollSeo.banner || "",
       updated_at: new Date().toISOString(),
     };
 
-    // Sync store.seo_metadata
+    // Sync store.seo_metadata (preserve existing custom SEO / Social / Schema when edited via Product Categories)
     if (!Array.isArray(store.seo_metadata)) {
       store.seo_metadata = [];
     }
-    const catPagePath = `/product-category/${cat.slug}`;
+    const catPagePath = cat.url && cat.url.startsWith("/") ? cat.url : `/product-category/${cat.slug}`;
     const seoIdx = store.seo_metadata.findIndex(
-      (s) => s.page_path === catPagePath || (oldSlug && s.page_path === `/product-category/${oldSlug}`)
+      (s) =>
+        s.page_path === catPagePath ||
+        s.page_path === `/product-category/${cat.slug}` ||
+        (oldUrl && s.page_path === oldUrl) ||
+        (oldSlug && s.page_path === `/product-category/${oldSlug}`)
     );
+    const prevSeo = seoIdx >= 0 ? store.seo_metadata[seoIdx] : {};
+    const hasExplicitSeoPayload =
+      body.seoTitle !== undefined ||
+      body.metaDescription !== undefined ||
+      body.focusKeyword !== undefined ||
+      body.schemaJson !== undefined;
+
     const seoRecord = {
-      id: seoIdx >= 0 ? store.seo_metadata[seoIdx].id : `seo-cat-${cat.slug}`,
+      ...prevSeo,
+      id: prevSeo.id || `seo-cat-${cat.slug}`,
       page_path: catPagePath,
       content_type: "category",
       title: cat.name,
-      meta_title: cat.seoTitle || `${cat.name} Tiles & Slabs | Timex Ceramic`,
-      seo_title: cat.seoTitle || `${cat.name} Tiles & Slabs | Timex Ceramic`,
-      meta_description: cat.metaDescription || cat.description || "",
-      focus_keyword: cat.focusKeyword || `${cat.name.toLowerCase()} tiles`,
-      canonical_url: cat.canonicalUrl || `https://www.timexceramic.com${catPagePath}`,
-      robots_index: cat.robotsIndex !== undefined ? Boolean(cat.robotsIndex) : true,
-      robots_follow: cat.robotsFollow !== undefined ? Boolean(cat.robotsFollow) : true,
-      og_title: cat.ogTitle || cat.seoTitle || cat.name,
-      og_description: cat.ogDescription || cat.metaDescription || cat.description || "",
-      og_image: cat.ogImage || cat.banner || "",
-      twitter_title: cat.twitterTitle || cat.ogTitle || cat.seoTitle || cat.name,
-      twitter_description: cat.twitterDescription || cat.ogDescription || cat.metaDescription || "",
-      twitter_image: cat.twitterImage || cat.ogImage || cat.banner || "",
+      meta_title: hasExplicitSeoPayload ? (cat.seoTitle || `${cat.name} Tiles & Slabs | Timex Ceramic`) : (prevSeo.meta_title || cat.seoTitle || `${cat.name} Tiles & Slabs | Timex Ceramic`),
+      seo_title: hasExplicitSeoPayload ? (cat.seoTitle || `${cat.name} Tiles & Slabs | Timex Ceramic`) : (prevSeo.seo_title || prevSeo.meta_title || cat.seoTitle || `${cat.name} Tiles & Slabs | Timex Ceramic`),
+      meta_description: hasExplicitSeoPayload ? (cat.metaDescription || cat.description || "") : (prevSeo.meta_description || cat.metaDescription || cat.description || ""),
+      focus_keyword: hasExplicitSeoPayload ? (cat.focusKeyword || `${cat.name.toLowerCase()} tiles`) : (prevSeo.focus_keyword || cat.focusKeyword || `${cat.name.toLowerCase()} tiles`),
+      secondary_keywords: hasExplicitSeoPayload ? (cat.secondaryKeywords || "") : (prevSeo.secondary_keywords || cat.secondaryKeywords || ""),
+      canonical_url: hasExplicitSeoPayload ? (cat.canonicalUrl || `https://www.timexceramic.com${catPagePath}`) : (prevSeo.canonical_url || `https://www.timexceramic.com${catPagePath}`),
+      robots_index: prevSeo.robots_index !== undefined ? Boolean(prevSeo.robots_index) : (cat.robotsIndex !== undefined ? Boolean(cat.robotsIndex) : true),
+      robots_follow: prevSeo.robots_follow !== undefined ? Boolean(prevSeo.robots_follow) : (cat.robotsFollow !== undefined ? Boolean(cat.robotsFollow) : true),
+      og_title: hasExplicitSeoPayload ? (cat.ogTitle || cat.seoTitle || cat.name) : (prevSeo.og_title || cat.ogTitle || cat.seoTitle || cat.name),
+      og_description: hasExplicitSeoPayload ? (cat.ogDescription || cat.metaDescription || cat.description || "") : (prevSeo.og_description || cat.ogDescription || cat.metaDescription || cat.description || ""),
+      og_image: hasExplicitSeoPayload ? (cat.ogImage || cat.banner || "") : (prevSeo.og_image || cat.ogImage || cat.banner || ""),
+      twitter_title: hasExplicitSeoPayload ? (cat.twitterTitle || cat.ogTitle || cat.seoTitle || cat.name) : (prevSeo.twitter_title || cat.twitterTitle || cat.ogTitle || cat.seoTitle || cat.name),
+      twitter_description: hasExplicitSeoPayload ? (cat.twitterDescription || cat.ogDescription || cat.metaDescription || "") : (prevSeo.twitter_description || cat.twitterDescription || cat.ogDescription || cat.metaDescription || ""),
+      twitter_image: hasExplicitSeoPayload ? (cat.twitterImage || cat.ogImage || cat.banner || "") : (prevSeo.twitter_image || cat.twitterImage || cat.ogImage || cat.banner || ""),
+      schema_type: hasExplicitSeoPayload ? (cat.schemaType || "CollectionPage") : (prevSeo.schema_type || cat.schemaType || "CollectionPage"),
+      schema_data: hasExplicitSeoPayload ? (cat.schemaJson || "") : (prevSeo.schema_data || cat.schemaJson || ""),
       updated_at: new Date().toISOString(),
     };
     if (seoIdx >= 0) {
-      store.seo_metadata[seoIdx] = { ...store.seo_metadata[seoIdx], ...seoRecord };
-    } else {
+      store.seo_metadata[seoIdx] = seoRecord;
+    } else if (hasExplicitSeoPayload || oldUrl !== catPagePath) {
       store.seo_metadata.push(seoRecord);
     }
 
@@ -1041,32 +1139,64 @@ router.put("/category/:identifier", async (req, res) => {
         const pool = getPool();
         await pool.query(
           `INSERT INTO categories (
-            id, name, slug, description, banner, parent_id, media_id, status, display_order,
-            seo_title, meta_description, focus_keyword, canonical_url, og_title, og_description,
+            id, name, slug, url, description, banner, parent_id, media_id, status, display_order,
+            seo_title, meta_description, focus_keyword, secondary_keywords, canonical_url,
+            robots_index, robots_follow, og_title, og_description,
             og_image, twitter_title, twitter_description, twitter_image, twitter_card,
             schema_type, schema_json, custom_code, show_in_nav, show_in_explore, show_in_world_of_tiles,
             redirect_urls_json, is_trashed, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
           ON DUPLICATE KEY UPDATE
-            name = VALUES(name), description = VALUES(description), banner = VALUES(banner),
+            name = VALUES(name), slug = VALUES(slug), url = VALUES(url), description = VALUES(description), banner = VALUES(banner),
             status = VALUES(status), display_order = VALUES(display_order), seo_title = VALUES(seo_title),
-            meta_description = VALUES(meta_description), focus_keyword = VALUES(focus_keyword),
-            canonical_url = VALUES(canonical_url), og_title = VALUES(og_title), og_description = VALUES(og_description),
-            og_image = VALUES(og_image), schema_type = VALUES(schema_type), schema_json = VALUES(schema_json),
+            meta_description = VALUES(meta_description), focus_keyword = VALUES(focus_keyword), secondary_keywords = VALUES(secondary_keywords),
+            canonical_url = VALUES(canonical_url), robots_index = VALUES(robots_index), robots_follow = VALUES(robots_follow),
+            og_title = VALUES(og_title), og_description = VALUES(og_description),
+            og_image = VALUES(og_image), twitter_title = VALUES(twitter_title), twitter_description = VALUES(twitter_description),
+            twitter_image = VALUES(twitter_image), twitter_card = VALUES(twitter_card),
+            schema_type = VALUES(schema_type), schema_json = VALUES(schema_json),
             custom_code = VALUES(custom_code), show_in_nav = VALUES(show_in_nav), show_in_explore = VALUES(show_in_explore),
             show_in_world_of_tiles = VALUES(show_in_world_of_tiles), redirect_urls_json = VALUES(redirect_urls_json),
             is_trashed = VALUES(is_trashed), updated_at = NOW()`,
           [
-            cat.id, cat.name, cat.slug, cat.description || "", cat.banner || "",
+            cat.id, cat.name, cat.slug, cat.url, cat.description || "", cat.banner || "",
             cat.parentId || null, cat.mediaId || null, cat.status || "published", cat.order || 1,
             cat.seoTitle || cat.name, cat.metaDescription || cat.description || "",
-            cat.focusKeyword || "", cat.canonicalUrl || `/product-category/${cat.slug}`,
+            cat.focusKeyword || "", cat.secondaryKeywords || "", cat.canonicalUrl || catPagePath,
+            cat.robotsIndex !== false, cat.robotsFollow !== false,
             cat.ogTitle || cat.seoTitle || "", cat.ogDescription || cat.metaDescription || "",
             cat.ogImage || "", cat.twitterTitle || "", cat.twitterDescription || "",
             cat.twitterImage || "", cat.twitterCard || "summary_large_image",
             cat.schemaType || "CollectionPage", cat.schemaJson || "", cat.customCode || "",
             cat.showInNav !== false, cat.showInExplore !== false, cat.showInWorldOfTiles !== false,
             JSON.stringify(cat.redirectUrls || []), Boolean(cat.is_trashed)
+          ]
+        );
+        if (oldUrl && oldUrl !== catPagePath) {
+          await pool.query("DELETE FROM seo_metadata WHERE LOWER(page_path) = ?", [oldUrl.toLowerCase()]);
+        }
+        await pool.query(
+          `INSERT INTO seo_metadata (
+            id, page_path, content_type, title, meta_title, meta_description, focus_keyword,
+            secondary_keywords, canonical_url, robots_index, robots_follow, og_title,
+            og_description, og_image, twitter_title, twitter_description, twitter_image,
+            twitter_card, schema_type, schema_data
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON DUPLICATE KEY UPDATE
+            title = VALUES(title), meta_title = VALUES(meta_title), meta_description = VALUES(meta_description),
+            focus_keyword = VALUES(focus_keyword), secondary_keywords = VALUES(secondary_keywords),
+            canonical_url = VALUES(canonical_url), robots_index = VALUES(robots_index), robots_follow = VALUES(robots_follow),
+            og_title = VALUES(og_title), og_description = VALUES(og_description), og_image = VALUES(og_image),
+            twitter_title = VALUES(twitter_title), twitter_description = VALUES(twitter_description), twitter_image = VALUES(twitter_image),
+            schema_type = VALUES(schema_type), schema_data = VALUES(schema_data)`,
+          [
+            seoRecord.id, seoRecord.page_path, "category", seoRecord.title, seoRecord.meta_title,
+            seoRecord.meta_description, seoRecord.focus_keyword,
+            Array.isArray(seoRecord.secondary_keywords) ? seoRecord.secondary_keywords.join(", ") : (seoRecord.secondary_keywords || ""),
+            seoRecord.canonical_url, seoRecord.robots_index, seoRecord.robots_follow,
+            seoRecord.og_title, seoRecord.og_description, seoRecord.og_image,
+            seoRecord.twitter_title, seoRecord.twitter_description, seoRecord.twitter_image,
+            cat.twitterCard || "summary_large_image", seoRecord.schema_type || "CollectionPage", seoRecord.schema_data || ""
           ]
         );
       } catch (dbErr) {
@@ -1389,7 +1519,7 @@ router.post("/category/:identifier/products", (req, res) => {
 });
 
 // DELETE /api/v1/taxonomies/category/:identifier (with delete protection)
-router.delete("/category/:identifier", (req, res) => {
+router.delete("/category/:identifier", async (req, res) => {
   try {
     const { identifier } = req.params;
     const force = req.query.force === "true" || req.body?.force === true;
@@ -1453,7 +1583,40 @@ router.delete("/category/:identifier", (req, res) => {
       });
     }
 
+    if (store.collection_seo && typeof store.collection_seo === "object") {
+      delete store.collection_seo[cat.slug];
+    }
+    const delPaths = new Set([
+      `/product-category/${cat.slug}`.toLowerCase(),
+      `/collections/${cat.slug}`.toLowerCase(),
+      cat.url ? String(cat.url).toLowerCase() : "",
+    ]);
+    if (Array.isArray(store.seo_metadata)) {
+      store.seo_metadata = store.seo_metadata.filter(
+        (s) => !s?.page_path || !delPaths.has(String(s.page_path).toLowerCase().replace(/\/+$/, ""))
+      );
+    }
+
     saveFallbackStore(store);
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        await pool.query("DELETE FROM categories WHERE LOWER(id) = ? OR LOWER(slug) = ?", [
+          String(cat.id || "").toLowerCase(),
+          String(cat.slug || "").toLowerCase(),
+        ]);
+        const nonEmptyPaths = Array.from(delPaths).filter(Boolean);
+        if (nonEmptyPaths.length > 0) {
+          await pool.query(
+            `DELETE FROM seo_metadata WHERE LOWER(page_path) IN (${nonEmptyPaths.map(() => "?").join(", ")})`,
+            nonEmptyPaths
+          );
+        }
+      } catch (dbErr) {
+        console.warn("[Database] Could not remove deleted category from MySQL:", dbErr.message);
+      }
+    }
 
     return res.json({
       success: true,

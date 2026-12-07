@@ -16,7 +16,7 @@ import { getSeoMetadata, buildPageMetadata } from "@/services/seo";
 import { getProducts } from "@/services/product";
 import { getPublishedCategories } from "@/services/categories";
 
-export const dynamic = "auto";
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSeoMetadata("/");

@@ -281,7 +281,7 @@ export function SeoDashboardTab({ onNavigateTab }: SeoDashboardTabProps) {
               <div className="flex items-center gap-2.5 text-xs text-amber-300">
                 <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>
-                  Tile collection descriptions are under 100 characters. Expand copy to boost category rank.
+                  Tile collection descriptions are under 100 characters. Expand copy to boost collection rank.
                 </span>
               </div>
               <button
@@ -299,12 +299,6 @@ export function SeoDashboardTab({ onNavigateTab }: SeoDashboardTabProps) {
                   All 41 live architectural tile products have structured JSON-LD Schema ready.
                 </span>
               </div>
-              <button
-                onClick={() => onNavigateTab("schema")}
-                className="px-2.5 py-1 bg-emerald-500/20 text-emerald-300 font-bold text-[10px] rounded-lg hover:bg-emerald-500/30 transition-all shrink-0 cursor-pointer"
-              >
-                Inspect Schema
-              </button>
             </div>
           </div>
         </div>

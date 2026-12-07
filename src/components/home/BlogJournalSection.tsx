@@ -26,14 +26,14 @@ export function BlogJournalSection() {
     let isMounted = true;
     async function loadBlogs() {
       try {
-        let res = await fetch(`/api/v1/blogs?_t=${Date.now()}`);
+        let res = await fetch(`/api/v1/blogs?activeOnly=true&_t=${Date.now()}`);
         if (!res.ok) {
-          res = await fetch(`/api/blogs?_t=${Date.now()}`);
+          res = await fetch(`/api/blogs?activeOnly=true&_t=${Date.now()}`);
         }
         if (res.ok) {
           const data = await res.json();
           const items = Array.isArray(data.blogs) ? data.blogs : Array.isArray(data) ? data : null;
-          if (items && items.length > 0 && isMounted) {
+          if (items !== null && isMounted) {
             setPosts(items);
           }
         }
@@ -48,18 +48,20 @@ export function BlogJournalSection() {
   }, []);
 
   // Filter blog posts dynamically based on selected category & published status
-  const filteredPosts = (() => {
-    const published = posts.filter((p) => {
-      if (p.status && p.status !== "Published") return false;
-      if ((p as any).is_trashed || (p as any).isTrashed) return false;
-      return true;
-    });
+  const publishedPosts = posts.filter((p) => {
+    const st = String(p.status || "Published").toLowerCase().trim();
+    if (st === "draft" || st !== "published") return false;
+    if ((p as any).is_trashed || (p as any).isTrashed) return false;
+    if ((p as any).isActive === false || (p as any).is_active === false) return false;
+    return true;
+  });
 
+  const filteredPosts = (() => {
     if (activeCategory === "ALL ARTICLES") {
-      return published;
+      return publishedPosts;
     }
 
-    const matches = published.filter((p) => {
+    const matches = publishedPosts.filter((p) => {
       const cat = (p.category || "").toUpperCase();
       const tags = Array.isArray(p.tags) ? p.tags.map((t) => t.toUpperCase()) : [];
 
@@ -81,7 +83,7 @@ export function BlogJournalSection() {
       return cat.includes(activeCategory) || tags.some((t) => t.includes(activeCategory));
     });
 
-    return matches.length > 0 ? matches : published;
+    return matches.length > 0 ? matches : publishedPosts;
   })();
 
   const handleCategoryChange = (cat: string) => {
@@ -105,11 +107,13 @@ export function BlogJournalSection() {
   // Slice visible posts for the 4-card desktop display
   const visiblePosts = filteredPosts.slice(startIndex, startIndex + 4);
 
-  // Top featured architectural post (matching reference screenshot)
-  const featuredPost = posts.find((p) => p.slug === "2026-tile-design-trends") || posts[3] || posts[0];
+  // Top featured architectural post (from published posts only)
+  const featuredPost =
+    publishedPosts.find((p) => p.slug === "2026-tile-design-trends") || publishedPosts[3] || publishedPosts[0] || null;
 
-  // Secondary teaser post for bottom CTA area
-  const secondaryPost = posts.find((p) => p.slug === "how-to-choose-bathroom-tiles") || posts[4] || posts[1];
+  // Secondary teaser post for bottom CTA area (from published posts only)
+  const secondaryPost =
+    publishedPosts.find((p) => p.slug === "how-to-choose-bathroom-tiles") || publishedPosts[4] || publishedPosts[1] || null;
 
   return (
     <section className="py-20 md:py-24 lg:py-28 relative z-10 bg-[#F7F5F0] border-b border-[#EDEAE4] overflow-hidden">
@@ -176,37 +180,39 @@ export function BlogJournalSection() {
           </div>
 
           {/* Right Column: Large Featured Architectural Blog Card */}
-          <div className="lg:col-span-5">
-            <Reveal direction="up" delay={0.2}>
-              <Link
-                href={`/blogs/${featuredPost.slug}`}
-                className="group block relative aspect-[16/11] sm:aspect-[4/3] lg:aspect-[16/11] w-full rounded-[2px] overflow-hidden border border-[#DED9D0] shadow-xs"
-              >
-                <Image
-                  src="/uploads/products/ASCOT_BLANCO_20x60_AMAZONIA_GRIS_20x120_AMB-1.webp"
-                  alt={featuredPost.title}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 42vw"
-                  className="object-cover group-hover:scale-105 transition-transform duration-700"
-                  priority
-                />
+          {featuredPost && (
+            <div className="lg:col-span-5">
+              <Reveal direction="up" delay={0.2}>
+                <Link
+                  href={`/blogs/${featuredPost.slug}`}
+                  className="group block relative aspect-[16/11] sm:aspect-[4/3] lg:aspect-[16/11] w-full rounded-[2px] overflow-hidden border border-[#DED9D0] shadow-xs"
+                >
+                  <Image
+                    src="/uploads/products/ASCOT_BLANCO_20x60_AMAZONIA_GRIS_20x120_AMB-1.webp"
+                    alt={featuredPost.title}
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 42vw"
+                    className="object-cover group-hover:scale-105 transition-transform duration-700"
+                    priority
+                  />
 
-                {/* Frosted Glass Badge in Bottom-Right Corner */}
-                <div className="absolute bottom-4 right-4 z-10 bg-white/85 backdrop-blur-md px-5 py-4 rounded-[2px] border border-white/60 shadow-md text-right">
-                  <div className="text-[9px] sm:text-[10px] font-bold tracking-[0.22em] uppercase text-[#333333] space-y-0.5 mb-2 leading-tight">
-                    <div>IDEAS</div>
-                    <div>TRENDS</div>
-                    <div>SPACES</div>
-                    <div>PEOPLE</div>
+                  {/* Frosted Glass Badge in Bottom-Right Corner */}
+                  <div className="absolute bottom-4 right-4 z-10 bg-white/85 backdrop-blur-md px-5 py-4 rounded-[2px] border border-white/60 shadow-md text-right">
+                    <div className="text-[9px] sm:text-[10px] font-bold tracking-[0.22em] uppercase text-[#333333] space-y-0.5 mb-2 leading-tight">
+                      <div>IDEAS</div>
+                      <div>TRENDS</div>
+                      <div>SPACES</div>
+                      <div>PEOPLE</div>
+                    </div>
+                    <div className="w-8 h-[1px] bg-[#333333]/30 ml-auto mb-2" />
+                    <div className="text-[9px] sm:text-[10px] font-semibold tracking-[0.16em] uppercase text-[#333333]/85 leading-tight">
+                      A MORE BEAUTIFUL<br />TOMORROW
+                    </div>
                   </div>
-                  <div className="w-8 h-[1px] bg-[#333333]/30 ml-auto mb-2" />
-                  <div className="text-[9px] sm:text-[10px] font-semibold tracking-[0.16em] uppercase text-[#333333]/85 leading-tight">
-                    A MORE BEAUTIFUL<br />TOMORROW
-                  </div>
-                </div>
-              </Link>
-            </Reveal>
-          </div>
+                </Link>
+              </Reveal>
+            </div>
+          )}
         </div>
 
         {/* ==================================================
@@ -342,29 +348,31 @@ export function BlogJournalSection() {
             </div>
 
             {/* Right: Secondary Teaser Card */}
-            <div className="text-center md:text-right">
-              <Link
-                href={`/blogs/${secondaryPost.slug}`}
-                className="group inline-flex items-center space-x-3.5 bg-white border border-[#DED9D0] p-2.5 sm:p-3 rounded-[2px] hover:border-[#101B38]/50 transition-all shadow-xs text-left"
-              >
-                <div className="relative w-12 h-12 rounded-[2px] overflow-hidden flex-shrink-0 bg-gray-100">
-                  <Image
-                    src={secondaryPost.coverImage}
-                    alt={secondaryPost.title}
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                </div>
-                <div className="pr-2">
-                  <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#101B38]">
-                    TILES INSPIRE
+            {secondaryPost && (
+              <div className="text-center md:text-right">
+                <Link
+                  href={`/blogs/${secondaryPost.slug}`}
+                  className="group inline-flex items-center space-x-3.5 bg-white border border-[#DED9D0] p-2.5 sm:p-3 rounded-[2px] hover:border-[#101B38]/50 transition-all shadow-xs text-left"
+                >
+                  <div className="relative w-12 h-12 rounded-[2px] overflow-hidden flex-shrink-0 bg-gray-100">
+                    <Image
+                      src={secondaryPost.coverImage}
+                      alt={secondaryPost.title}
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
                   </div>
-                  <div className="text-[9px] font-medium uppercase tracking-[0.15em] text-[#666666]">
-                    BETTER LIVING
+                  <div className="pr-2">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#101B38]">
+                      TILES INSPIRE
+                    </div>
+                    <div className="text-[9px] font-medium uppercase tracking-[0.15em] text-[#666666]">
+                      BETTER LIVING
+                    </div>
                   </div>
-                </div>
-              </Link>
-            </div>
+                </Link>
+              </div>
+            )}
           </div>
         </Reveal>
 
