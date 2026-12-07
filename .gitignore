@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+dist/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment / secrets
+.env
+.env.*
+.env.production.example
+ TIMEX_DEPLOYMENT_COMMANDS.txt
+
+# Backups & scratch
+backups/
+scratch/
+server/data/store.backup_*
+.commandcode/
+
+
+# Large media served directly from the VPS (excluded from deploys as well)
+public/uploads/
+public/catalogue/
+public/catalogues/
+server/data/store.json
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Misc
+.vercel
+*.pem
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.rar
+*.gz
+.git_backup/
