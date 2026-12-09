@@ -343,11 +343,11 @@ export function Header() {
               <span>
                 Call:{" "}
                 <a
-                  href="tel:+912226122960"
+                  href="tel:+919022481760"
                   className="font-semibold text-[#000000] hover:text-[#C95745] transition-colors duration-200"
                   title="Click to call Timex Ceramic"
                 >
-                  +91 22 2612 2960
+                  +91 90224 81760
                 </a>
               </span>
             </div>

@@ -193,7 +193,60 @@ export function FeaturedCollectionsCarouselSection({
     };
   }, [initialProducts.length]);
 
-  // Featured collection cards: Combo Series, Lumina Series, Vestige Series
+  // Featured collection cards: Lumina Series, Lagoon Series, Combo Series
+  const luminaProd = products.find(
+    (p) =>
+      p.slug === "lumina-series" ||
+      p.id === "prod-1792413081668-ee740e" ||
+      String(p.name || "").toLowerCase() === "lumina series"
+  );
+
+  const luminaCard: FeaturedCard = {
+    id: luminaProd?.id || "prod-1792413081668-ee740e",
+    slug: "lumina-series",
+    name: luminaProd?.name || "Lumina Series",
+    size:
+      luminaProd?.size ||
+      (Array.isArray(luminaProd?.availableSizes) ? luminaProd.availableSizes[0] : "60mm x 246mm"),
+    kgPerBox: luminaProd?.kgPerBox || luminaProd?.kg_per_box || "7/8",
+    pcsPerBox: luminaProd?.pcsPerBox || luminaProd?.pcs_per_box || "34/30",
+    specs: luminaProd?.specs,
+    tagline:
+      DEFAULT_CATEGORY_TAGLINES["lumina-series"] ||
+      luminaProd?.description?.split("\n")[0]?.trim() ||
+      "Where light sculpts the wall.",
+    description: luminaProd?.description || "Where light sculpts the wall.",
+    image: "/uploads/products/LUMINA-RICHEN-RIVIA-RICHEN_result.webp",
+    link: "/product/lumina-series",
+  };
+
+  const lagoonProd = products.find(
+    (p) =>
+      p.slug === "lagoon-series" ||
+      p.id === "prod-1793184651786-81b255" ||
+      String(p.name || "").toLowerCase() === "lagoon series"
+  );
+
+  const lagoonCard: FeaturedCard = {
+    id: lagoonProd?.id || "prod-1793184651786-81b255",
+    slug: "lagoon-series",
+    name: lagoonProd?.name || "Lagoon Series",
+    size:
+      lagoonProd?.size ||
+      (Array.isArray(lagoonProd?.availableSizes) ? lagoonProd.availableSizes[0] : "150mm X 150mm"),
+    kgPerBox: lagoonProd?.kgPerBox || lagoonProd?.kg_per_box || "10",
+    pcsPerBox: lagoonProd?.pcsPerBox || lagoonProd?.pcs_per_box || "22",
+    specs: lagoonProd?.specs,
+    tagline:
+      lagoonProd?.description?.split("\n")[0]?.trim() ||
+      "Lagoon series exhibits significant shade variation, ideal for spaces desiring an aged, unique, or visually dynamic look, like feature walls or floors.",
+    description:
+      lagoonProd?.description ||
+      "Lagoon series exhibits significant shade variation, ideal for spaces desiring an aged, unique, or visually dynamic look, like feature walls or floors.",
+    image: "/uploads/products/Elegance-Deco-Brown-AMB.webp",
+    link: "/product/lagoon-series",
+  };
+
   const comboProd = products.find(
     (p) =>
       p.slug === "combo-series" ||
@@ -220,69 +273,11 @@ export function FeaturedCollectionsCarouselSection({
     link: "/product/combo-series",
   };
 
-  const luminaProd = products.find(
-    (p) =>
-      p.slug === "lumina-series" ||
-      p.id === "prod-1792413081668-ee740e" ||
-      String(p.name || "").toLowerCase() === "lumina series"
-  );
-
-  const luminaCard: FeaturedCard = {
-    id: luminaProd?.id || "prod-1792413081668-ee740e",
-    slug: "lumina-series",
-    name: luminaProd?.name || "Lumina Series",
-    size:
-      luminaProd?.size ||
-      (Array.isArray(luminaProd?.availableSizes) ? luminaProd.availableSizes[0] : "60mm x 246mm"),
-    kgPerBox: luminaProd?.kgPerBox || luminaProd?.kg_per_box || "7/8",
-    pcsPerBox: luminaProd?.pcsPerBox || luminaProd?.pcs_per_box || "34/30",
-    specs: luminaProd?.specs,
-    tagline:
-      DEFAULT_CATEGORY_TAGLINES["lumina-series"] ||
-      luminaProd?.description?.split("\n")[0]?.trim() ||
-      "Where light sculpts the wall.",
-    description: luminaProd?.description || "Where light sculpts the wall.",
-    image:
-      (Array.isArray(luminaProd?.images) && luminaProd?.images[0]) ||
-      luminaProd?.image ||
-      "/uploads/products/lumina-6174_result.webp",
-    link: "/product/lumina-series",
-  };
-
-  const vestigeProd = products.find(
-    (p) =>
-      p.slug === "vestige-series" ||
-      p.id === "prod-1792744711222-58fc97" ||
-      String(p.name || "").toLowerCase() === "vestige series"
-  );
-
-  const vestigeCard: FeaturedCard = {
-    id: vestigeProd?.id || "prod-1792744711222-58fc97",
-    slug: "vestige-series",
-    name: vestigeProd?.name || "Vestige Series",
-    size:
-      vestigeProd?.size ||
-      (Array.isArray(vestigeProd?.availableSizes) ? vestigeProd.availableSizes[0] : "55mm x 220mm"),
-    kgPerBox: vestigeProd?.kgPerBox || vestigeProd?.kg_per_box || "8",
-    pcsPerBox: vestigeProd?.pcsPerBox || vestigeProd?.pcs_per_box || "34",
-    specs: vestigeProd?.specs,
-    tagline:
-      DEFAULT_CATEGORY_TAGLINES["vestige-series"] ||
-      vestigeProd?.description?.split("\n")[0]?.trim() ||
-      "Where marble begins to soften.",
-    description: vestigeProd?.description || "Where marble begins to soften.",
-    image:
-      (Array.isArray(vestigeProd?.images) && vestigeProd?.images[0]) ||
-      vestigeProd?.image ||
-      "/uploads/products/Vestige-Brescia-AMB-2.webp",
-    link: "/product/vestige-series",
-  };
-
   const hasCatalogData = products.length > 0;
   const featuredCards: FeaturedCard[] = [
-    !hasCatalogData || comboProd ? comboCard : null,
     !hasCatalogData || luminaProd ? luminaCard : null,
-    !hasCatalogData || vestigeProd ? vestigeCard : null,
+    !hasCatalogData || lagoonProd ? lagoonCard : null,
+    !hasCatalogData || comboProd ? comboCard : null,
   ].filter((c): c is FeaturedCard => Boolean(c));
 
   return (

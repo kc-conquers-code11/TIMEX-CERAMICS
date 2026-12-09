@@ -43,7 +43,10 @@ export function ContactClient() {
     ),
   };
 
-  const phoneFaxItems: {
+  const WHATSAPP_URL =
+    "https://api.whatsapp.com/send/?phone=919022481760&text=Hello%21+I+found+Timex+Ceramic+through+your+website+and+I%27m+interested+in+your+premium+tile+collection.+Please+share+your+latest+catalogue%2C+pricing%2C+available+sizes%2C+finishes%2C+and+help+me+choose+the+right+tiles+for+my+project.+I+would+also+like+to+know+about+product+availability+and+delivery+timelines.";
+
+  const callWhatsappItems: {
     icon: React.ReactNode;
     title: string;
     detail: React.ReactNode;
@@ -52,11 +55,69 @@ export function ContactClient() {
       icon: <Phone className="w-4 h-4 text-[#C95745]" />,
       title: "Call",
       detail: (
+        <>
+          <a
+            href="tel:+912226122960"
+            className="hover:text-[#C95745] transition-colors whitespace-nowrap"
+          >
+            +91 - 22 - 2612 2960
+          </a>
+          <br />
+          <a
+            href="tel:+919022481760"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-[#C95745] transition-colors whitespace-nowrap"
+          >
+            +91 90224 81760
+          </a>
+        </>
+      ),
+    },
+    {
+      icon: (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="w-4 h-4 text-[#C95745]"
+          aria-hidden="true"
+        >
+          <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9l-5.05.9" />
+          <path d="M9 10a.5.5 0 0 0 1 0v-1a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
+        </svg>
+      ),
+      title: "WhatsApp",
+      detail: (
         <a
-          href="tel:+912226122960"
+          href={WHATSAPP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
           className="hover:text-[#C95745] transition-colors whitespace-nowrap"
         >
-          +91 - 22 - 2612 2960
+          +91 90224 81760
+        </a>
+      ),
+    },
+  ];
+
+  const emailFaxItems: {
+    icon: React.ReactNode;
+    title: string;
+    detail: React.ReactNode;
+  }[] = [
+    {
+      icon: <Mail className="w-4 h-4 text-[#C95745]" />,
+      title: "Email",
+      detail: (
+        <a
+          href="mailto:info@timexceramic.com"
+          className="hover:text-[#C95745] transition-colors"
+        >
+          info@timexceramic.com
         </a>
       ),
     },
@@ -72,19 +133,6 @@ export function ContactClient() {
       ),
     },
   ];
-
-  const emailInfo = {
-    icon: <Mail className="w-4 h-4 text-[#C95745]" />,
-    title: "Email",
-    detail: (
-      <a
-        href="mailto:info@timexceramic.com"
-        className="hover:text-[#C95745] transition-colors"
-      >
-        info@timexceramic.com
-      </a>
-    ),
-  };
 
   const renderContactItem = (
     info: { icon: React.ReactNode; title: string; detail: React.ReactNode },
@@ -212,10 +260,12 @@ export function ContactClient() {
             <Card className="p-4 bg-[#FCFBF8] border border-[#DED9D0] rounded-[2px] shadow-xs hover:border-[#101B38]/30 transition-all">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-0">
                 <div className="flex flex-col gap-4 sm:pr-6">
-                  {phoneFaxItems.map((item) => renderContactItem(item))}
+                  {callWhatsappItems.map((item) => renderContactItem(item))}
                 </div>
-                <div className="border-t border-[#DED9D0] pt-4 sm:border-t-0 sm:pt-0 sm:border-l sm:pl-6 flex flex-col justify-start">
-                  {renderContactItem(emailInfo)}
+                <div className="border-t border-[#DED9D0] pt-4 sm:border-t-0 sm:pt-0 sm:border-l sm:pl-6 flex flex-col gap-4 justify-start">
+                  {emailFaxItems.map((item) =>
+                    renderContactItem(item, item.title === "Fax" ? "lg:mt-[20px]" : "")
+                  )}
                 </div>
               </div>
             </Card>

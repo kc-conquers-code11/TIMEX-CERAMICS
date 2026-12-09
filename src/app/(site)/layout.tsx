@@ -4,6 +4,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { EnquiryDrawer } from "@/components/enquiry/EnquiryDrawer";
 import { ExploreTilesMegaMenuSection } from "@/components/home/ExploreTilesMegaMenuSection";
+import { StickyVerticalCta } from "@/components/home/StickyVerticalCta";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { isPublicPageDraftOrTrashed } from "@/services/pagesServer";
 
@@ -26,6 +27,7 @@ export default async function SiteLayout({
       <ExploreTilesMegaMenuSection />
       <Footer />
       <EnquiryDrawer />
+      <StickyVerticalCta />
       <MobileBottomNav />
     </div>
   );

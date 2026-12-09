@@ -80,11 +80,11 @@ export function StickyVerticalCta() {
   };
 
   const handleWhatsApp = () => {
-    window.open("https://api.whatsapp.com/send/?phone=919323777787&text=Hello%21+I+found+Timex+Ceramic+through+your+website+and+I%27m+interested+in+your+premium+tile+collection.+Please+share+your+latest+catalogue%2C+pricing%2C+available+sizes%2C+finishes%2C+and+help+me+choose+the+right+tiles+for+my+project.+I+would+also+like+to+know+about+product+availability+and+delivery+timelines.&type=phone_number&app_absent=0", "_blank");
+    window.open("https://api.whatsapp.com/send/?phone=919022481760&text=Hello%21+I+found+Timex+Ceramic+through+your+website+and+I%27m+interested+in+your+premium+tile+collection.+Please+share+your+latest+catalogue%2C+pricing%2C+available+sizes%2C+finishes%2C+and+help+me+choose+the+right+tiles+for+my+project.+I+would+also+like+to+know+about+product+availability+and+delivery+timelines.&type=phone_number&app_absent=0", "_blank");
   };
 
   const handleDownloadCatalogue = () => {
-    window.open("/catalogue/harlem-series.pdf", "_blank");
+    window.open("/downloads", "_blank");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -183,7 +183,7 @@ export function StickyVerticalCta() {
           aria-label={isOpen ? "Close Quick Actions" : "Open Quick Actions"}
           aria-expanded={isOpen}
           title={isOpen ? "Close Quick Actions" : "Open Quick Actions"}
-          className="w-7 sm:w-8 h-14 sm:h-16 bg-[#F7F5F0] hover:bg-[#EDEAE4] text-[#101B38] hover:text-[#C95745] rounded-l-[4px] shadow-2xl border-l border-t border-b border-[#DED9D0] flex items-center justify-center transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C95745] group shrink-0"
+          className="w-7 sm:w-8 h-14 sm:h-16 bg-[#e7e7ff] hover:bg-[#EDEAE4] text-[#101B38] hover:text-[#C95745] rounded-l-[4px] shadow-2xl border-l border-t border-b border-[#DED9D0] flex items-center justify-center transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C95745] group shrink-0"
         >
           {isOpen ? (
             <ChevronRight className="w-4 h-4 text-[#101B38] group-hover:text-[#C95745] group-hover:translate-x-0.5 transition-all" />
