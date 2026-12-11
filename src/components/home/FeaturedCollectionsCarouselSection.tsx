@@ -56,6 +56,7 @@ function buildFeaturedProductCard(
     category: string;
     finish: string;
     image: string;
+    tagline?: string;
   }
 ): FeaturedCard {
   const rawFinish = prod?.finish?.trim();
@@ -86,10 +87,15 @@ function buildFeaturedProductCard(
       prod?.pcsPerBox || prod?.pcs_per_box || prod?.packingDetails || defaults.pcsPerBox,
     specs: prod?.specs,
     tagline:
+      defaults.tagline ||
       prod?.description?.split("\n")[0]?.trim() ||
       prod?.short_description?.trim() ||
       fallbackSummary,
-    description: prod?.description || prod?.short_description || fallbackSummary,
+    description:
+      defaults.tagline ||
+      prod?.description ||
+      prod?.short_description ||
+      fallbackSummary,
     image: defaults.image,
     link: `/product/${slug}`,
   };
@@ -111,7 +117,9 @@ interface FeaturedCard {
 
 const DEFAULT_CATEGORY_TAGLINES: Record<string, string> = {
   brick: "Urban textures for timeless charm.",
-  "lumina-series": "Where light sculpts the wall.",
+  "lumina-series": "Refined Details. Radiant Spaces.",
+  "elegance-series": "Heritage Meets Modern Design.",
+  glamour: "Patterns That Make a Statement.",
   "vestige-series": "Where marble begins to soften.",
   marble: "Luxury that never goes out of style.",
   hexagon: "Geometric beauty in every detail.",
@@ -300,8 +308,8 @@ export function FeaturedCollectionsCarouselSection({
     tagline:
       DEFAULT_CATEGORY_TAGLINES["lumina-series"] ||
       luminaProd?.description?.split("\n")[0]?.trim() ||
-      "Where light sculpts the wall.",
-    description: luminaProd?.description || "Where light sculpts the wall.",
+      "Refined Details. Radiant Spaces.",
+    description: luminaProd?.description || "Refined Details. Radiant Spaces.",
     image: "/uploads/products/LUMINA-RICHEN-RIVIA-RICHEN_result.webp",
     link: "/product/lumina-series",
   };
@@ -323,6 +331,7 @@ export function FeaturedCollectionsCarouselSection({
     category: "Moroccan Tiles",
     finish: "Matt",
     image: "/uploads/products/Elegance-Deco-Brown-AMB.webp",
+    tagline: DEFAULT_CATEGORY_TAGLINES["elegance-series"],
   });
 
   const glamourProd = findFeaturedProduct(
@@ -342,6 +351,7 @@ export function FeaturedCollectionsCarouselSection({
     category: "Moroccan",
     finish: "Matt",
     image: "https://www.timexceramic.com/uploads/products/Glamour-Green-AMB-200x200.webp",
+    tagline: DEFAULT_CATEGORY_TAGLINES.glamour,
   });
 
   const hasCatalogData = products.length > 0;
