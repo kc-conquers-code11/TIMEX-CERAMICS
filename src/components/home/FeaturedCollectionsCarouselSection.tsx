@@ -6,7 +6,94 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/animations/Reveal";
 import { STANDARD_PRODUCT_CATEGORIES, CategoryItem } from "@/services/categories";
-import { CollectionHoverOverlay, resolveCollectionSpecs } from "./CollectionHoverOverlay";
+import { CollectionHoverOverlay, CollectionSpecs, resolveCollectionSpecs } from "./CollectionHoverOverlay";
+
+interface ProductLike {
+  id?: string;
+  slug?: string;
+  name?: string;
+  size?: string;
+  availableSizes?: string[];
+  kgPerBox?: string | number;
+  kg_per_box?: string | number;
+  weight?: string | number;
+  pcsPerBox?: string | number;
+  pcs_per_box?: string | number;
+  packingDetails?: string | number;
+  specs?: CollectionSpecs;
+  description?: string;
+  short_description?: string;
+  category_name?: string;
+  category?: string;
+  finish?: string;
+}
+
+function findFeaturedProduct(
+  products: ProductLike[],
+  slug: string,
+  id: string,
+  name: string
+): ProductLike | undefined {
+  const targetSlug = slug.toLowerCase();
+  const targetName = name.toLowerCase();
+  return products.find(
+    (p) =>
+      String(p.slug || "").trim().toLowerCase() === targetSlug ||
+      p.id === id ||
+      String(p.name || "").trim().toLowerCase() === targetName
+  );
+}
+
+function buildFeaturedProductCard(
+  prod: ProductLike | undefined,
+  defaults: {
+    id: string;
+    slug: string;
+    name: string;
+    size: string;
+    kgPerBox: string;
+    pcsPerBox: string;
+    category: string;
+    finish: string;
+    image: string;
+  }
+): FeaturedCard {
+  const rawFinish = prod?.finish?.trim();
+  const finish =
+    rawFinish && rawFinish.toLowerCase() === "matte"
+      ? "Matt"
+      : rawFinish || defaults.finish;
+  const fallbackSummary = [
+    prod?.category_name || prod?.category || defaults.category,
+    finish,
+  ]
+    .filter(Boolean)
+    .join(" • ");
+
+  const slug = prod?.slug || defaults.slug;
+
+  return {
+    id: prod?.id || defaults.id,
+    slug,
+    name: prod?.name || defaults.name,
+    size:
+      prod?.size ||
+      (Array.isArray(prod?.availableSizes) && prod.availableSizes.length > 0
+        ? prod.availableSizes[0]
+        : defaults.size),
+    kgPerBox: prod?.kgPerBox || prod?.kg_per_box || prod?.weight || defaults.kgPerBox,
+    pcsPerBox:
+      prod?.pcsPerBox || prod?.pcs_per_box || prod?.packingDetails || defaults.pcsPerBox,
+    specs: prod?.specs,
+    tagline:
+      prod?.description?.split("\n")[0]?.trim() ||
+      prod?.short_description?.trim() ||
+      fallbackSummary,
+    description: prod?.description || prod?.short_description || fallbackSummary,
+    image: defaults.image,
+    link: `/product/${slug}`,
+  };
+}
 
 interface FeaturedCard {
   id: string;
@@ -23,7 +110,6 @@ interface FeaturedCard {
 }
 
 const DEFAULT_CATEGORY_TAGLINES: Record<string, string> = {
-  "combo-series": "Striking patterns tailored for modern spaces.",
   brick: "Urban textures for timeless charm.",
   "lumina-series": "Where light sculpts the wall.",
   "vestige-series": "Where marble begins to soften.",
@@ -193,7 +279,7 @@ export function FeaturedCollectionsCarouselSection({
     };
   }, [initialProducts.length]);
 
-  // Featured collection cards: Lumina Series, Lagoon Series, Combo Series
+  // Featured collection cards: Lumina Series, Elegance Series, Glamour
   const luminaProd = products.find(
     (p) =>
       p.slug === "lumina-series" ||
@@ -220,64 +306,49 @@ export function FeaturedCollectionsCarouselSection({
     link: "/product/lumina-series",
   };
 
-  const lagoonProd = products.find(
-    (p) =>
-      p.slug === "lagoon-series" ||
-      p.id === "prod-1793184651786-81b255" ||
-      String(p.name || "").toLowerCase() === "lagoon series"
+  const eleganceProd = findFeaturedProduct(
+    products,
+    "elegance-series",
+    "prod-1791625849716-f76c5c",
+    "Elegance Series"
   );
 
-  const lagoonCard: FeaturedCard = {
-    id: lagoonProd?.id || "prod-1793184651786-81b255",
-    slug: "lagoon-series",
-    name: lagoonProd?.name || "Lagoon Series",
-    size:
-      lagoonProd?.size ||
-      (Array.isArray(lagoonProd?.availableSizes) ? lagoonProd.availableSizes[0] : "150mm X 150mm"),
-    kgPerBox: lagoonProd?.kgPerBox || lagoonProd?.kg_per_box || "10",
-    pcsPerBox: lagoonProd?.pcsPerBox || lagoonProd?.pcs_per_box || "22",
-    specs: lagoonProd?.specs,
-    tagline:
-      lagoonProd?.description?.split("\n")[0]?.trim() ||
-      "Lagoon series exhibits significant shade variation, ideal for spaces desiring an aged, unique, or visually dynamic look, like feature walls or floors.",
-    description:
-      lagoonProd?.description ||
-      "Lagoon series exhibits significant shade variation, ideal for spaces desiring an aged, unique, or visually dynamic look, like feature walls or floors.",
+  const eleganceCard = buildFeaturedProductCard(eleganceProd, {
+    id: "prod-1791625849716-f76c5c",
+    slug: "elegance-series",
+    name: "Elegance Series",
+    size: "200mm x 200mm",
+    kgPerBox: "19",
+    pcsPerBox: "25",
+    category: "Moroccan Tiles",
+    finish: "Matt",
     image: "/uploads/products/Elegance-Deco-Brown-AMB.webp",
-    link: "/product/lagoon-series",
-  };
+  });
 
-  const comboProd = products.find(
-    (p) =>
-      p.slug === "combo-series" ||
-      p.id === "prod-1793691029424-d048fc" ||
-      String(p.name || "").toLowerCase() === "combo series"
+  const glamourProd = findFeaturedProduct(
+    products,
+    "glamour",
+    "prod-1796800310501-4c6985",
+    "Glamour"
   );
 
-  const comboCard: FeaturedCard = {
-    id: comboProd?.id || "prod-1793691029424-d048fc",
-    slug: "combo-series",
-    name: comboProd?.name || "Combo Series",
-    size:
-      comboProd?.size ||
-      (Array.isArray(comboProd?.availableSizes) ? comboProd.availableSizes[0] : "240mm x 740mm"),
-    kgPerBox: comboProd?.kgPerBox || comboProd?.kg_per_box || "20",
-    pcsPerBox: comboProd?.pcsPerBox || comboProd?.pcs_per_box || "7",
-    specs: comboProd?.specs,
-    tagline: "Striking patterns tailored for modern spaces.",
-    description: "Striking patterns tailored for modern spaces.",
-    image:
-      (Array.isArray(comboProd?.images) && comboProd?.images[0]) ||
-      comboProd?.image ||
-      "/uploads/products/Combo-Burdeos-AMB.webp",
-    link: "/product/combo-series",
-  };
+  const glamourCard = buildFeaturedProductCard(glamourProd, {
+    id: "prod-1796800310501-4c6985",
+    slug: "glamour",
+    name: "Glamour",
+    size: "200mm X 200mm",
+    kgPerBox: "19",
+    pcsPerBox: "25",
+    category: "Moroccan",
+    finish: "Matt",
+    image: "https://www.timexceramic.com/uploads/products/Glamour-Green-AMB-200x200.webp",
+  });
 
   const hasCatalogData = products.length > 0;
   const featuredCards: FeaturedCard[] = [
     !hasCatalogData || luminaProd ? luminaCard : null,
-    !hasCatalogData || lagoonProd ? lagoonCard : null,
-    !hasCatalogData || comboProd ? comboCard : null,
+    !hasCatalogData || eleganceProd ? eleganceCard : null,
+    !hasCatalogData || glamourProd ? glamourCard : null,
   ].filter((c): c is FeaturedCard => Boolean(c));
 
   return (

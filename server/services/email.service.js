@@ -20,7 +20,7 @@ function getFromEmail() {
 
 const TIMEX_PUBLIC_EMAIL = "info@timexceramic.com";
 const TIMEX_PHONE = "+91 22 2612 2960";
-const TIMEX_WHATSAPP = "+91 90224 81760";
+const TIMEX_WHATSAPP = "+91 93237 77787";
 const TIMEX_WEBSITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.timexceramic.com";
 
 /**
