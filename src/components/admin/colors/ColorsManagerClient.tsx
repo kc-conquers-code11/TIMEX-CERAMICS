@@ -458,10 +458,10 @@ export function ColorsManagerClient() {
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-1.5">
                           <span className="font-mono text-[11px] text-gray-300 bg-white/5 px-2 py-0.5 rounded border border-white/10">
-                            /{color.slug}-color
+                            /{color.slug}-color-tiles
                           </span>
                           <Link
-                            href={`/${color.slug}-color`}
+                            href={`/${color.slug}-color-tiles`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-gray-400 hover:text-[#c5a880] transition-colors p-1"
@@ -606,11 +606,11 @@ export function ColorsManagerClient() {
                     className="flex-1 bg-[#111827] border border-x-0 border-white/10 px-3 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#c5a880]"
                   />
                   <span className="bg-[#111827] border border-l-0 border-white/10 rounded-r-xl px-3 py-2.5 text-xs text-gray-500 font-mono">
-                    -color
+                    -color-tiles
                   </span>
                 </div>
                 <p className="text-[10px] text-gray-400 mt-1">
-                  Frontend collection URL will be: <code className="text-[#c5a880]">/{formSlug || "slug"}-color</code> and <code className="text-[#c5a880]">/color/{formSlug || "slug"}</code>
+                  Frontend collection URL will be: <code className="text-[#c5a880]">/{formSlug || "slug"}-color-tiles</code>
                 </p>
               </div>
 

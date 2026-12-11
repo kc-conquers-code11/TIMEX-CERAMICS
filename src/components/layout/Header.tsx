@@ -49,7 +49,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: "Collections", href: "/collections", type: "collections" },
   { name: "By Uses", href: "/wall-tiles", type: "uses" },
   { name: "By Space", href: "/spaces", type: "space" },
-  { name: "By Color", href: "/beige-color", type: "color" },
+  { name: "By Color", href: "/beige-color-tiles", type: "color" },
   { name: "Inspiration", href: "/inspiration", type: "link" },
   { name: "About Us", href: "/about", type: "link" },
   { name: "Contact", href: "/contact", type: "link" },
@@ -253,7 +253,7 @@ export function Header() {
         pathname === "/exterior-tiles"
       );
     }
-    if (href === "/beige-color" || href.endsWith("-color")) return pathname.endsWith("-color") || pathname.startsWith("/color/");
+    if (href === "/beige-color-tiles" || href.endsWith("-color-tiles") || href.endsWith("-color")) return pathname.endsWith("-color-tiles") || pathname.endsWith("-color") || pathname.startsWith("/color/");
     return pathname.startsWith(href);
   };
 
@@ -276,8 +276,8 @@ export function Header() {
         if (mounted && data.success && Array.isArray(data.colors) && data.colors.length > 0) {
           const mapped: FilterItem[] = data.colors.map((c: any) => ({
             name: c.name,
-            href: `/${c.slug}-color`,
-            slug: `${c.slug}-color`,
+            href: `/${String(c.slug || "").replace(/-color(?:-tiles)?$/, "")}-color-tiles`,
+            slug: `${String(c.slug || "").replace(/-color(?:-tiles)?$/, "")}-color-tiles`,
             filterKey: "color",
             filterValue: c.name,
           }));

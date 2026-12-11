@@ -63,13 +63,32 @@ async function fetchDynamicTaxonomies(): Promise<NavigationFilterGroup[] | null>
           dynamicSections = {};
           for (const [secKey, list] of Object.entries(navData.sections)) {
             if (!Array.isArray(list)) continue;
-            dynamicSections[secKey] = (list as any[]).map((item) => ({
-              name: item.name,
-              href: item.href,
-              slug: item.slug,
-              filterKey: item.filterKey,
-              filterValue: item.filterValue,
-            }));
+            dynamicSections[secKey] = (list as any[]).map((item) => {
+              let slug = String(item.slug || "").trim();
+              let href = String(item.href || "").trim();
+              if (secKey === "finish" || secKey === "shape" || secKey === "color") {
+                const lowerSlug = slug.toLowerCase();
+                const targetSuffix = `-${secKey}-tiles`;
+                const legacySuffix = `-${secKey}`;
+                if (lowerSlug.endsWith(targetSuffix)) {
+                  slug = lowerSlug;
+                } else if (lowerSlug.endsWith(legacySuffix)) {
+                  slug = `${lowerSlug}-tiles`;
+                } else if (lowerSlug) {
+                  slug = `${lowerSlug}${targetSuffix}`;
+                }
+                if (slug) {
+                  href = `/${slug}`;
+                }
+              }
+              return {
+                name: item.name,
+                href,
+                slug,
+                filterKey: item.filterKey,
+                filterValue: item.filterValue,
+              };
+            });
           }
         }
       }

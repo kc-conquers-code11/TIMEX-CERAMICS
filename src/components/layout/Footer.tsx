@@ -303,8 +303,8 @@ export function Footer() {
             &copy; {currentYear} Timex Ceramic. All Rights Reserved.
           </div>
           <div className="flex items-center space-x-3 sm:space-x-4">
-            <Link href="/disclaimer" className="hover:text-[#C95745] transition-colors">
-              Disclaimer
+            <Link href="/privacy-policy" className="hover:text-[#C95745] transition-colors">
+              Privacy Policy
             </Link>
             <span className="text-white/20">|</span>
             <Link href="/sitemap" className="hover:text-[#C95745] transition-colors">

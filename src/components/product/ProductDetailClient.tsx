@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -66,6 +66,167 @@ import { isValidSpec } from "@/utils/productSpecs";
 import { resolveProductCollection, getCleanCollectionName } from "@/utils/productCollection";
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl, getYouTubeEmbedUrl } from "@/utils/youtube";
 import { TileOfSpainBadge } from "./TileOfSpainBadge";
+
+interface CombinationMappingItem {
+  size?: string;
+  color?: string;
+  image?: string;
+  imageUrl?: string;
+  assignedProductImage?: string;
+}
+
+function normalizeSizeKey(val?: string): string {
+  return String(val || "").replace(/\s+/g, "").toLowerCase().trim();
+}
+
+function normalizeColorAlias(val?: string): string {
+  const lower = String(val || "").trim().toLowerCase();
+  if (lower === "colorful") return "colourful";
+  if (lower === "gray") return "grey";
+  if (lower === "beigh") return "beige";
+  return lower;
+}
+
+function normalizeImageUrlKey(url?: string): string {
+  let str = String(url || "").trim();
+  if (!str) return "";
+  if (/^https?:\/\//i.test(str)) {
+    try {
+      str = new URL(str).pathname;
+    } catch {
+      // Keep raw URL if parsing fails
+    }
+  }
+  return str.split("?")[0].toLowerCase();
+}
+
+function extractImageUrlList(val: unknown): string[] {
+  if (typeof val === "string" && val.trim()) {
+    return [val.trim()];
+  }
+  if (Array.isArray(val)) {
+    return val
+      .filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+      .map((item) => item.trim());
+  }
+  return [];
+}
+
+function parseVariantRecord<T>(candidates: unknown[], fallback: T): T {
+  for (const candidate of candidates) {
+    if (candidate === undefined || candidate === null) continue;
+    let parsed = candidate;
+    if (typeof parsed === "string") {
+      try {
+        parsed = JSON.parse(parsed);
+      } catch {
+        continue;
+      }
+    }
+    if (Array.isArray(fallback)) {
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed as T;
+    } else if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && Object.keys(parsed).length > 0) {
+      return parsed as T;
+    }
+  }
+  return fallback;
+}
+
+function matchAvailableSize(rawSize: string | undefined, availableSizes: string[]): string | null {
+  if (!rawSize || availableSizes.length === 0) return null;
+  const target = normalizeSizeKey(rawSize);
+  if (!target) return null;
+  return availableSizes.find((s) => normalizeSizeKey(s) === target) || null;
+}
+
+function matchAvailableColor(rawColor: string | undefined, availableColors: string[]): string | null {
+  if (!rawColor || availableColors.length === 0) return null;
+  const targetAlias = normalizeColorAlias(rawColor);
+  if (!targetAlias) return null;
+
+  const exact = availableColors.find((c) => normalizeColorAlias(c) === targetAlias);
+  if (exact) return exact;
+
+  // Handle descriptive suffixes such as "White/Blue (Annapolis)" or "Colorful (DR)"
+  const base = String(rawColor).replace(/\([^)]*\)/g, "").trim();
+  if (base) {
+    const baseAlias = normalizeColorAlias(base);
+    const baseMatch = availableColors.find((c) => normalizeColorAlias(c) === baseAlias);
+    if (baseMatch) return baseMatch;
+
+    const parts = base.split(/[/,&]+/).map((part) => part.trim()).filter(Boolean);
+    for (const part of parts) {
+      const partAlias = normalizeColorAlias(part);
+      const partMatch = availableColors.find((c) => normalizeColorAlias(c) === partAlias);
+      if (partMatch) return partMatch;
+    }
+  }
+
+  return null;
+}
+
+function findFilenameSize(imgUrl: string, availableSizes: string[]): string | null {
+  if (!imgUrl || availableSizes.length === 0) return null;
+  const filename = (imgUrl.split("?")[0].split("/").pop() || "").toLowerCase();
+  if (!filename) return null;
+
+  for (const sz of availableSizes) {
+    const dimsMatch = sz.match(/(\d+)\s*(?:mm|cm)?\s*[xX×]\s*(\d+)/);
+    if (dimsMatch) {
+      const [, a, b] = dimsMatch;
+      const forwardRegex = new RegExp(`(^|[^0-9])${a}\\s*[-_]?\\s*[xX×]\\s*[-_]?\\s*${b}(?:mm|cm)?([^0-9]|$)`, "i");
+      const swappedRegex = new RegExp(`(^|[^0-9])${b}\\s*[-_]?\\s*[xX×]\\s*[-_]?\\s*${a}(?:mm|cm)?([^0-9]|$)`, "i");
+      if (forwardRegex.test(filename) || swappedRegex.test(filename)) {
+        return sz;
+      }
+    }
+  }
+
+  return null;
+}
+
+function findFilenameColor(imgUrl: string, availableColors: string[]): string | null {
+  if (!imgUrl || availableColors.length === 0) return null;
+  const filename = (imgUrl.split("?")[0].split("/").pop() || "").toLowerCase();
+  if (!filename) return null;
+
+  const esc = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const hasBoundedToken = (token: string) => {
+    const clean = token.trim().toLowerCase();
+    if (!clean) return false;
+    return new RegExp(`(^|[^a-z0-9])${esc(clean)}([^a-z0-9]|$)`, "i").test(filename);
+  };
+
+  for (const color of availableColors) {
+    const cLower = color.toLowerCase();
+    const alias = normalizeColorAlias(color);
+    const candidates = [
+      cLower,
+      alias,
+      cLower.replace(/\s*\/\s*/g, "-"),
+      cLower.replace(/\s*\/\s*/g, "_"),
+    ];
+    if (candidates.some((cand) => hasBoundedToken(cand))) {
+      return color;
+    }
+  }
+
+  for (const color of availableColors) {
+    const parts = color.toLowerCase().split(/[/,]+/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 1 && parts.every((part) => hasBoundedToken(part))) {
+      return color;
+    }
+  }
+
+  for (const color of availableColors) {
+    const parts = color.toLowerCase().split(/[/,]+/).map((s) => s.trim()).filter((p) => p.length >= 3);
+    if (parts.some((part) => hasBoundedToken(part))) {
+      return color;
+    }
+  }
+
+  return null;
+}
 
 export type GalleryItem =
   | {
@@ -459,412 +620,509 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     return items;
   }, [productImages, youtubeVideoId, product?.videoPosition, product?.video_position]);
 
-  const [activeItemIndex, setActiveItemIndex] = useState(0);
   const [isPlayingVideo, setIsPlayingVideo] = useState(false);
-  const [activeImg, setActiveImg] = useState(productImages[0] || "");
   const [zoomModalOpen, setZoomModalOpen] = useState(false);
   const thumbnailScrollRef = useRef<HTMLDivElement>(null);
   const carouselScrollRef = useRef<HTMLDivElement>(null);
 
-  const activeItem: GalleryItem = galleryItems[activeItemIndex] || galleryItems[0] || {
+  // Size selection - strictly sourced from product.availableSizes saved in Admin
+  const availableSizes = useMemo(() => {
+    const rawSizes = Array.isArray(product.availableSizes) ? product.availableSizes : [];
+    return rawSizes.filter((s: string) => isValidSpec(s));
+  }, [product.availableSizes]);
+
+  // Colour selection - strictly sourced from product.availableColors saved in Admin
+  const availableColors = useMemo(() => {
+    if (!Array.isArray(product.availableColors)) return [];
+    return product.availableColors
+      .map((c: unknown) => String(c).trim())
+      .filter((c: string) => isValidSpec(c));
+  }, [product.availableColors]);
+
+  const combinationMappings = useMemo(
+    () =>
+      parseVariantRecord<CombinationMappingItem[]>(
+        [
+          product.combinationProductMappings,
+          product.combination_product_mappings,
+          product.combination_mappings_json,
+        ],
+        []
+      ),
+    [
+      product.combinationProductMappings,
+      product.combination_product_mappings,
+      product.combination_mappings_json,
+    ]
+  );
+
+  const combinationImages = useMemo(
+    () =>
+      parseVariantRecord<Record<string, string>>(
+        [
+          product.combinationImages,
+          product.combination_images,
+          product.combination_images_json,
+        ],
+        {}
+      ),
+    [
+      product.combinationImages,
+      product.combination_images,
+      product.combination_images_json,
+    ]
+  );
+
+  const sizeImages = useMemo(
+    () =>
+      parseVariantRecord<Record<string, string | string[]>>(
+        [product.sizeImages, product.size_images, product.size_images_json],
+        {}
+      ),
+    [product.sizeImages, product.size_images, product.size_images_json]
+  );
+
+  const colorImages = useMemo(
+    () =>
+      parseVariantRecord<Record<string, string | string[]>>(
+        [product.colorImages, product.color_images, product.color_images_json],
+        {}
+      ),
+    [product.colorImages, product.color_images, product.color_images_json]
+  );
+
+  const urlsMatch = useCallback((a?: string, b?: string): boolean => {
+    if (!a || !b) return false;
+    const rawA = normalizeImageUrlKey(a);
+    const rawB = normalizeImageUrlKey(b);
+    if (rawA && rawB && rawA === rawB) return true;
+    const resA = normalizeImageUrlKey(resolveProductImage(a, product.categoryId, 0));
+    const resB = normalizeImageUrlKey(resolveProductImage(b, product.categoryId, 0));
+    return Boolean(resA && resB && resA === resB);
+  }, [product.categoryId]);
+
+  // Resolve the canonical (size, color) variant associated with any gallery image URL
+  const findVariantForImage = useCallback((
+    imgUrl: string,
+    preferredSize?: string,
+    preferredColor?: string
+  ): { size: string | null; color: string | null } => {
+    if (!imgUrl) return { size: null, color: null };
+
+    let matchedSize: string | null = null;
+    let matchedColor: string | null = null;
+
+    // 1. Check explicit Size + Colour mappings (combinationProductMappings)
+    const mappingHits: Array<{ size: string | null; color: string | null }> = [];
+    for (const m of combinationMappings) {
+      const mUrl = m?.image || m?.imageUrl || m?.assignedProductImage;
+      if (!mUrl || !urlsMatch(mUrl, imgUrl)) continue;
+      const ms = matchAvailableSize(m.size, availableSizes);
+      const mc = matchAvailableColor(m.color, availableColors);
+      if (ms || mc) {
+        mappingHits.push({ size: ms, color: mc });
+      }
+    }
+    if (mappingHits.length > 0) {
+      const preferredHit =
+        mappingHits.find(
+          (h) =>
+            (!preferredSize || !h.size || normalizeSizeKey(h.size) === normalizeSizeKey(preferredSize)) &&
+            (!preferredColor || !h.color || normalizeColorAlias(h.color) === normalizeColorAlias(preferredColor))
+        ) || mappingHits[0];
+      matchedSize = preferredHit.size;
+      matchedColor = preferredHit.color;
+    }
+
+    // 2. Check combinationImages dictionary ("${size}_${color}")
+    if (!matchedSize && !matchedColor) {
+      const dictHits: Array<{ size: string | null; color: string | null }> = [];
+      for (const [k, mappedUrl] of Object.entries(combinationImages)) {
+        if (!mappedUrl || !urlsMatch(mappedUrl, imgUrl)) continue;
+        const parts = k.split("_");
+        if (parts.length >= 2) {
+          const rawS = parts.slice(0, parts.length - 1).join("_");
+          const rawC = parts[parts.length - 1];
+          const ms = matchAvailableSize(rawS, availableSizes);
+          const mc = matchAvailableColor(rawC, availableColors);
+          if (ms || mc) {
+            dictHits.push({ size: ms, color: mc });
+          }
+        }
+      }
+      if (dictHits.length > 0) {
+        const preferredHit =
+          dictHits.find(
+            (h) =>
+              (!preferredSize || !h.size || normalizeSizeKey(h.size) === normalizeSizeKey(preferredSize)) &&
+              (!preferredColor || !h.color || normalizeColorAlias(h.color) === normalizeColorAlias(preferredColor))
+          ) || dictHits[0];
+        matchedSize = preferredHit.size;
+        matchedColor = preferredHit.color;
+      }
+    }
+
+    // 3. Check sizeImages mapping
+    if (!matchedSize) {
+      for (const [rawSize, mappedVal] of Object.entries(sizeImages)) {
+        const list = extractImageUrlList(mappedVal);
+        if (list.some((u) => urlsMatch(u, imgUrl))) {
+          const ms = matchAvailableSize(rawSize, availableSizes);
+          if (ms) {
+            matchedSize = ms;
+            break;
+          }
+        }
+      }
+    }
+
+    // 4. Check colorImages mapping (exact canonical color keys first, then base/alias keys)
+    if (!matchedColor) {
+      const exactHits: string[] = [];
+      const fallbackHits: string[] = [];
+      for (const [rawColor, mappedVal] of Object.entries(colorImages)) {
+        const list = extractImageUrlList(mappedVal);
+        if (!list.some((u) => urlsMatch(u, imgUrl))) continue;
+        const exact = availableColors.find(
+          (c: string) => normalizeColorAlias(c) === normalizeColorAlias(rawColor)
+        );
+        if (exact) {
+          exactHits.push(exact);
+        } else {
+          const fb = matchAvailableColor(rawColor, availableColors);
+          if (fb) fallbackHits.push(fb);
+        }
+      }
+      if (exactHits.length > 0) {
+        matchedColor =
+          (preferredColor && exactHits.find((c) => normalizeColorAlias(c) === normalizeColorAlias(preferredColor))) ||
+          exactHits[0];
+      } else if (fallbackHits.length > 0) {
+        matchedColor =
+          (preferredColor && fallbackHits.find((c) => normalizeColorAlias(c) === normalizeColorAlias(preferredColor))) ||
+          fallbackHits[0];
+      }
+    }
+
+    // 5. Filename fallbacks for dimensions and color tokens
+    if (!matchedSize) {
+      matchedSize = findFilenameSize(imgUrl, availableSizes);
+    }
+    if (!matchedColor) {
+      matchedColor = findFilenameColor(imgUrl, availableColors);
+    }
+
+    return { size: matchedSize, color: matchedColor };
+  }, [availableSizes, availableColors, combinationMappings, combinationImages, sizeImages, colorImages, urlsMatch]);
+
+  // Helper to find exact photo mapped for a (size, colour) combination
+  const findCombinationImage = useCallback((sizeVal: string, colorVal: string): string | null => {
+    if (!sizeVal || !colorVal) return null;
+
+    const targetS = normalizeSizeKey(sizeVal);
+    const targetC = normalizeColorAlias(colorVal);
+
+    // 1. Check array mappings (combinationProductMappings) - exact alias first, then base-color match
+    const exactMapping = combinationMappings.find(
+      (m) =>
+        m &&
+        m.size &&
+        m.color &&
+        normalizeSizeKey(m.size) === targetS &&
+        normalizeColorAlias(m.color) === targetC &&
+        (m.image || m.imageUrl || m.assignedProductImage)
+    );
+    if (exactMapping) {
+      return (exactMapping.image || exactMapping.imageUrl || exactMapping.assignedProductImage || "").trim() || null;
+    }
+
+    const baseMapping = combinationMappings.find(
+      (m) =>
+        m &&
+        m.size &&
+        m.color &&
+        normalizeSizeKey(m.size) === targetS &&
+        matchAvailableColor(m.color, availableColors) === matchAvailableColor(colorVal, availableColors) &&
+        (m.image || m.imageUrl || m.assignedProductImage)
+    );
+    if (baseMapping) {
+      return (baseMapping.image || baseMapping.imageUrl || baseMapping.assignedProductImage || "").trim() || null;
+    }
+
+    // 2. Check combinationImages dictionary (direct key, normalized exact, then base-color match)
+    const directKey = `${sizeVal}_${colorVal}`;
+    if (combinationImages[directKey]) {
+      return String(combinationImages[directKey]);
+    }
+    for (const [k, imgUrl] of Object.entries(combinationImages)) {
+      const parts = k.split("_");
+      if (parts.length >= 2 && imgUrl) {
+        const kSize = normalizeSizeKey(parts.slice(0, parts.length - 1).join("_"));
+        const kColor = normalizeColorAlias(parts[parts.length - 1]);
+        if (kSize === targetS && kColor === targetC) {
+          return String(imgUrl);
+        }
+      }
+    }
+    for (const [k, imgUrl] of Object.entries(combinationImages)) {
+      const parts = k.split("_");
+      if (parts.length >= 2 && imgUrl) {
+        const kSize = normalizeSizeKey(parts.slice(0, parts.length - 1).join("_"));
+        const kColor = matchAvailableColor(parts[parts.length - 1], availableColors);
+        if (kSize === targetS && kColor && kColor === matchAvailableColor(colorVal, availableColors)) {
+          return String(imgUrl);
+        }
+      }
+    }
+
+    return null;
+  }, [combinationMappings, combinationImages, availableColors]);
+
+  const resolveActiveProductImage = useCallback((
+    size: string,
+    color: string,
+    preference: "both" | "size" | "color" = "both"
+  ) => {
+    // 1. Explicit combination image mapping (highest priority for size + colour combination)
+    const comboImg = findCombinationImage(size, color);
+    if (comboImg) {
+      return resolveProductImage(comboImg, product.categoryId, 0);
+    }
+
+    // 2. Variant images matching BOTH size and color via colorImages or gallery filenames
+    if (size && color) {
+      const targetColor = matchAvailableColor(color, availableColors) || color;
+      const targetSize = matchAvailableSize(size, availableSizes) || size;
+
+      for (const [rawColor, val] of Object.entries(colorImages)) {
+        if (matchAvailableColor(rawColor, availableColors) !== targetColor) continue;
+        for (const candidateUrl of extractImageUrlList(val)) {
+          if (findFilenameSize(candidateUrl, [targetSize])) {
+            return resolveProductImage(candidateUrl, product.categoryId, 0);
+          }
+        }
+      }
+
+      if (Array.isArray(product.images)) {
+        const jointMatch = product.images.find(
+          (img: string) =>
+            Boolean(findFilenameSize(img, [targetSize])) &&
+            Boolean(findFilenameColor(img, [targetColor]))
+        );
+        if (jointMatch) return resolveProductImage(jointMatch, product.categoryId, 0);
+      }
+    }
+
+    // 3. When Size was just selected and has an explicit sizeImages entry, prefer it
+    if (preference === "size" && size) {
+      const sizeEntry =
+        sizeImages[size] ??
+        Object.entries(sizeImages).find(([k]) => normalizeSizeKey(k) === normalizeSizeKey(size))?.[1];
+      const targetImg = extractImageUrlList(sizeEntry)[0];
+      if (targetImg) return resolveProductImage(targetImg, product.categoryId, 0);
+    }
+
+    // 4. Color image fallback (exact, case-insensitive, or spelling alias)
+    if (color) {
+      const targetAlias = normalizeColorAlias(color);
+      const directVal =
+        colorImages[color] ??
+        Object.entries(colorImages).find(([k]) => normalizeColorAlias(k) === targetAlias)?.[1] ??
+        Object.entries(colorImages).find(
+          ([k]) => matchAvailableColor(k, availableColors) === matchAvailableColor(color, availableColors)
+        )?.[1];
+      const targetImg = extractImageUrlList(directVal)[0];
+      if (targetImg) return resolveProductImage(targetImg, product.categoryId, 0);
+
+      if (Array.isArray(product.images)) {
+        const boundedMatch = product.images.find((img: string) =>
+          Boolean(findFilenameColor(img, [color]))
+        );
+        if (boundedMatch) return resolveProductImage(boundedMatch, product.categoryId, 0);
+
+        const substrMatch = product.images.find((img: string) =>
+          img.toLowerCase().includes(color.toLowerCase())
+        );
+        if (substrMatch) return resolveProductImage(substrMatch, product.categoryId, 0);
+      }
+    }
+
+    // 5. Size image fallback
+    if (size) {
+      const sizeEntry =
+        sizeImages[size] ??
+        Object.entries(sizeImages).find(([k]) => normalizeSizeKey(k) === normalizeSizeKey(size))?.[1];
+      const targetImg = extractImageUrlList(sizeEntry)[0];
+      if (targetImg) return resolveProductImage(targetImg, product.categoryId, 0);
+    }
+
+    // 6. Default primary gallery image
+    return productImages[0] || resolveProductImage("", product.categoryId, 0);
+  }, [findCombinationImage, product.categoryId, product.images, availableColors, availableSizes, colorImages, sizeImages, productImages]);
+
+  const searchParams = useSearchParams();
+  const initialSizeParam = searchParams?.get("size");
+  const initialColorParam = searchParams?.get("color");
+  const initialHeroImage =
+    galleryItems[0]?.type === "image" ? galleryItems[0].url : productImages[0] || "";
+  const initialImageVariant = findVariantForImage(initialHeroImage);
+
+  const initialMatchedSize = initialSizeParam
+    ? matchAvailableSize(initialSizeParam, availableSizes)
+    : null;
+  const initialMatchedColor = initialColorParam
+    ? matchAvailableColor(initialColorParam, availableColors)
+    : null;
+  const hasInitialUrlVariant = Boolean(initialMatchedSize || initialMatchedColor);
+
+  const initialComputedSize = initialMatchedSize || initialImageVariant.size || availableSizes[0] || "";
+  const initialComputedColor = initialMatchedColor || initialImageVariant.color || availableColors[0] || "";
+  const initialTargetUrl = hasInitialUrlVariant
+    ? resolveActiveProductImage(
+        initialComputedSize,
+        initialComputedColor,
+        initialMatchedSize && !initialMatchedColor ? "size" : "color"
+      )
+    : null;
+  const initialGalleryIdx = initialTargetUrl
+    ? galleryItems.findIndex((it) => it.type === "image" && urlsMatch(it.url, initialTargetUrl))
+    : -1;
+
+  const [activeItemIndex, setActiveItemIndex] = useState<number>(() =>
+    initialGalleryIdx !== -1 ? initialGalleryIdx : 0
+  );
+  const [variantOverrideImg, setVariantOverrideImg] = useState<string | null>(() =>
+    initialTargetUrl && initialGalleryIdx === -1 ? initialTargetUrl : null
+  );
+  const [rawSelectedSize, setRawSelectedSize] = useState<string>(initialComputedSize);
+  const [rawSelectedColor, setRawSelectedColor] = useState<string>(initialComputedColor);
+
+  const safeActiveItemIndex = activeItemIndex < galleryItems.length ? activeItemIndex : 0;
+
+  const activeItem: GalleryItem = galleryItems[safeActiveItemIndex] || galleryItems[0] || {
     type: "image",
     id: "default",
     url: productImages[0] || "",
     originalIndex: 0,
   };
 
-  // Synchronize activeImg whenever activeItem changes to an image
-  useEffect(() => {
-    if (activeItem && activeItem.type === "image") {
-      setActiveImg(activeItem.url);
+  // Single source of truth for the currently displayed image URL
+  const activeImg = variantOverrideImg || (activeItem.type === "image" ? activeItem.url : (productImages[0] || ""));
+
+  // Single source of truth for selected Size & Colour (guarantees valid canonical values even if product data rehydrates)
+  const selectedSize = useMemo(() => {
+    if (availableSizes.length === 0) return "";
+    if (rawSelectedSize && availableSizes.includes(rawSelectedSize)) return rawSelectedSize;
+    return findVariantForImage(activeImg).size || availableSizes[0];
+  }, [availableSizes, rawSelectedSize, findVariantForImage, activeImg]);
+
+  const selectedColor = useMemo(() => {
+    if (availableColors.length === 0) return "";
+    if (rawSelectedColor && availableColors.includes(rawSelectedColor)) return rawSelectedColor;
+    return findVariantForImage(activeImg).color || availableColors[0];
+  }, [availableColors, rawSelectedColor, findVariantForImage, activeImg]);
+
+  const applyResolvedVariantImage = useCallback((targetUrl: string | null) => {
+    if (!targetUrl) return;
+    const targetIdx = galleryItems.findIndex(
+      (it) => it.type === "image" && urlsMatch(it.url, targetUrl)
+    );
+    if (targetIdx !== -1) {
+      setActiveItemIndex(targetIdx);
+      setVariantOverrideImg(null);
+    } else {
+      setVariantOverrideImg(targetUrl);
     }
-  }, [activeItem]);
+    setIsPlayingVideo(false);
+  }, [galleryItems, urlsMatch]);
 
-  // Synchronize activeItemIndex if galleryItems length changes
-  useEffect(() => {
-    if (activeItemIndex >= galleryItems.length) {
-      setActiveItemIndex(0);
-    }
-  }, [galleryItems.length, activeItemIndex]);
+  const appliedUrlQueryRef = useRef<string>(
+    `${initialMatchedSize || ""}|${initialMatchedColor || ""}`
+  );
+  const hasUserInteractedRef = useRef<boolean>(false);
 
-  // Synchronize activeImg if product images update from live rehydration
-  useEffect(() => {
-    if (product.images && product.images.length > 0) {
-      const first = resolveProductImage(product.images[0], product.categoryId, 0);
-      if (activeItem && activeItem.type === "image") {
-        setActiveImg(activeItem.url);
-      } else {
-        setActiveImg(first);
-      }
-    }
-  }, [product.images, activeItem]);
-
-  // Size selection - strictly sourced from product.availableSizes saved in Admin
-  const rawSizes = Array.isArray(product.availableSizes) ? product.availableSizes : [];
-  const availableSizes = rawSizes.filter((s: string) => isValidSpec(s));
-
-  // Colour selection - strictly sourced from product.availableColors saved in Admin
-  const availableColors = useMemo(() => {
-    if (!Array.isArray(product?.availableColors)) return [];
-    return product.availableColors
-      .map((c: any) => String(c).trim())
-      .filter((c: string) => isValidSpec(c));
-  }, [product?.availableColors]);
-
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const [selectedSize, setSelectedSize] = useState<string>("");
-  const [selectedColor, setSelectedColor] = useState<string>("");
-  const appliedUrlColorRef = useRef<string>("");
-
-  // Sync selectedSize from URL param or default to first available
+  // Sync only when URL query parameters (?size= / ?color=) change via client navigation
   useEffect(() => {
     const urlSize = searchParams?.get("size");
-    if (availableSizes.length > 0) {
-      const norm = (s: string) => s.replace(/\s+/g, "").toLowerCase();
-      const matchedUrlSize = urlSize
-        ? availableSizes.find((s: string) => norm(s) === norm(urlSize))
-        : null;
-
-      if (matchedUrlSize) {
-        setSelectedSize(matchedUrlSize);
-      } else if (!selectedSize || !availableSizes.includes(selectedSize)) {
-        setSelectedSize(availableSizes[0]);
-      }
-    } else {
-      setSelectedSize("");
-    }
-  }, [availableSizes, searchParams]);
-
-  // Sync selectedColor from URL param or default to image/first available
-  useEffect(() => {
     const urlColor = searchParams?.get("color");
-    if (availableColors.length > 0) {
-      const norm = (c: string) => {
-        const s = c.replace(/\s+/g, "").toLowerCase();
-        if (s === "colorful") return "colourful";
-        if (s === "gray") return "grey";
-        if (s === "beigh") return "beige";
-        return s;
-      };
-      const matchedUrlColor = urlColor
-        ? availableColors.find((c: string) => norm(c) === norm(urlColor))
-        : null;
+    const matchedUrlSize = urlSize ? matchAvailableSize(urlSize, availableSizes) : null;
+    const matchedUrlColor = urlColor ? matchAvailableColor(urlColor, availableColors) : null;
+    const queryKey = `${matchedUrlSize || ""}|${matchedUrlColor || ""}`;
 
-      if (matchedUrlColor) {
-        setSelectedColor(matchedUrlColor);
-      } else if (!selectedColor || !availableColors.includes(selectedColor)) {
-        const matched = findColorForImage(activeImg, product);
-        if (matched && availableColors.includes(matched)) {
-          setSelectedColor(matched);
-        } else {
-          setSelectedColor(availableColors[0]);
-        }
-      }
-    } else {
-      setSelectedColor("");
-    }
-  }, [availableColors, product, searchParams]);
-
-  // Helper to find exact photo mapped for a (size, colour) combination
-  const findCombinationImage = (sizeVal?: string, colorVal?: string): string | null => {
-    if (!product) return null;
-    const s = sizeVal !== undefined ? sizeVal : selectedSize;
-    const c = colorVal !== undefined ? colorVal : selectedColor;
-    if (!s || !c) return null;
-
-    const norm = (str?: string) => (str || "").replace(/\s+/g, "").toLowerCase().trim();
-    const targetS = norm(s);
-    const targetC = norm(c);
-
-    // 1. Check array mappings (combinationProductMappings or combination_product_mappings)
-    const mappings = (product.combinationProductMappings || product.combination_product_mappings) as Array<{
-      size: string;
-      color: string;
-      image?: string;
-      imageUrl?: string;
-      assignedProductImage?: string;
-    }> | undefined;
-
-    if (Array.isArray(mappings)) {
-      const match = mappings.find(
-        (m) =>
-          m &&
-          m.size &&
-          m.color &&
-          norm(m.size) === targetS &&
-          norm(m.color) === targetC &&
-          (m.image || m.imageUrl || m.assignedProductImage)
+    if ((matchedUrlSize || matchedUrlColor) && appliedUrlQueryRef.current !== queryKey) {
+      appliedUrlQueryRef.current = queryKey;
+      hasUserInteractedRef.current = false;
+      const nextSize = matchedUrlSize || selectedSize || availableSizes[0] || "";
+      const nextColor = matchedUrlColor || selectedColor || availableColors[0] || "";
+      const target = resolveActiveProductImage(
+        nextSize,
+        nextColor,
+        matchedUrlSize && !matchedUrlColor ? "size" : "color"
       );
-      if (match) {
-        return (match.image || match.imageUrl || match.assignedProductImage || "").trim() || null;
-      }
+      queueMicrotask(() => {
+        setRawSelectedSize(nextSize);
+        setRawSelectedColor(nextColor);
+        applyResolvedVariantImage(target);
+      });
     }
-
-    // 2. Check combinationImages dictionary (normalized or direct key)
-    if (product.combinationImages && typeof product.combinationImages === "object") {
-      const comboDict = product.combinationImages as Record<string, string>;
-      const directKey = `${s}_${c}`;
-      if (comboDict[directKey]) {
-        return String(comboDict[directKey]);
-      }
-      for (const [k, imgUrl] of Object.entries(comboDict)) {
-        const parts = k.split("_");
-        if (parts.length >= 2) {
-          const kSize = norm(parts.slice(0, parts.length - 1).join("_"));
-          const kColor = norm(parts[parts.length - 1]);
-          if (kSize === targetS && kColor === targetC && imgUrl) {
-            return String(imgUrl);
-          }
-        }
-      }
-    }
-
-    return null;
-  };
-
-  const resolveActiveProductImage = (size?: string, color?: string) => {
-    const s = size !== undefined ? size : selectedSize;
-    const c = color !== undefined ? color : selectedColor;
-
-    // 1. Combination image mapping (highest priority for size + colour combination)
-    const comboImg = findCombinationImage(s, c);
-    if (comboImg) {
-      return resolveProductImage(comboImg, product.categoryId, 0);
-    }
-
-    // 2. Color image fallback (exact, case-insensitive, or spelling alias e.g. Colourful/Colorful)
-    if (c && product.colorImages && typeof product.colorImages === "object") {
-      const normAlias = (val: string) => {
-        const l = val.trim().toLowerCase();
-        if (l === "colorful") return "colourful";
-        if (l === "gray") return "grey";
-        if (l === "beigh") return "beige";
-        return l;
-      };
-      const targetAlias = normAlias(c);
-      const directVal =
-        product.colorImages[c] ??
-        Object.entries(product.colorImages).find(([k]) => normAlias(k) === targetAlias)?.[1];
-      if (directVal) {
-        const targetImg = Array.isArray(directVal)
-          ? directVal.find((x: any) => typeof x === "string" && x.trim())
-          : directVal;
-        if (targetImg) return resolveProductImage(targetImg, product.categoryId, 0);
-      }
-    }
-    if (c && Array.isArray(product.images)) {
-      const match = product.images.find((img: string) => img.toLowerCase().includes(c.toLowerCase()));
-      if (match) return resolveProductImage(match, product.categoryId, 0);
-    }
-
-    // 3. Size image fallback
-    if (s && product.sizeImages && product.sizeImages[s]) {
-      return resolveProductImage(product.sizeImages[s], product.categoryId, 0);
-    }
-
-    // 4. Default primary gallery image
-    return productImages[0] || resolveProductImage("", product.categoryId, 0);
-  };
-
-  // Synchronize activeImg whenever selectedSize/selectedColor or URL ?color= param applies
-  useEffect(() => {
-    const urlColor = searchParams?.get("color");
-    if (urlColor && selectedColor) {
-      const urlKey = `${product?.id || product?.slug}:${selectedColor.toLowerCase()}:${productImages.length}`;
-      if (appliedUrlColorRef.current !== urlKey) {
-        const norm = (c: string) => {
-        const s = c.replace(/\s+/g, "").toLowerCase();
-        if (s === "colorful") return "colourful";
-        if (s === "gray") return "grey";
-        if (s === "beigh") return "beige";
-        return s;
-      };
-        if (norm(urlColor) === norm(selectedColor)) {
-          const target = resolveActiveProductImage(selectedSize, selectedColor);
-          if (target) {
-            setActiveImg(target);
-            const targetIdx = galleryItems.findIndex((it) => it.type === "image" && it.url === target);
-            if (targetIdx !== -1) {
-              setActiveItemIndex(targetIdx);
-            }
-          }
-          appliedUrlColorRef.current = urlKey;
-          return;
-        }
-      }
-    }
-
-    if (selectedSize && selectedColor) {
-      const comboImg = findCombinationImage(selectedSize, selectedColor);
-      if (comboImg) {
-        const resolved = resolveProductImage(comboImg, product.categoryId, 0);
-        if (resolved) {
-          setActiveImg(resolved);
-          const targetIdx = galleryItems.findIndex((it) => it.type === "image" && it.url === resolved);
-          if (targetIdx !== -1) {
-            setActiveItemIndex(targetIdx);
-          }
-        }
-      }
-    }
-  }, [selectedSize, selectedColor, product, searchParams, galleryItems, productImages.length]);
+  }, [searchParams, availableSizes, availableColors, selectedSize, selectedColor, resolveActiveProductImage, applyResolvedVariantImage]);
 
   const handleColorSelect = (color: string) => {
-    setSelectedColor(color);
-    const target = resolveActiveProductImage(selectedSize, color);
-    if (target) {
-      setActiveImg(target);
-      const targetIdx = galleryItems.findIndex((it) => it.type === "image" && it.url === target);
-      if (targetIdx !== -1) {
-        setActiveItemIndex(targetIdx);
-      }
-      setIsPlayingVideo(false);
-    }
+    hasUserInteractedRef.current = true;
+    setRawSelectedColor(color);
+    const target = resolveActiveProductImage(selectedSize, color, "color");
+    applyResolvedVariantImage(target);
   };
 
   const handleSizeSelect = (size: string) => {
-    setSelectedSize(size);
-    const target = resolveActiveProductImage(size, selectedColor);
-    if (target) {
-      setActiveImg(target);
-      const targetIdx = galleryItems.findIndex((it) => it.type === "image" && it.url === target);
-      if (targetIdx !== -1) {
-        setActiveItemIndex(targetIdx);
-      }
-      setIsPlayingVideo(false);
-    }
+    hasUserInteractedRef.current = true;
+    setRawSelectedSize(size);
+    const target = resolveActiveProductImage(size, selectedColor, "size");
+    applyResolvedVariantImage(target);
   };
 
-  // Helper to find associated color from an image URL strictly matching saved availableColors
-  const findColorForImage = (imgUrl: string, prod: any): string | null => {
-    if (!imgUrl || !prod || !Array.isArray(prod.availableColors)) return null;
-    const colors: string[] = Array.from(
-      new Set(prod.availableColors.filter((c: any) => isValidSpec(c)).map((c: any) => String(c).trim()))
-    );
-    if (colors.length === 0) return null;
+  const selectGalleryIndex = useCallback((idx: number) => {
+    if (idx < 0 || idx >= galleryItems.length) return;
+    hasUserInteractedRef.current = true;
+    const item = galleryItems[idx];
+    setActiveItemIndex(idx);
+    setVariantOverrideImg(null);
 
-    // 1. Direct check in colorImages for valid colors in availableColors
-    if (prod.colorImages && typeof prod.colorImages === "object") {
-      for (const color of colors) {
-        const mapped = prod.colorImages[color];
-        const mappedList: string[] = Array.isArray(mapped)
-          ? mapped.filter((x: any): x is string => typeof x === "string" && Boolean(x.trim()))
-          : (typeof mapped === "string" && mapped.trim() ? [mapped.trim()] : []);
-        for (const singleMapped of mappedList) {
-          const resolved = resolveProductImage(singleMapped, prod.categoryId, 0);
-          if (singleMapped === imgUrl || resolved === imgUrl || imgUrl.includes(singleMapped) || singleMapped.includes(imgUrl)) {
-            return color;
-          }
-        }
-      }
+    if (item.type === "video") {
+      setIsPlayingVideo(true);
+      return;
     }
 
-    // 2. Direct match with product.images mapping
-    for (const color of colors) {
-      const cLower = color.toLowerCase();
-      const mappedImg = prod.images?.find((m: string) => m.toLowerCase().includes(cLower));
-      if (mappedImg) {
-        const resolved = resolveProductImage(mappedImg, prod.categoryId, 0);
-        if (mappedImg === imgUrl || resolved === imgUrl || imgUrl.includes(mappedImg)) {
-          return color;
-        }
-      }
+    setIsPlayingVideo(false);
+    const matched = findVariantForImage(item.url, selectedSize, selectedColor);
+    if (matched.size) {
+      setRawSelectedSize(matched.size);
     }
-
-    // 3. Check filename for color match
-    const filename = (imgUrl.split("/").pop() || imgUrl).toLowerCase();
-
-    for (const color of colors) {
-      const cLower = color.toLowerCase();
-      if (
-        filename.includes(cLower) ||
-        filename.includes(cLower.replace(/\s*\/\s*/g, "-")) ||
-        filename.includes(cLower.replace(/\s*\/\s*/g, "_"))
-      ) {
-        return color;
-      }
+    if (matched.color) {
+      setRawSelectedColor(matched.color);
     }
-
-    // Try sub-parts if color has multi-words or slashes (e.g. 'Brown / Beige')
-    for (const color of colors) {
-      const parts = color.toLowerCase().split(/[/,]+/).map((s) => s.trim()).filter(Boolean);
-      if (parts.length > 1) {
-        const allMatch = parts.every((part) => filename.includes(part));
-        if (allMatch) return color;
-      }
-    }
-
-    // Fallback to single part match
-    for (const color of colors) {
-      const parts = color.toLowerCase().split(/[/,]+/).map((s) => s.trim()).filter((p) => p.length >= 3);
-      for (const part of parts) {
-        const regex = new RegExp(`(^|[-_/ ])${part}([-._/ ]|$)`, "i");
-        if (regex.test(filename)) {
-          return color;
-        }
-      }
-    }
-
-    return null;
-  };
+  }, [galleryItems, findVariantForImage, selectedSize, selectedColor]);
 
   const handleThumbnailClick = (item: GalleryItem, idx: number) => {
-    if (item.type === "video") {
-      setActiveItemIndex(idx);
-      setIsPlayingVideo(true);
-    } else {
-      if (activeItemIndex === idx && activeItem.type === "image") {
-        setZoomModalOpen(true);
-      } else {
-        setActiveItemIndex(idx);
-        setActiveImg(item.url);
-        setIsPlayingVideo(false);
-        const matchedColor = findColorForImage(item.url, product);
-        if (matchedColor) {
-          setSelectedColor(matchedColor);
-        }
-      }
+    if (item.type === "image" && !variantOverrideImg && safeActiveItemIndex === idx && activeItem.type === "image") {
+      setZoomModalOpen(true);
+      return;
     }
+    selectGalleryIndex(idx);
   };
-
-  // Synchronize selectedColor whenever activeImg changes (clicking thumbnail, arrow nav, or initial load)
-  useEffect(() => {
-    if (activeImg) {
-      const matched = findColorForImage(activeImg, product);
-      if (matched && matched.toLowerCase() !== selectedColor.toLowerCase()) {
-        setSelectedColor(matched);
-      }
-    }
-  }, [activeImg, product]);
-
-  const currentImgIndex = activeItemIndex;
 
   const handlePrevModalImage = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     if (galleryItems.length <= 1) return;
-    const newIndex = (activeItemIndex - 1 + galleryItems.length) % galleryItems.length;
-    setActiveItemIndex(newIndex);
-    if (galleryItems[newIndex].type === "image") {
-      setActiveImg(galleryItems[newIndex].url);
-      setIsPlayingVideo(false);
-    } else {
-      setIsPlayingVideo(true);
-    }
+    const newIndex = (safeActiveItemIndex - 1 + galleryItems.length) % galleryItems.length;
+    selectGalleryIndex(newIndex);
   };
 
   const handleNextModalImage = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     if (galleryItems.length <= 1) return;
-    const newIndex = (activeItemIndex + 1) % galleryItems.length;
-    setActiveItemIndex(newIndex);
-    if (galleryItems[newIndex].type === "image") {
-      setActiveImg(galleryItems[newIndex].url);
-      setIsPlayingVideo(false);
-    } else {
-      setIsPlayingVideo(true);
-    }
+    const newIndex = (safeActiveItemIndex + 1) % galleryItems.length;
+    selectGalleryIndex(newIndex);
   };
 
   // Keyboard navigation & body scroll lock for lightbox modal
@@ -876,25 +1134,13 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
         setZoomModalOpen(false);
       } else if (e.key === "ArrowLeft") {
         if (galleryItems.length > 1) {
-          const newIndex = (activeItemIndex - 1 + galleryItems.length) % galleryItems.length;
-          setActiveItemIndex(newIndex);
-          if (galleryItems[newIndex].type === "image") {
-            setActiveImg(galleryItems[newIndex].url);
-            setIsPlayingVideo(false);
-          } else {
-            setIsPlayingVideo(true);
-          }
+          const newIndex = (safeActiveItemIndex - 1 + galleryItems.length) % galleryItems.length;
+          selectGalleryIndex(newIndex);
         }
       } else if (e.key === "ArrowRight") {
         if (galleryItems.length > 1) {
-          const newIndex = (activeItemIndex + 1) % galleryItems.length;
-          setActiveItemIndex(newIndex);
-          if (galleryItems[newIndex].type === "image") {
-            setActiveImg(galleryItems[newIndex].url);
-            setIsPlayingVideo(false);
-          } else {
-            setIsPlayingVideo(true);
-          }
+          const newIndex = (safeActiveItemIndex + 1) % galleryItems.length;
+          selectGalleryIndex(newIndex);
         }
       }
     };
@@ -907,7 +1153,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
       window.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = origOverflow;
     };
-  }, [zoomModalOpen, activeItemIndex, galleryItems]);
+  }, [zoomModalOpen, safeActiveItemIndex, galleryItems.length, selectGalleryIndex]);
 
   // Tab state: strictly Description & Specifications
   const [activeTab, setActiveTab] = useState<"description" | "specifications">("specifications");
@@ -1242,7 +1488,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
         {/* Left Column: Gallery & Thumbnails (span 6) */}
         <div className="lg:col-span-6 space-y-4">
           {/* Main Gallery Item Container */}
-          {activeItem.type === "video" ? (
+          {activeItem.type === "video" && !variantOverrideImg ? (
             isPlayingVideo ? (
               <div className="relative aspect-[4/3] w-full rounded-[2px] overflow-hidden border border-[#EDEAE4] bg-black shadow-xs">
                 <iframe
@@ -1356,13 +1602,13 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
               className="relative aspect-[4/3] w-full rounded-[2px] overflow-hidden border border-[#EDEAE4] bg-[#FCFBF8] group shadow-xs cursor-zoom-in select-none"
             >
               <Image
-                src={activeItem.url}
+                src={activeImg}
                 alt={product.name}
                 fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className={`transition-transform duration-500 ease-out group-hover:scale-125 ${
-                  isAmbienceImage(activeItem.url)
+                  isAmbienceImage(activeImg)
                     ? "object-cover object-center"
                     : "object-contain object-center p-4 sm:p-6"
                 }`}
@@ -1416,7 +1662,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
               className="flex space-x-3 overflow-x-auto scrollbar-none py-1 flex-grow scroll-smooth"
             >
               {galleryItems.map((item, idx) => {
-                const isSelected = activeItemIndex === idx;
+                const isSelected = !variantOverrideImg && safeActiveItemIndex === idx;
 
                 if (item.type === "video") {
                   return (
@@ -2132,7 +2378,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
               )}
               {galleryItems.length > 1 && (
                 <span className="text-[11px] text-gray-300 font-mono bg-white/10 px-2.5 py-0.5 rounded-full border border-white/10">
-                  {activeItemIndex + 1} / {galleryItems.length}
+                  {safeActiveItemIndex + 1} / {galleryItems.length}
                 </span>
               )}
             </div>
@@ -2168,7 +2414,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
               onClick={(e) => e.stopPropagation()}
               className="relative w-full h-[65vh] sm:h-[75vh] max-h-[820px] rounded-2xl overflow-hidden flex items-center justify-center bg-black/20"
             >
-              {activeItem.type === "video" ? (
+              {activeItem.type === "video" && !variantOverrideImg ? (
                 <iframe
                   src={activeItem.embedUrl}
                   title={`${product.name} Video`}
@@ -2179,7 +2425,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
               ) : (
                 <>
                   <Image
-                    src={activeItem.url}
+                    src={activeImg}
                     alt={product.name}
                     fill
                     priority
@@ -2214,17 +2460,14 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
               className="w-full max-w-2xl flex items-center justify-center gap-2 overflow-x-auto py-2 px-3 bg-black/50 backdrop-blur-md rounded-[2px] border border-white/10 z-20 scrollbar-none"
             >
               {galleryItems.map((item, idx) => {
-                const isSelected = activeItemIndex === idx;
+                const isSelected = !variantOverrideImg && safeActiveItemIndex === idx;
 
                 if (item.type === "video") {
                   return (
                     <button
                       type="button"
                       key={`modal-thumb-video-${item.id}`}
-                      onClick={() => {
-                        setActiveItemIndex(idx);
-                        setIsPlayingVideo(true);
-                      }}
+                      onClick={() => selectGalleryIndex(idx)}
                       className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-[2px] overflow-hidden flex-shrink-0 transition-all cursor-pointer border bg-black ${
                         isSelected
                           ? "border-[#C95745] ring-2 ring-[#C95745] scale-105"
@@ -2251,13 +2494,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                   <button
                     type="button"
                     key={`modal-thumb-${item.url}-${idx}`}
-                    onClick={() => {
-                      setActiveItemIndex(idx);
-                      setActiveImg(item.url);
-                      setIsPlayingVideo(false);
-                      const matched = findColorForImage(item.url, product);
-                      if (matched) setSelectedColor(matched);
-                    }}
+                    onClick={() => selectGalleryIndex(idx)}
                     className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-[2px] overflow-hidden flex-shrink-0 transition-all cursor-pointer border ${
                       isSelected
                         ? "border-[#C95745] ring-2 ring-[#C95745] scale-105"

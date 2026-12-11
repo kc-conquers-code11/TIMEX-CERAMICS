@@ -81,12 +81,12 @@ interface TaxonomySectionSeoManagerProps {
 const SLUG_SUFFIX_BY_SECTION: Record<TaxonomySectionKey, string> = {
   "tiles-from": "-tiles",
   material: "-tiles",
-  finish: "-finish",
-  shape: "-shape",
+  finish: "-finish-tiles",
+  shape: "-shape-tiles",
   size: "-size-tiles",
   uses: "-tiles",
   space: "-tiles",
-  color: "-color",
+  color: "-color-tiles",
 };
 
 function slugifyText(text: string): string {
@@ -110,8 +110,17 @@ function suggestSlug(name: string, sectionKey: TaxonomySectionKey): string {
   }
   const base = slugifyText(name);
   const suffix = SLUG_SUFFIX_BY_SECTION[sectionKey] || "";
-  if (!suffix || base.endsWith(suffix) || base.includes(suffix.replace("-", ""))) {
+  if (!suffix || base.endsWith(suffix)) {
     return base;
+  }
+  if (suffix.endsWith("-tiles")) {
+    const legacySuffix = suffix.slice(0, -"-tiles".length);
+    if (legacySuffix && base.endsWith(legacySuffix)) {
+      return `${base}-tiles`;
+    }
+  }
+  if (base.endsWith(suffix.replace(/^-/, ""))) {
+    return `${base}-tiles`;
   }
   return `${base}${suffix}`;
 }
@@ -789,7 +798,7 @@ export function TaxonomySectionSeoManager({
                           page_path: nextSlug ? `/${nextSlug}` : "",
                         }));
                       }}
-                      placeholder="e.g. satin-finish"
+                      placeholder="e.g. satin-finish-tiles"
                       className="w-full bg-[#090d16] border border-white/10 rounded-xl px-4 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#c5a880]"
                     />
                   </div>
@@ -800,7 +809,7 @@ export function TaxonomySectionSeoManager({
                       type="text"
                       value={formData.page_path || ""}
                       onChange={(e) => setFormData((prev) => ({ ...prev, page_path: e.target.value }))}
-                      placeholder="/satin-finish"
+                      placeholder="/satin-finish-tiles"
                       className="w-full bg-[#090d16] border border-white/10 rounded-xl px-4 py-2 text-xs font-mono text-[#c5a880] focus:outline-none focus:border-[#c5a880]"
                     />
                   </div>

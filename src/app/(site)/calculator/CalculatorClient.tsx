@@ -64,8 +64,8 @@ export function parseTileSize(sizeStr?: string): ParsedTileSize | null {
   let h = parseFloat(match[3]);
   if (isNaN(w) || isNaN(h) || w <= 0 || h <= 0) return null;
 
-  const u1 = (match[2] || "").toLowerCase();
-  const u2 = (match[4] || u1 || "mm").toLowerCase();
+  const u2 = (match[4] || match[2] || "mm").toLowerCase();
+  const u1 = (match[2] || u2 || "mm").toLowerCase();
 
   let wMm = w;
   if (u1 === "m") wMm = w * 1000;
@@ -165,7 +165,10 @@ const COMMON_ROOM_PRESETS = [
 export function CalculatorClient({ initialProducts = [] }: CalculatorClientProps) {
   // Products state
   const [products, setProducts] = useState<any[]>(() => extractProductsArray(initialProducts));
-  const [selectedProductId, setSelectedProductId] = useState<string>("");
+  const [selectedProductId, setSelectedProductId] = useState<string>(() => {
+    const initialList = extractProductsArray(initialProducts);
+    return initialList.length > 0 && initialList[0]?.id !== undefined ? String(initialList[0].id) : "";
+  });
   const [productsLoading, setProductsLoading] = useState(false);
   const [tileSearch, setTileSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
@@ -174,9 +177,40 @@ export function CalculatorClient({ initialProducts = [] }: CalculatorClientProps
 
   // Unit and Area Dimensions
   const [unitSystem, setUnitSystem] = useState<"sqft" | "sqm">("sqft");
+  const [lengthInput, setLengthInput] = useState<string>("15");
+  const [widthInput, setWidthInput] = useState<string>("12");
   const [length, setLength] = useState<number>(15);
   const [width, setWidth] = useState<number>(12);
   const [wastagePercent, setWastagePercent] = useState<number>(10);
+
+  const updateLength = (raw: string) => {
+    setLengthInput(raw);
+    if (raw.trim() === "") {
+      setLength(0);
+      return;
+    }
+    const parsed = parseFloat(raw);
+    setLength(isNaN(parsed) ? 0 : Math.max(0, parsed));
+  };
+
+  const updateWidth = (raw: string) => {
+    setWidthInput(raw);
+    if (raw.trim() === "") {
+      setWidth(0);
+      return;
+    }
+    const parsed = parseFloat(raw);
+    setWidth(isNaN(parsed) ? 0 : Math.max(0, parsed));
+  };
+
+  const applyDimensions = (nextLen: number, nextWid: number) => {
+    const safeLen = isNaN(nextLen) ? 0 : Math.max(0, nextLen);
+    const safeWid = isNaN(nextWid) ? 0 : Math.max(0, nextWid);
+    setLength(safeLen);
+    setWidth(safeWid);
+    setLengthInput(String(safeLen));
+    setWidthInput(String(safeWid));
+  };
 
   // Quote Request Modal State
   const [showQuoteModal, setShowQuoteModal] = useState(false);
@@ -186,13 +220,21 @@ export function CalculatorClient({ initialProducts = [] }: CalculatorClientProps
   const [quoteSuccess, setQuoteSuccess] = useState(false);
   const [quoteError, setQuoteError] = useState("");
 
-  // Fetch products if initialProducts was empty
+  const hasInitialProductsRef = useRef(extractProductsArray(initialProducts).length > 0);
+
+  // Fetch active products (initial fallback + live sync on product updates)
   useEffect(() => {
-    if (products.length === 0) {
-      setProductsLoading(true);
-      fetch("/api/v1/products?includeInactive=false")
+    let cancelled = false;
+    const syncProducts = (showLoader: boolean) => {
+      if (showLoader) {
+        Promise.resolve().then(() => {
+          if (!cancelled) setProductsLoading(true);
+        });
+      }
+      fetch("/api/v1/products?activeOnly=true&_t=" + Date.now())
         .then((res) => res.json())
         .then((data) => {
+          if (cancelled) return;
           const list = extractProductsArray(data).filter(
             (p: any) =>
               p &&
@@ -202,18 +244,32 @@ export function CalculatorClient({ initialProducts = [] }: CalculatorClientProps
               p.is_active !== false &&
               p.status !== "Inactive"
           );
-          setProducts(list);
+          if (list.length > 0) {
+            setProducts(list);
+          }
         })
         .catch((err) => console.warn("Failed to load products for calculator:", err))
-        .finally(() => setProductsLoading(false));
-    }
-  }, [products.length]);
+        .finally(() => {
+          if (!cancelled && showLoader) setProductsLoading(false);
+        });
+    };
 
-  // Handle URL deep linking (e.g. ?product=ascot or ?id=...) and initial product selection
+    syncProducts(!hasInitialProductsRef.current);
+    const handleProductUpdated = () => syncProducts(false);
+    window.addEventListener("product-updated", handleProductUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("product-updated", handleProductUpdated);
+    };
+  }, []);
+
+  // Handle URL deep linking (e.g. ?product=ascot or ?id=...) and fallback selection
+  const appliedUrlProductRef = useRef(false);
   useEffect(() => {
     if (products.length === 0) return;
 
-    if (typeof window !== "undefined") {
+    if (!appliedUrlProductRef.current && typeof window !== "undefined") {
+      appliedUrlProductRef.current = true;
       const params = new URLSearchParams(window.location.search);
       const queryParam = params.get("product") || params.get("id") || params.get("code") || params.get("slug");
       if (queryParam) {
@@ -232,8 +288,8 @@ export function CalculatorClient({ initialProducts = [] }: CalculatorClientProps
       }
     }
 
-    if (!selectedProductId && products.length > 0) {
-      // Pick first active product
+    const hasCurrentSelection = products.some((p) => String(p.id) === String(selectedProductId));
+    if ((!selectedProductId || !hasCurrentSelection) && products.length > 0) {
       setSelectedProductId(String(products[0].id));
     }
   }, [products, selectedProductId]);
@@ -306,12 +362,14 @@ export function CalculatorClient({ initialProducts = [] }: CalculatorClientProps
     if (newUnit === unitSystem) return;
     if (newUnit === "sqm") {
       // ft to m
-      setLength((prev) => parseFloat((prev * 0.3048).toFixed(2)));
-      setWidth((prev) => parseFloat((prev * 0.3048).toFixed(2)));
+      const nextLen = parseFloat((length * 0.3048).toFixed(2));
+      const nextWid = parseFloat((width * 0.3048).toFixed(2));
+      applyDimensions(nextLen, nextWid);
     } else {
       // m to ft
-      setLength((prev) => parseFloat((prev / 0.3048).toFixed(2)));
-      setWidth((prev) => parseFloat((prev / 0.3048).toFixed(2)));
+      const nextLen = parseFloat((length / 0.3048).toFixed(2));
+      const nextWid = parseFloat((width / 0.3048).toFixed(2));
+      applyDimensions(nextLen, nextWid);
     }
     setUnitSystem(newUnit);
   };
@@ -484,7 +542,7 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
   };
 
   return (
-    <div className="bg-[#F7F5F0] min-h-screen py-12 md:py-20 text-[#333333]">
+    <div className="bg-[#F7F5F0] min-h-screen py-12 md:py-20 pb-36 md:pb-28 text-[#333333]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Page Header */}
@@ -508,7 +566,7 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
           <div className="lg:col-span-7 space-y-6">
             
             {/* Step 1: Tile Product Selection Card */}
-            <div className="bg-[#FCFBF8] rounded-[2px] p-6 md:p-8 border border-[#EDEAE4] shadow-xs space-y-5">
+            <div ref={productPickerRef} className="bg-[#FCFBF8] rounded-[2px] p-6 md:p-8 border border-[#EDEAE4] shadow-xs space-y-5">
               <div className="flex items-center justify-between border-b border-[#EDEAE4] pb-4">
                 <div className="flex items-center space-x-3">
                   <span className="w-6 h-6 rounded-full bg-[#101B38] text-[#FCFBF8] text-xs font-bold flex items-center justify-center">
@@ -634,7 +692,6 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
               {/* Collapsible Search & Grid Picker */}
               {isProductPickerOpen && (
                 <div
-                  ref={productPickerRef}
                   className="p-4 bg-[#EDEAE4]/50 border border-[#DED9D0] rounded-[2px] space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row gap-2">
@@ -768,48 +825,46 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
               {/* Room Dimensions Inputs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#101B38] flex items-center justify-between">
+                  <label htmlFor="calc-length" className="text-xs font-semibold text-[#101B38] flex items-center justify-between">
                     <span>Length ({unitSystem === "sqft" ? "Feet" : "Metres"})</span>
-                    <span className="text-[10px] text-[#333333]/60">Positive number</span>
+                    <span className="text-[10px] text-[#333333]/65">Positive number</span>
                   </label>
                   <div className="relative">
                     <input
+                      id="calc-length"
                       type="number"
-                      min="0.1"
+                      inputMode="decimal"
+                      min="0"
                       step="0.1"
-                      value={length || ""}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value);
-                        setLength(isNaN(val) ? 0 : Math.max(0, val));
-                      }}
+                      value={lengthInput}
+                      onChange={(e) => updateLength(e.target.value)}
                       placeholder="e.g. 15"
-                      className="w-full bg-[#FCFBF8] border border-[#333333]/30 rounded-[2px] p-3 text-sm font-semibold text-[#101B38] outline-none focus:border-[#101B38]"
+                      className="w-full bg-white border border-[#DED9D0] rounded-[2px] p-3 pr-10 text-sm font-semibold text-[#101B38] outline-none focus:border-[#101B38] transition-colors"
                     />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#333333]/50">
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#101B38]/60 pointer-events-none">
                       {unitSystem === "sqft" ? "ft" : "m"}
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#101B38] flex items-center justify-between">
+                  <label htmlFor="calc-width" className="text-xs font-semibold text-[#101B38] flex items-center justify-between">
                     <span>Width ({unitSystem === "sqft" ? "Feet" : "Metres"})</span>
-                    <span className="text-[10px] text-[#333333]/60">Positive number</span>
+                    <span className="text-[10px] text-[#333333]/65">Positive number</span>
                   </label>
                   <div className="relative">
                     <input
+                      id="calc-width"
                       type="number"
-                      min="0.1"
+                      inputMode="decimal"
+                      min="0"
                       step="0.1"
-                      value={width || ""}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value);
-                        setWidth(isNaN(val) ? 0 : Math.max(0, val));
-                      }}
+                      value={widthInput}
+                      onChange={(e) => updateWidth(e.target.value)}
                       placeholder="e.g. 12"
-                      className="w-full bg-[#FCFBF8] border border-[#333333]/30 rounded-[2px] p-3 text-sm font-semibold text-[#101B38] outline-none focus:border-[#101B38]"
+                      className="w-full bg-white border border-[#DED9D0] rounded-[2px] p-3 pr-10 text-sm font-semibold text-[#101B38] outline-none focus:border-[#101B38] transition-colors"
                     />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#333333]/50">
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#101B38]/60 pointer-events-none">
                       {unitSystem === "sqft" ? "ft" : "m"}
                     </span>
                   </div>
@@ -829,10 +884,7 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
                       <button
                         key={preset.label}
                         type="button"
-                        onClick={() => {
-                          setLength(pLen);
-                          setWidth(pWid);
-                        }}
+                        onClick={() => applyDimensions(pLen, pWid)}
                         className="px-2.5 py-1 bg-[#EDEAE4]/70 hover:bg-[#101B38] hover:text-[#FCFBF8] text-[#333333] text-[11px] font-medium rounded-[2px] border border-[#DED9D0] transition-colors cursor-pointer"
                       >
                         {preset.label} ({pLen}×{pWid} {unitSystem === "sqft" ? "ft" : "m"})
@@ -885,32 +937,34 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
           {/* Right Column: Live Calculation Breakdown & Amount Panel (5 cols on lg) */}
           <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
             
-            <div className="bg-[#101B38] text-[#FCFBF8] rounded-[2px] p-6 md:p-8 border border-[#101B38] shadow-xl space-y-6">
+            <div className="bg-[#FCFBF8] text-[#333333] rounded-[2px] p-6 md:p-8 border border-[#EDEAE4] shadow-sm space-y-6">
               
               {/* Header */}
-              <div className="border-b border-[#FCFBF8]/15 pb-4">
+              <div className="border-b border-[#EDEAE4] pb-4">
                 <span className="text-[10px] tracking-widest text-[#C95745] font-semibold uppercase block">
                   Calculation Results
                 </span>
-                <h2 className="font-serif text-2xl font-bold text-[#FCFBF8] mt-0.5">
+                <h2 className="font-serif text-2xl font-bold text-[#101B38] mt-0.5">
                   Required Tile Quantity
                 </h2>
-                <p className="text-xs text-[#EDEAE4]/70 font-light mt-0.5">
+                <p className="text-xs text-[#333333]/70 font-light mt-0.5">
                   Calculated based on {selectedProduct?.name || "selected tile"} ({parsedSize?.displayMm || selectedProduct?.size || "standard"})
                 </p>
               </div>
 
               {/* Main Badge: Boxes & Tiles Needed */}
-              <div className="grid grid-cols-2 gap-3 bg-[#FCFBF8]/10 border border-[#FCFBF8]/15 rounded-[2px] p-4 text-center">
-                <div className="border-r border-[#FCFBF8]/10 pr-2">
+              <div className="grid grid-cols-2 gap-3 bg-[#F7F5F0] border border-[#EDEAE4] rounded-[2px] p-4 text-center">
+                <div className="border-r border-[#DED9D0] pr-2">
                   <span className="text-[10px] uppercase tracking-widest text-[#C95745] font-bold block">
                     Boxes Required
                   </span>
-                  <div className="font-serif text-3xl md:text-4xl font-bold text-[#FCFBF8] my-1">
+                  <div className="font-serif text-3xl md:text-4xl font-bold text-[#101B38] my-1">
                     {calculationResults.boxesNeeded}
                   </div>
-                  <span className="text-[10px] text-[#EDEAE4]/70 font-light block">
-                    {calculationResults.totalBoxesCoverageSqft.toFixed(1)} sq.ft coverage
+                  <span className="text-[10px] text-[#333333]/70 font-normal block">
+                    {unitSystem === "sqm"
+                      ? `${calculationResults.totalBoxesCoverageSqm.toFixed(2)} sq.m coverage`
+                      : `${calculationResults.totalBoxesCoverageSqft.toFixed(1)} sq.ft coverage`}
                   </span>
                 </div>
 
@@ -918,86 +972,96 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
                   <span className="text-[10px] uppercase tracking-widest text-[#C95745] font-bold block">
                     Tiles Required
                   </span>
-                  <div className="font-serif text-3xl md:text-4xl font-bold text-[#FCFBF8] my-1">
+                  <div className="font-serif text-3xl md:text-4xl font-bold text-[#101B38] my-1">
                     {calculationResults.tilesNeeded}
                   </div>
-                  <span className="text-[10px] text-[#EDEAE4]/70 font-light block">
+                  <span className="text-[10px] text-[#333333]/70 font-normal block">
                     +{calculationResults.spareTiles} spare pieces in box
                   </span>
                 </div>
               </div>
 
               {/* Section 1: Total Area Breakdown */}
-              <div className="space-y-3 border-b border-[#FCFBF8]/15 pb-4">
+              <div className="space-y-3 border-b border-[#EDEAE4] pb-4">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#C95745] block">
                   Area Breakdown
                 </span>
                 
                 <div className="flex justify-between text-xs">
-                  <span className="text-[#EDEAE4]/70 flex items-center space-x-1.5">
+                  <span className="text-[#333333]/75 flex items-center space-x-1.5">
                     <Ruler className="w-3.5 h-3.5 text-[#C95745]" />
                     <span>Net Room Area:</span>
                   </span>
-                  <span className="font-semibold text-[#FCFBF8]">
-                    {calculationResults.netAreaSqFt.toFixed(2)} sq.ft ({calculationResults.netAreaSqM.toFixed(2)} sq.m)
+                  <span className="font-semibold text-[#101B38]">
+                    {unitSystem === "sqm"
+                      ? `${calculationResults.netAreaSqM.toFixed(2)} sq.m (${calculationResults.netAreaSqFt.toFixed(2)} sq.ft)`
+                      : `${calculationResults.netAreaSqFt.toFixed(2)} sq.ft (${calculationResults.netAreaSqM.toFixed(2)} sq.m)`}
                   </span>
                 </div>
 
                 <div className="flex justify-between text-xs">
-                  <span className="text-[#EDEAE4]/70 flex items-center space-x-1.5">
+                  <span className="text-[#333333]/75 flex items-center space-x-1.5">
                     <Layers className="w-3.5 h-3.5 text-[#C95745]" />
                     <span>Wastage Buffer (+{wastagePercent}%):</span>
                   </span>
-                  <span className="font-medium text-[#EDEAE4]">
-                    +{calculationResults.wastageAreaSqFt.toFixed(2)} sq.ft ({calculationResults.wastageAreaSqM.toFixed(2)} sq.m)
+                  <span className="font-medium text-[#101B38]">
+                    {unitSystem === "sqm"
+                      ? `+${calculationResults.wastageAreaSqM.toFixed(2)} sq.m (${calculationResults.wastageAreaSqFt.toFixed(2)} sq.ft)`
+                      : `+${calculationResults.wastageAreaSqFt.toFixed(2)} sq.ft (${calculationResults.wastageAreaSqM.toFixed(2)} sq.m)`}
                   </span>
                 </div>
 
-                <div className="flex justify-between text-xs pt-1 border-t border-[#FCFBF8]/10 font-bold">
-                  <span className="text-[#FCFBF8]">Total Area Required:</span>
-                  <span className="text-[#FCFBF8]">
-                    {calculationResults.grossAreaSqFt.toFixed(2)} sq.ft ({calculationResults.grossAreaSqM.toFixed(2)} sq.m)
+                <div className="flex justify-between text-xs pt-1 border-t border-[#EDEAE4] font-bold">
+                  <span className="text-[#101B38]">Total Area Required:</span>
+                  <span className="text-[#101B38]">
+                    {unitSystem === "sqm"
+                      ? `${calculationResults.grossAreaSqM.toFixed(2)} sq.m (${calculationResults.grossAreaSqFt.toFixed(2)} sq.ft)`
+                      : `${calculationResults.grossAreaSqFt.toFixed(2)} sq.ft (${calculationResults.grossAreaSqM.toFixed(2)} sq.m)`}
                   </span>
                 </div>
               </div>
 
               {/* Section 2: Selected Tile Size & Packaging Specs */}
-              <div className="space-y-3 border-b border-[#FCFBF8]/15 pb-4">
+              <div className="space-y-3 border-b border-[#EDEAE4] pb-4">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#C95745] block">
                   Tile & Packaging Specs
                 </span>
 
                 <div className="flex justify-between text-xs">
-                  <span className="text-[#EDEAE4]/70">Selected Tile:</span>
-                  <span className="font-semibold text-[#FCFBF8] text-right truncate max-w-[200px]">
+                  <span className="text-[#333333]/75">Selected Tile:</span>
+                  <span className="font-semibold text-[#101B38] text-right truncate max-w-[200px]">
                     {selectedProduct?.name}
                   </span>
                 </div>
 
                 <div className="flex justify-between text-xs">
-                  <span className="text-[#EDEAE4]/70">Dimensions:</span>
-                  <span className="font-medium text-[#FCFBF8]">
+                  <span className="text-[#333333]/75">Dimensions:</span>
+                  <span className="font-medium text-[#101B38]">
                     {parsedSize?.displayMm || selectedProduct?.size || "600 × 1200 mm"}
                   </span>
                 </div>
 
                 <div className="flex justify-between text-xs">
-                  <span className="text-[#EDEAE4]/70">Single Tile Area:</span>
-                  <span className="font-medium text-[#FCFBF8]">
-                    {calculationResults.singleTileAreaSqft.toFixed(2)} sq.ft ({calculationResults.singleTileAreaSqm.toFixed(3)} sq.m)
+                  <span className="text-[#333333]/75">Single Tile Area:</span>
+                  <span className="font-medium text-[#101B38]">
+                    {unitSystem === "sqm"
+                      ? `${calculationResults.singleTileAreaSqm.toFixed(3)} sq.m (${calculationResults.singleTileAreaSqft.toFixed(2)} sq.ft)`
+                      : `${calculationResults.singleTileAreaSqft.toFixed(2)} sq.ft (${calculationResults.singleTileAreaSqm.toFixed(3)} sq.m)`}
                   </span>
                 </div>
 
                 <div className="flex justify-between text-xs">
-                  <span className="text-[#EDEAE4]/70">Box Packaging:</span>
-                  <span className="font-medium text-[#FCFBF8]">
-                    {pcsPerBox} pieces ({coveragePerBox.sqft.toFixed(2)} sq.ft / box)
+                  <span className="text-[#333333]/75">Box Packaging:</span>
+                  <span className="font-medium text-[#101B38]">
+                    {unitSystem === "sqm"
+                      ? `${pcsPerBox} pieces (${coveragePerBox.sqm.toFixed(2)} sq.m / box)`
+                      : `${pcsPerBox} pieces (${coveragePerBox.sqft.toFixed(2)} sq.ft / box)`}
                   </span>
                 </div>
               </div>
 
               {/* Section 3: Estimated Total Amount */}
-              <div className="bg-[#FCFBF8]/5 border border-[#FCFBF8]/15 rounded-[2px] p-4 space-y-2">
+              <div className="bg-[#F7F5F0] border border-[#EDEAE4] rounded-[2px] p-4 space-y-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#C95745] block">
                   Estimated Total Amount
                 </span>
@@ -1005,15 +1069,19 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
                 {calculationResults.hasValidPrice && calculationResults.estimatedTotalAmount !== null ? (
                   <div className="space-y-1">
                     <div className="flex items-baseline space-x-2">
-                      <span className="font-serif text-3xl font-bold text-[#FCFBF8]">
+                      <span className="font-serif text-3xl font-bold text-[#101B38]">
                         ₹ {calculationResults.estimatedTotalAmount.toLocaleString("en-IN")}
                       </span>
-                      <span className="text-xs text-[#EDEAE4]/70">
+                      <span className="text-xs text-[#333333]/70">
                         (₹ {calculationResults.pricePerBox?.toLocaleString("en-IN")} / box)
                       </span>
                     </div>
-                    <p className="text-[10px] text-[#EDEAE4]/70 font-light leading-relaxed">
-                      Estimated material amount for {calculationResults.boxesNeeded} boxes ({calculationResults.totalBoxesCoverageSqft.toFixed(1)} sq.ft coverage). Taxes, shipping, and handling may vary.
+                    <p className="text-[10px] text-[#333333]/70 font-normal leading-relaxed">
+                      Estimated material amount for {calculationResults.boxesNeeded} boxes (
+                      {unitSystem === "sqm"
+                        ? `${calculationResults.totalBoxesCoverageSqm.toFixed(2)} sq.m`
+                        : `${calculationResults.totalBoxesCoverageSqft.toFixed(1)} sq.ft`}{" "}
+                      coverage). Taxes, shipping, and handling may vary.
                     </p>
                   </div>
                 ) : (
@@ -1022,7 +1090,7 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
                       <AlertCircle className="w-4 h-4 shrink-0" />
                       <span>Amount cannot be calculated (Pricing on request)</span>
                     </div>
-                    <p className="text-[11px] text-[#EDEAE4]/70 font-light leading-relaxed">
+                    <p className="text-[11px] text-[#333333]/70 font-normal leading-relaxed">
                       Timex Ceramic tiles in this architectural series are priced based on project volume, customized batch finishes, and destination logistics. Request a formal quote below to receive exact factory pricing.
                     </p>
                   </div>
@@ -1031,17 +1099,17 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
 
               {/* Section 4: Material Helpers (Adhesive & Grout) */}
               <div className="space-y-2 text-xs">
-                <span className="text-[10px] uppercase tracking-wider text-[#EDEAE4]/50 block font-semibold">
+                <span className="text-[10px] uppercase tracking-wider text-[#333333]/70 block font-semibold">
                   Installation Material Estimates
                 </span>
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div className="bg-[#FCFBF8]/5 p-2 rounded-[2px]">
-                    <span className="text-[#EDEAE4]/60 block">Adhesive Needed:</span>
-                    <span className="font-semibold text-[#FCFBF8]">~{calculationResults.adhesiveWeightKg.toFixed(0)} kg</span>
+                  <div className="bg-[#F7F5F0] border border-[#EDEAE4] p-2 rounded-[2px]">
+                    <span className="text-[#333333]/70 block">Adhesive Needed:</span>
+                    <span className="font-semibold text-[#101B38]">~{calculationResults.adhesiveWeightKg.toFixed(0)} kg</span>
                   </div>
-                  <div className="bg-[#FCFBF8]/5 p-2 rounded-[2px]">
-                    <span className="text-[#EDEAE4]/60 block">Grout Needed:</span>
-                    <span className="font-semibold text-[#FCFBF8]">~{calculationResults.groutWeightKg.toFixed(1)} kg</span>
+                  <div className="bg-[#F7F5F0] border border-[#EDEAE4] p-2 rounded-[2px]">
+                    <span className="text-[#333333]/70 block">Grout Needed:</span>
+                    <span className="font-semibold text-[#101B38]">~{calculationResults.groutWeightKg.toFixed(1)} kg</span>
                   </div>
                 </div>
               </div>
@@ -1057,7 +1125,7 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
                   <span>Request Official Price Quote</span>
                 </button>
 
-                <p className="text-[10px] text-center text-[#EDEAE4]/50 font-light">
+                <p className="text-[10px] text-center text-[#333333]/65 font-normal">
                   Estimates are calculated live on this page. All quotes are delivered promptly by our architectural project team.
                 </p>
               </div>
@@ -1065,6 +1133,48 @@ Estimated Budget: ${calculationResults.hasValidPrice && calculationResults.estim
           </div>
         </div>
       </div>
+
+      {/* Live Quantity Floating Summary Popup */}
+      {!showQuoteModal && (
+        <aside
+          aria-label="Live Quantity Summary"
+          data-testid="live-quantity-popup"
+          className="fixed bottom-[68px] left-3 right-3 sm:left-auto sm:right-5 sm:w-[290px] md:bottom-6 md:right-6 z-30 bg-[#FCFBF8]/95 backdrop-blur-sm border border-[#DED9D0] rounded-[6px] shadow-[0_10px_30px_-8px_rgba(16,27,56,0.18)] px-4 py-3 text-[#101B38]"
+        >
+          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#EDEAE4]">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#C95745] shrink-0">
+              Live Summary
+            </span>
+            <span className="text-[10px] text-[#333333]/70 truncate">
+              {selectedProduct?.name || "Selected Tile"}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 divide-x divide-[#EDEAE4] pt-2 text-center">
+            <div className="pr-3">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#333333]/75 block">
+                Boxes Required
+              </span>
+              <span
+                data-testid="popup-boxes-required"
+                className="font-serif text-2xl font-bold text-[#101B38] leading-tight block mt-0.5"
+              >
+                {calculationResults.boxesNeeded}
+              </span>
+            </div>
+            <div className="pl-3">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#333333]/75 block">
+                Tiles Required
+              </span>
+              <span
+                data-testid="popup-tiles-required"
+                className="font-serif text-2xl font-bold text-[#101B38] leading-tight block mt-0.5"
+              >
+                {calculationResults.tilesNeeded}
+              </span>
+            </div>
+          </div>
+        </aside>
+      )}
 
       {/* Quote Request Modal */}
       {showQuoteModal && (

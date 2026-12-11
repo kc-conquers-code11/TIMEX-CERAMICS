@@ -145,7 +145,7 @@ export function CollectionProductGridClient({
             Showing all {products.length} results
           </span>
           <h2 className="font-serif text-3xl md:text-4xl font-bold text-[#101B38]">
-            {collectionName} Series
+            {collectionName.replace(/\s+Series$/i, "").trim()} tile designs
           </h2>
         </div>
 

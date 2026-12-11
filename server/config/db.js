@@ -770,7 +770,7 @@ async function initSchemaAndSeed(dbPool) {
         content_json LONGTEXT NULL,
         tags_json TEXT NULL,
         status VARCHAR(50) NOT NULL DEFAULT 'Published',
-        read_time VARCHAR(50) NULL DEFAULT '5 Min Read',
+        read_time VARCHAR(50) NULL DEFAULT NULL,
         meta_title VARCHAR(255) NULL,
         meta_description TEXT NULL,
         keywords TEXT NULL,
@@ -1357,7 +1357,7 @@ async function initSchemaAndSeed(dbPool) {
               b.author?.name || "Timex Design Editorial", b.author?.role || "Senior Tile Architect",
               b.author?.avatar || "", b.coverImage || "", b.excerpt || "",
               JSON.stringify(b.content || {}), JSON.stringify(b.tags || []),
-              b.status || "Published", b.readTime || "5 Min Read",
+              b.status || "Published", b.readTime || null,
               b.metaTitle || `${b.title} | Timex Ceramic Journal`,
               b.metaDescription || b.excerpt || "",
               b.keywords || ""

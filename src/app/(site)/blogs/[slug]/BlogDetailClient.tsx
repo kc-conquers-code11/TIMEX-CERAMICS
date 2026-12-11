@@ -8,8 +8,6 @@ import Card from "@/components/ui/Card";
 import {
   Calendar,
   Clock,
-  Share2,
-  Check,
   Quote,
   Sparkles,
   ArrowRight,
@@ -38,19 +36,6 @@ export function BlogDetailClient({ post: initialPost, relatedPosts }: BlogDetail
     }
   }, [initialPost?.slug, (initialPost as any)?.id]);
 
-  const [copiedLink, setCopiedLink] = useState(false);
-
-  const handleCopyLink = () => {
-    if (typeof window !== "undefined") {
-      navigator.clipboard.writeText(window.location.href);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2500);
-    }
-  };
-
-  const shareUrl = typeof window !== "undefined" ? encodeURIComponent(window.location.href) : "";
-  const shareTitle = encodeURIComponent(post.title);
-
   return (
     <article className="min-h-screen bg-[#F7F5F0] pb-24">
       {/* 1. Header Banner & Breadcrumbs */}
@@ -78,11 +63,15 @@ export function BlogDetailClient({ post: initialPost, relatedPosts }: BlogDetail
             <span className="bg-[#C95745] text-[#FCFBF8] px-3.5 py-1 rounded-[2px]">
               {post.category}
             </span>
-            <span className="text-[#EDEAE4]/80 flex items-center space-x-1">
-              <Clock className="w-3.5 h-3.5 text-[#C95745]" />
-              <span>{post.readTime}</span>
-            </span>
-            <span className="text-[#EDEAE4]/40">•</span>
+            {post.readTime && String(post.readTime).trim() && (
+              <>
+                <span className="text-[#EDEAE4]/80 flex items-center space-x-1">
+                  <Clock className="w-3.5 h-3.5 text-[#C95745]" />
+                  <span>{post.readTime}</span>
+                </span>
+                <span className="text-[#EDEAE4]/40">•</span>
+              </>
+            )}
             <span className="text-[#EDEAE4]/80 flex items-center space-x-1">
               <Calendar className="w-3.5 h-3.5 text-[#C95745]" />
               <span>{post.date}</span>
@@ -98,7 +87,7 @@ export function BlogDetailClient({ post: initialPost, relatedPosts }: BlogDetail
             {post.subtitle || post.excerpt}
           </p>
 
-          {/* Author Bar & Share Actions */}
+          {/* Author Bar */}
           <div className="pt-6 border-t border-[#EDEAE4]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center space-x-4">
               <img
@@ -110,30 +99,6 @@ export function BlogDetailClient({ post: initialPost, relatedPosts }: BlogDetail
                 <p className="text-sm font-medium text-[#FCFBF8]">{post.author?.name || "Timex Editorial"}</p>
                 <p className="text-xs text-[#EDEAE4]/60 font-light">{post.author?.role || "Editorial Desk"}</p>
               </div>
-            </div>
-
-            {/* Share Buttons */}
-            <div className="flex items-center space-x-3">
-              <button
-                onClick={handleCopyLink}
-                className="px-4 py-2 rounded-[2px] bg-[#FCFBF8]/10 border border-[#FCFBF8]/20 hover:bg-[#FCFBF8] hover:text-[#101B38] text-xs font-medium text-[#FCFBF8] transition-colors flex items-center space-x-2 cursor-pointer"
-                title="Copy Article Link"
-              >
-                {copiedLink ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Share2 className="w-3.5 h-3.5" />}
-                <span>{copiedLink ? "Copied!" : "Share Link"}</span>
-              </button>
-
-              <a
-                href={`https://api.whatsapp.com/send?text=${shareTitle}%20${shareUrl}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="p-2.5 rounded-[2px] bg-[#FCFBF8]/10 border border-[#FCFBF8]/20 hover:bg-[#C95745] text-[#FCFBF8] transition-colors cursor-pointer"
-                aria-label="Share on WhatsApp"
-              >
-                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                  <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-1.156 4.229 4.29-1.127z" />
-                </svg>
-              </a>
             </div>
           </div>
         </div>

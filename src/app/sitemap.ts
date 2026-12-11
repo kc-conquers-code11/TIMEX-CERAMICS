@@ -28,6 +28,7 @@ const CORE_STATIC_ROUTES = [
   "/applications",
   "/sitemap",
   "/disclaimer",
+  "/privacy-policy",
 ];
 
 import { getAllCollections } from "@/data/collections";
@@ -143,6 +144,58 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         }
       });
     });
+
+    // Dynamically generated Colour and Custom Shape taxonomy URLs (*-color-tiles, *-shape-tiles)
+    try {
+      const { getStoredColors } = await import("@/services/colors");
+      const activeColors = getStoredColors();
+      activeColors.forEach((c) => {
+        const cleanColorSlug = String(c.slug || c.name || "")
+          .toLowerCase()
+          .trim()
+          .replace(/[^\w\s-]/g, "")
+          .replace(/[\s_-]+/g, "-")
+          .replace(/-color(?:-tiles)?$/, "");
+        if (!cleanColorSlug) return;
+        const itemUrl = `${baseUrl}/${cleanColorSlug}-color-tiles`;
+        if (!seenUrls.has(itemUrl)) {
+          seenUrls.add(itemUrl);
+          sitemapItems.push({
+            url: itemUrl,
+            lastModified: new Date(),
+            changeFrequency: "weekly" as const,
+            priority: 0.8,
+          });
+        }
+      });
+    } catch {}
+
+    try {
+      const { getStoreData } = await import("@/services/seo");
+      const store = getStoreData() || {};
+      const customShapes: unknown[] = Array.isArray(store.custom_shapes) ? store.custom_shapes : [];
+      customShapes.forEach((s) => {
+        const nm = typeof s === "string" ? s : (s as { name?: string })?.name;
+        if (!nm) return;
+        const cleanShapeSlug = String(nm)
+          .toLowerCase()
+          .trim()
+          .replace(/[^\w\s-]/g, "")
+          .replace(/[\s_-]+/g, "-")
+          .replace(/-shape(?:-tiles)?$/, "");
+        if (!cleanShapeSlug) return;
+        const itemUrl = `${baseUrl}/${cleanShapeSlug}-shape-tiles`;
+        if (!seenUrls.has(itemUrl)) {
+          seenUrls.add(itemUrl);
+          sitemapItems.push({
+            url: itemUrl,
+            lastModified: new Date(),
+            changeFrequency: "weekly" as const,
+            priority: 0.8,
+          });
+        }
+      });
+    } catch {}
   } catch (err) {
     console.warn("Sitemap failed to index navigation filter routes:", err);
   }
