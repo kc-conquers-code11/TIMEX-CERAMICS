@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { Search, Mic, Grid, List, Heart, SlidersHorizontal, X, Sparkles, ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { Grid, List, Heart, SlidersHorizontal, X, Sparkles, ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { useWishlist } from "@/store/useWishlist";
 import { matchProductSearch } from "@/services/product";
 import { resolveProductImage, getProductSpaceImage, getProductColorImage } from "@/utils/productImages";
@@ -46,7 +46,6 @@ export function ProductListContainer({
   const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [showFilters, setShowFilters] = useState(false);
-  const [isListening, setIsListening] = useState(false);
   const routeKey = `${targetBasePath}|${initialFilter?.key || ""}|${initialFilter?.value || ""}`;
   const [clearedRouteKey, setClearedRouteKey] = useState<string | null>(null);
   const initialFilterCleared = clearedRouteKey === routeKey;
@@ -305,30 +304,6 @@ export function ProductListContainer({
     pushQueryParams(params);
   };
 
-  // Web Speech API Voice Search
-  const handleVoiceSearch = () => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      alert("Voice search is not supported in your browser. Please try Chrome or Edge.");
-      return;
-    }
-    const recognition = new SpeechRecognition();
-    recognition.lang = "en-IN";
-    recognition.onstart = () => setIsListening(true);
-    recognition.onend = () => setIsListening(false);
-    recognition.onresult = (event: any) => {
-      const voiceResult = event.results[0][0].transcript;
-      setSearchQuery(voiceResult);
-      setFilter("search", voiceResult);
-    };
-    recognition.start();
-  };
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setFilter("search", searchQuery);
-  };
-
   // Definitions for all 10 filter sections
   const ALL_FILTER_SECTIONS: Record<string, { title: string; key: string; options: string[] }> = {
     category: {
@@ -477,7 +452,7 @@ export function ProductListContainer({
           </div>
         )}
 
-        {/* 1. Header Search Bar */}
+        {/* 1. Page Heading */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-12">
           <div className="space-y-2">
             <span className="text-[9px] tracking-[0.25em] text-[#C95745] font-semibold uppercase block">
@@ -490,31 +465,6 @@ export function ProductListContainer({
               {pageDescription || `Browse through ${products.length} ultra-premium surfaces tailored for high-end architectures.`}
             </p>
           </div>
-
-          {/* Search controls */}
-          <form
-            onSubmit={handleSearchSubmit}
-            className="flex items-center w-full lg:max-w-md bg-[#FCFBF8] border border-[#EDEAE4] rounded-[2px] px-5 py-3 shadow-xs focus-within:border-[#101B38] transition-all"
-          >
-            <Search className="w-4.5 h-4.5 text-gray-400 mr-3 flex-shrink-0" />
-            <input
-              type="text"
-              placeholder="Search name, color, or design..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full text-xs outline-none text-[#101B38] font-medium placeholder-gray-400 bg-transparent"
-            />
-            <button
-              type="button"
-              onClick={handleVoiceSearch}
-              className={`p-1.5 rounded-[2px] cursor-pointer hover:bg-[#EDEAE4] transition-colors ${
-                isListening ? "text-[#C95745] bg-[#C95745]/10 animate-pulse" : "text-gray-400"
-              }`}
-              title="Search by voice"
-            >
-              <Mic className="w-3.5 h-3.5" />
-            </button>
-          </form>
         </div>
 
         {/* 2. Listing Toolbar */}

@@ -1211,10 +1211,20 @@ export async function getSeoMetadata(
   let altColorSlug = "";
   if (normPath.startsWith("/color/")) {
     altColorSlug = normPath.slice("/color/".length).replace(/\/$/, "");
+    pageLookupPaths.push(`/${altColorSlug}-color-tiles`);
     pageLookupPaths.push(`/${altColorSlug}-color`);
-  } else if (cleanSlug.endsWith("-color") && !cleanSlug.includes("/")) {
-    altColorSlug = cleanSlug.replace(/-color$/, "");
+  } else if ((cleanSlug.endsWith("-color-tiles") || cleanSlug.endsWith("-color")) && !cleanSlug.includes("/")) {
+    altColorSlug = cleanSlug.replace(/-color-tiles$/, "").replace(/-color$/, "");
     pageLookupPaths.push(`/color/${altColorSlug}`);
+    if (cleanSlug.endsWith("-color-tiles")) {
+      pageLookupPaths.push(`/${altColorSlug}-color`);
+    } else {
+      pageLookupPaths.push(`/${altColorSlug}-color-tiles`);
+    }
+  } else if (!cleanSlug.includes("/") && (cleanSlug.endsWith("-finish-tiles") || cleanSlug.endsWith("-shape-tiles"))) {
+    pageLookupPaths.push(`/${cleanSlug.replace(/-tiles$/, "")}`);
+  } else if (!cleanSlug.includes("/") && (cleanSlug.endsWith("-finish") || cleanSlug.endsWith("-shape"))) {
+    pageLookupPaths.push(`/${cleanSlug}-tiles`);
   }
   const pathPlaceholders = pageLookupPaths.map(() => "?").join(", ");
   const dbPages = await queryMysqlSafe(
@@ -1240,7 +1250,7 @@ export async function getSeoMetadata(
 
   // Also check alternate color seo_metadata override if missing for exact path
   if (!custom && altColorSlug) {
-    const altPath = normPath.startsWith("/color/") ? `/${altColorSlug}-color` : `/color/${altColorSlug}`;
+    const altPath = normPath.startsWith("/color/") ? `/${altColorSlug}-color-tiles` : `/color/${altColorSlug}`;
     custom = await findSeoOverride(altPath, store);
   }
 
@@ -1406,6 +1416,10 @@ export async function getSeoMetadata(
       defaultStaticTitle = "Disclaimer | Timex Ceramic";
       defaultStaticDesc =
         "Important legal notice, limitation of liability, and website terms of use for Timex Ceramic.";
+    } else if (normPath === "/privacy-policy") {
+      defaultStaticTitle = "Privacy Policy | Timex Ceramic";
+      defaultStaticDesc =
+        "Read the Privacy Policy of Timex Ceramic explaining how we collect, use, store, share, and protect personal and business information.";
     } else {
       const formattedSlug = cleanSlug.replace(/-/g, " ");
       const capitalised = formattedSlug.charAt(0).toUpperCase() + formattedSlug.slice(1);

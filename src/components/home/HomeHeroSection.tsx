@@ -13,12 +13,12 @@ interface HeroBackground {
 const HERO_BACKGROUNDS: HeroBackground[] = [
   {
     id: "hero-bg-1",
-    url: "/uploads/products/AMBIENTE-DELORMO-Pira-mocha.webp",
+    url: "https://www.timexceramic.com/uploads/products/MUSEO_SIENNA_AMB-2-1.webp",
     alt: "Luxury Bathroom Vanity & Architectural Surfaces",
   },
   {
     id: "hero-bg-2",
-    url: "/uploads/products/Combo-Burdeos-240x740-AMB.webp",
+    url: "https://www.timexceramic.com/uploads/products/Tile-crafts-umber-15x15_75x15_2.webp",
     alt: "Architectural Grandeur & Timeless Surfaces",
   },
   {

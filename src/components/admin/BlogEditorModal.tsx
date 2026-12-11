@@ -17,7 +17,6 @@ import {
   Edit3,
   Sparkles,
   Calendar,
-  Clock,
   User,
   Tag,
   Check,
@@ -125,7 +124,6 @@ export function BlogEditorModal({
     subtitle: "",
     category: "TRENDS",
     date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-    readTime: "5 Min Read",
     author: {
       name: "Elena Vance",
       role: "Senior Architectural Stylist",
@@ -151,7 +149,6 @@ export function BlogEditorModal({
         subtitle: editingBlog.subtitle || "",
         category: editingBlog.category || "TRENDS",
         date: editingBlog.date || new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-        readTime: editingBlog.readTime || "5 Min Read",
         author: editingBlog.author || {
           name: "Elena Vance",
           role: "Senior Architectural Stylist",
@@ -188,7 +185,6 @@ export function BlogEditorModal({
         subtitle: "",
         category: "TRENDS",
         date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-        readTime: "5 Min Read",
         author: {
           name: "Elena Vance",
           role: "Senior Architectural Stylist",
@@ -690,28 +686,15 @@ export function BlogEditorModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-300 mb-1">Publication Date</label>
-                    <input
-                      type="text"
-                      value={form.date}
-                      onChange={(e) => setForm({ ...form, date: e.target.value })}
-                      placeholder="May 18, 2026"
-                      className="w-full bg-[#111827] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-gray-300 mb-1">Estimated Read Time</label>
-                    <input
-                      type="text"
-                      value={form.readTime}
-                      onChange={(e) => setForm({ ...form, readTime: e.target.value })}
-                      placeholder="5 Min Read"
-                      className="w-full bg-[#111827] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-300 mb-1">Publication Date</label>
+                  <input
+                    type="text"
+                    value={form.date}
+                    onChange={(e) => setForm({ ...form, date: e.target.value })}
+                    placeholder="May 18, 2026"
+                    className="w-full bg-[#111827] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white"
+                  />
                 </div>
               </div>
             </div>

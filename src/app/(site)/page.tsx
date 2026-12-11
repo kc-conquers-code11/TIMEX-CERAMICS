@@ -9,7 +9,6 @@ import { VideoGallerySection } from "@/components/home/VideoGallerySection";
 import { InspirationGallerySection } from "@/components/home/InspirationGallerySection";
 import { BlogJournalSection } from "@/components/home/BlogJournalSection";
 import { InspirationVideoSection } from "@/components/home/InspirationVideoSection";
-import { StickyVerticalCta } from "@/components/home/StickyVerticalCta";
 
 import { Metadata } from "next";
 import { getSeoMetadata, buildPageMetadata } from "@/services/seo";
@@ -80,9 +79,6 @@ export default async function HomePage() {
 
       {/* 11. DESIGN JOURNAL */}
       <BlogJournalSection />
-
-      {/* Sticky Right-Side Call-To-Action Panel */}
-      <StickyVerticalCta />
     </div>
   );
 }

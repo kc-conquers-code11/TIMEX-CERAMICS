@@ -5,7 +5,7 @@ export interface BlogPost {
   subtitle: string;
   category: string;
   date: string;
-  readTime: string;
+  readTime?: string;
   author: {
     name: string;
     role: string;

@@ -2428,8 +2428,17 @@ async function deleteTaxonomySectionItems(sectionKey, rawIdentifiers, store) {
     delListSet.add(sl);
     delListSet.add(pt);
     if (sectionKey === "color") {
-      delListSet.add(sl.replace(/-color$/, ""));
-      matchedPaths.add(taxNormalizePath(`/color/${sl.replace(/-color$/, "")}`));
+      const cleanColorSlug = sl.replace(/-color-tiles$/, "").replace(/-color$/, "");
+      delListSet.add(cleanColorSlug);
+      delListSet.add(`${cleanColorSlug}-color`);
+      delListSet.add(`${cleanColorSlug}-color-tiles`);
+      matchedPaths.add(taxNormalizePath(`/color/${cleanColorSlug}`));
+      matchedPaths.add(taxNormalizePath(`/${cleanColorSlug}-color`));
+      matchedPaths.add(taxNormalizePath(`/${cleanColorSlug}-color-tiles`));
+    } else if (sectionKey === "finish" || sectionKey === "shape") {
+      const oldSlug = sl.replace(/-tiles$/, "");
+      delListSet.add(oldSlug);
+      matchedPaths.add(taxNormalizePath(`/${oldSlug}`));
     }
   }
   deletedMap[sectionKey] = Array.from(delListSet);
@@ -2463,7 +2472,7 @@ async function deleteTaxonomySectionItems(sectionKey, rawIdentifiers, store) {
       );
     }
   } else if (sectionKey === "color") {
-    const rawColorSlugs = new Set(Array.from(matchedSlugs).map((s) => s.replace(/-color$/, "")));
+    const rawColorSlugs = new Set(Array.from(matchedSlugs).map((s) => s.replace(/-color-tiles$/, "").replace(/-color$/, "")));
     if (Array.isArray(store.colors)) {
       store.colors = store.colors.filter(
         (c) => !rawColorSlugs.has(String(c.slug || "").toLowerCase()) && !matchedNames.has(String(c.name || "").toLowerCase())
@@ -2510,7 +2519,7 @@ async function deleteTaxonomySectionItems(sectionKey, rawIdentifiers, store) {
           );
         }
         if (sectionKey === "color" && slugArr.length > 0) {
-          const colorSlugs = slugArr.map((s) => s.replace(/-color$/, ""));
+          const colorSlugs = slugArr.map((s) => s.replace(/-color-tiles$/, "").replace(/-color$/, ""));
           await pool.query(
             `DELETE FROM colors WHERE LOWER(slug) IN (${colorSlugs.map(() => "?").join(", ")})`,
             colorSlugs
@@ -2592,11 +2601,21 @@ router.post("/taxonomy-sections/:sectionKey", async (req, res) => {
     const oldSlug = body.originalSlug ? String(body.originalSlug).toLowerCase().trim() : "";
     const oldPath = body.originalPath ? taxNormalizePath(body.originalPath) : "";
 
+    const baseNameSlug = taxSlugify(name);
     let derivedSlug = body.slug
       ? taxSlugify(body.slug)
       : sectionKey === "size"
         ? taxSizeToSlug(name)
-        : taxSlugify(name + (sectionDef.slugSuffix && !name.toLowerCase().includes(sectionDef.slugSuffix.replace("-", "")) ? sectionDef.slugSuffix : ""));
+        : (() => {
+            const sfx = sectionDef.slugSuffix || "";
+            if (!sfx) return baseNameSlug;
+            if (baseNameSlug.endsWith(sfx)) return baseNameSlug;
+            if (sfx.endsWith("-tiles")) {
+              const altSfx = sfx.replace(/-tiles$/, "");
+              if (altSfx && baseNameSlug.endsWith(altSfx)) return `${baseNameSlug}-tiles`;
+            }
+            return `${baseNameSlug}${sfx}`;
+          })();
     if (!derivedSlug) {
       derivedSlug = `tax-${Date.now()}`;
     }
@@ -2637,7 +2656,11 @@ router.post("/taxonomy-sections/:sectionKey", async (req, res) => {
     if (Array.isArray(deletedMap[sectionKey])) {
       deletedMap[sectionKey] = deletedMap[sectionKey].filter((d) => {
         const dl = String(d).toLowerCase();
-        return dl !== derivedSlug && dl !== normPagePath && (sectionKey !== "color" || dl !== derivedSlug.replace(/-color$/, ""));
+        return (
+          dl !== derivedSlug &&
+          dl !== normPagePath &&
+          (sectionKey !== "color" || dl !== derivedSlug.replace(/-color-tiles$/, "").replace(/-color$/, ""))
+        );
       });
     }
 
@@ -2823,7 +2846,7 @@ router.post("/taxonomy-sections/:sectionKey", async (req, res) => {
         const defaultColors = require("../data/defaultColors.json");
         store.colors = JSON.parse(JSON.stringify(defaultColors || []));
       }
-      const colorSlug = derivedSlug.replace(/-color$/, "");
+      const colorSlug = derivedSlug.replace(/-color-tiles$/, "").replace(/-color$/, "");
       const cIdx = store.colors.findIndex(
         (c) => c && (String(c.slug || "").toLowerCase() === colorSlug || String(c.name || "").toLowerCase() === name.toLowerCase())
       );

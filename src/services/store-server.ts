@@ -334,7 +334,7 @@ export async function saveBlog(input: any): Promise<{ success: boolean; blog?: a
       subtitle: input.subtitle || "",
       category: input.category || "DESIGN TIPS",
       date: input.date || new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-      readTime: input.readTime || "5 Min Read",
+      readTime: input.readTime ? String(input.readTime).trim() : (existingIndex !== -1 ? existingBlogs[existingIndex].readTime || "" : ""),
       author,
       coverImage: input.coverImage || "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1200&q=80",
       excerpt: input.excerpt || "",

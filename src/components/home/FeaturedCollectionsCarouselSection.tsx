@@ -6,7 +6,100 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/animations/Reveal";
 import { STANDARD_PRODUCT_CATEGORIES, CategoryItem } from "@/services/categories";
-import { CollectionHoverOverlay, resolveCollectionSpecs } from "./CollectionHoverOverlay";
+import { CollectionHoverOverlay, CollectionSpecs, resolveCollectionSpecs } from "./CollectionHoverOverlay";
+
+interface ProductLike {
+  id?: string;
+  slug?: string;
+  name?: string;
+  size?: string;
+  availableSizes?: string[];
+  kgPerBox?: string | number;
+  kg_per_box?: string | number;
+  weight?: string | number;
+  pcsPerBox?: string | number;
+  pcs_per_box?: string | number;
+  packingDetails?: string | number;
+  specs?: CollectionSpecs;
+  description?: string;
+  short_description?: string;
+  category_name?: string;
+  category?: string;
+  finish?: string;
+}
+
+function findFeaturedProduct(
+  products: ProductLike[],
+  slug: string,
+  id: string,
+  name: string
+): ProductLike | undefined {
+  const targetSlug = slug.toLowerCase();
+  const targetName = name.toLowerCase();
+  return products.find(
+    (p) =>
+      String(p.slug || "").trim().toLowerCase() === targetSlug ||
+      p.id === id ||
+      String(p.name || "").trim().toLowerCase() === targetName
+  );
+}
+
+function buildFeaturedProductCard(
+  prod: ProductLike | undefined,
+  defaults: {
+    id: string;
+    slug: string;
+    name: string;
+    size: string;
+    kgPerBox: string;
+    pcsPerBox: string;
+    category: string;
+    finish: string;
+    image: string;
+    tagline?: string;
+  }
+): FeaturedCard {
+  const rawFinish = prod?.finish?.trim();
+  const finish =
+    rawFinish && rawFinish.toLowerCase() === "matte"
+      ? "Matt"
+      : rawFinish || defaults.finish;
+  const fallbackSummary = [
+    prod?.category_name || prod?.category || defaults.category,
+    finish,
+  ]
+    .filter(Boolean)
+    .join(" • ");
+
+  const slug = prod?.slug || defaults.slug;
+
+  return {
+    id: prod?.id || defaults.id,
+    slug,
+    name: prod?.name || defaults.name,
+    size:
+      prod?.size ||
+      (Array.isArray(prod?.availableSizes) && prod.availableSizes.length > 0
+        ? prod.availableSizes[0]
+        : defaults.size),
+    kgPerBox: prod?.kgPerBox || prod?.kg_per_box || prod?.weight || defaults.kgPerBox,
+    pcsPerBox:
+      prod?.pcsPerBox || prod?.pcs_per_box || prod?.packingDetails || defaults.pcsPerBox,
+    specs: prod?.specs,
+    tagline:
+      defaults.tagline ||
+      prod?.description?.split("\n")[0]?.trim() ||
+      prod?.short_description?.trim() ||
+      fallbackSummary,
+    description:
+      defaults.tagline ||
+      prod?.description ||
+      prod?.short_description ||
+      fallbackSummary,
+    image: defaults.image,
+    link: `/product/${slug}`,
+  };
+}
 
 interface FeaturedCard {
   id: string;
@@ -23,9 +116,10 @@ interface FeaturedCard {
 }
 
 const DEFAULT_CATEGORY_TAGLINES: Record<string, string> = {
-  "combo-series": "Striking patterns tailored for modern spaces.",
   brick: "Urban textures for timeless charm.",
-  "lumina-series": "Where light sculpts the wall.",
+  "lumina-series": "Refined Details. Radiant Spaces.",
+  "elegance-series": "Heritage Meets Modern Design.",
+  glamour: "Patterns That Make a Statement.",
   "vestige-series": "Where marble begins to soften.",
   marble: "Luxury that never goes out of style.",
   hexagon: "Geometric beauty in every detail.",
@@ -193,33 +287,7 @@ export function FeaturedCollectionsCarouselSection({
     };
   }, [initialProducts.length]);
 
-  // Featured collection cards: Combo Series, Lumina Series, Vestige Series
-  const comboProd = products.find(
-    (p) =>
-      p.slug === "combo-series" ||
-      p.id === "prod-1793691029424-d048fc" ||
-      String(p.name || "").toLowerCase() === "combo series"
-  );
-
-  const comboCard: FeaturedCard = {
-    id: comboProd?.id || "prod-1793691029424-d048fc",
-    slug: "combo-series",
-    name: comboProd?.name || "Combo Series",
-    size:
-      comboProd?.size ||
-      (Array.isArray(comboProd?.availableSizes) ? comboProd.availableSizes[0] : "240mm x 740mm"),
-    kgPerBox: comboProd?.kgPerBox || comboProd?.kg_per_box || "20",
-    pcsPerBox: comboProd?.pcsPerBox || comboProd?.pcs_per_box || "7",
-    specs: comboProd?.specs,
-    tagline: "Striking patterns tailored for modern spaces.",
-    description: "Striking patterns tailored for modern spaces.",
-    image:
-      (Array.isArray(comboProd?.images) && comboProd?.images[0]) ||
-      comboProd?.image ||
-      "/uploads/products/Combo-Burdeos-AMB.webp",
-    link: "/product/combo-series",
-  };
-
+  // Featured collection cards: Lumina Series, Elegance Series, Glamour
   const luminaProd = products.find(
     (p) =>
       p.slug === "lumina-series" ||
@@ -240,49 +308,57 @@ export function FeaturedCollectionsCarouselSection({
     tagline:
       DEFAULT_CATEGORY_TAGLINES["lumina-series"] ||
       luminaProd?.description?.split("\n")[0]?.trim() ||
-      "Where light sculpts the wall.",
-    description: luminaProd?.description || "Where light sculpts the wall.",
-    image:
-      (Array.isArray(luminaProd?.images) && luminaProd?.images[0]) ||
-      luminaProd?.image ||
-      "/uploads/products/lumina-6174_result.webp",
+      "Refined Details. Radiant Spaces.",
+    description: luminaProd?.description || "Refined Details. Radiant Spaces.",
+    image: "/uploads/products/LUMINA-RICHEN-RIVIA-RICHEN_result.webp",
     link: "/product/lumina-series",
   };
 
-  const vestigeProd = products.find(
-    (p) =>
-      p.slug === "vestige-series" ||
-      p.id === "prod-1792744711222-58fc97" ||
-      String(p.name || "").toLowerCase() === "vestige series"
+  const eleganceProd = findFeaturedProduct(
+    products,
+    "elegance-series",
+    "prod-1791625849716-f76c5c",
+    "Elegance Series"
   );
 
-  const vestigeCard: FeaturedCard = {
-    id: vestigeProd?.id || "prod-1792744711222-58fc97",
-    slug: "vestige-series",
-    name: vestigeProd?.name || "Vestige Series",
-    size:
-      vestigeProd?.size ||
-      (Array.isArray(vestigeProd?.availableSizes) ? vestigeProd.availableSizes[0] : "55mm x 220mm"),
-    kgPerBox: vestigeProd?.kgPerBox || vestigeProd?.kg_per_box || "8",
-    pcsPerBox: vestigeProd?.pcsPerBox || vestigeProd?.pcs_per_box || "34",
-    specs: vestigeProd?.specs,
-    tagline:
-      DEFAULT_CATEGORY_TAGLINES["vestige-series"] ||
-      vestigeProd?.description?.split("\n")[0]?.trim() ||
-      "Where marble begins to soften.",
-    description: vestigeProd?.description || "Where marble begins to soften.",
-    image:
-      (Array.isArray(vestigeProd?.images) && vestigeProd?.images[0]) ||
-      vestigeProd?.image ||
-      "/uploads/products/Vestige-Brescia-AMB-2.webp",
-    link: "/product/vestige-series",
-  };
+  const eleganceCard = buildFeaturedProductCard(eleganceProd, {
+    id: "prod-1791625849716-f76c5c",
+    slug: "elegance-series",
+    name: "Elegance Series",
+    size: "200mm x 200mm",
+    kgPerBox: "19",
+    pcsPerBox: "25",
+    category: "Moroccan Tiles",
+    finish: "Matt",
+    image: "/uploads/products/Elegance-Deco-Brown-AMB.webp",
+    tagline: DEFAULT_CATEGORY_TAGLINES["elegance-series"],
+  });
+
+  const glamourProd = findFeaturedProduct(
+    products,
+    "glamour",
+    "prod-1796800310501-4c6985",
+    "Glamour"
+  );
+
+  const glamourCard = buildFeaturedProductCard(glamourProd, {
+    id: "prod-1796800310501-4c6985",
+    slug: "glamour",
+    name: "Glamour",
+    size: "200mm X 200mm",
+    kgPerBox: "19",
+    pcsPerBox: "25",
+    category: "Moroccan",
+    finish: "Matt",
+    image: "https://www.timexceramic.com/uploads/products/Glamour-Green-AMB-200x200.webp",
+    tagline: DEFAULT_CATEGORY_TAGLINES.glamour,
+  });
 
   const hasCatalogData = products.length > 0;
   const featuredCards: FeaturedCard[] = [
-    !hasCatalogData || comboProd ? comboCard : null,
     !hasCatalogData || luminaProd ? luminaCard : null,
-    !hasCatalogData || vestigeProd ? vestigeCard : null,
+    !hasCatalogData || eleganceProd ? eleganceCard : null,
+    !hasCatalogData || glamourProd ? glamourCard : null,
   ].filter((c): c is FeaturedCard => Boolean(c));
 
   return (

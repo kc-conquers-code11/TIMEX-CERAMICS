@@ -52,7 +52,7 @@ const TAXONOMY_SECTIONS = [
     filterKey: "finish",
     groupId: "finish",
     eyebrow: "SURFACE FINISH",
-    slugSuffix: "-finish",
+    slugSuffix: "-finish-tiles",
   },
   {
     key: "shape",
@@ -60,7 +60,7 @@ const TAXONOMY_SECTIONS = [
     filterKey: "shape",
     groupId: "shape",
     eyebrow: "GEOMETRIC ARCHITECTURE",
-    slugSuffix: "-shape",
+    slugSuffix: "-shape-tiles",
   },
   {
     key: "size",
@@ -92,7 +92,7 @@ const TAXONOMY_SECTIONS = [
     filterKey: "color",
     groupId: "color",
     eyebrow: "CHROMATIC PALETTE",
-    slugSuffix: "-color",
+    slugSuffix: "-color-tiles",
   },
 ];
 
@@ -113,33 +113,33 @@ const MATERIAL_SEED = [
 ];
 
 const FINISH_SEED = [
-  { name: "Matt", slug: "matt-finish", filterValue: "Matt" },
-  { name: "Glossy", slug: "glossy-finish", filterValue: "Glossy" },
-  { name: "Rustic", slug: "rustic-finish", filterValue: "Rustic" },
-  { name: "Textured", slug: "textured-finish", filterValue: "Textured" },
-  { name: "3D", slug: "3d-finish", filterValue: "3D" },
-  { name: "Metallic", slug: "metallic-finish", filterValue: "Metallic" },
-  { name: "Hand-Made", slug: "hand-made-finish", filterValue: "Hand-Made" },
-  { name: "Modern", slug: "modern-finish", filterValue: "Modern" },
-  { name: "Contemporary", slug: "contemporary-finish", filterValue: "Contemporary" },
-  { name: "Vintage", slug: "vintage-finish", filterValue: "Vintage" },
+  { name: "Matt", slug: "matt-finish-tiles", filterValue: "Matt" },
+  { name: "Glossy", slug: "glossy-finish-tiles", filterValue: "Glossy" },
+  { name: "Rustic", slug: "rustic-finish-tiles", filterValue: "Rustic" },
+  { name: "Textured", slug: "textured-finish-tiles", filterValue: "Textured" },
+  { name: "3D", slug: "3d-finish-tiles", filterValue: "3D" },
+  { name: "Metallic", slug: "metallic-finish-tiles", filterValue: "Metallic" },
+  { name: "Hand-Made", slug: "hand-made-finish-tiles", filterValue: "Hand-Made" },
+  { name: "Modern", slug: "modern-finish-tiles", filterValue: "Modern" },
+  { name: "Contemporary", slug: "contemporary-finish-tiles", filterValue: "Contemporary" },
+  { name: "Vintage", slug: "vintage-finish-tiles", filterValue: "Vintage" },
 ];
 
 const SHAPE_SEED = [
-  { name: "Rectangle", slug: "rectangle-shape", filterValue: "Rectangle" },
-  { name: "Square", slug: "square-shape", filterValue: "Square" },
-  { name: "Hexagon", slug: "hexagon-shape", filterValue: "Hexagon" },
-  { name: "Octagon", slug: "octagon-shape", filterValue: "Octagon" },
-  { name: "Brick", slug: "brick-shape", filterValue: "Brick" },
-  { name: "Modular", slug: "modular-shape", filterValue: "Modular" },
-  { name: "Diamond", slug: "diamond-shape", filterValue: "Diamond" },
-  { name: "Fishscal", slug: "fishscal-shape", filterValue: "Fishscal" },
-  { name: "Kite", slug: "kite-shape", filterValue: "Kite" },
-  { name: "Petal", slug: "petal-shape", filterValue: "Petal" },
-  { name: "Chevron", slug: "chevron-shape", filterValue: "Chevron" },
-  { name: "Geometric", slug: "geometric-shape", filterValue: "Geometric" },
-  { name: "Gesigner", slug: "gesigner-shape", filterValue: "Gesigner" },
-  { name: "Decorative", slug: "decorative-shape", filterValue: "Decorative" },
+  { name: "Rectangle", slug: "rectangle-shape-tiles", filterValue: "Rectangle" },
+  { name: "Square", slug: "square-shape-tiles", filterValue: "Square" },
+  { name: "Hexagon", slug: "hexagon-shape-tiles", filterValue: "Hexagon" },
+  { name: "Octagon", slug: "octagon-shape-tiles", filterValue: "Octagon" },
+  { name: "Brick", slug: "brick-shape-tiles", filterValue: "Brick" },
+  { name: "Modular", slug: "modular-shape-tiles", filterValue: "Modular" },
+  { name: "Diamond", slug: "diamond-shape-tiles", filterValue: "Diamond" },
+  { name: "Fishscal", slug: "fishscal-shape-tiles", filterValue: "Fishscal" },
+  { name: "Kite", slug: "kite-shape-tiles", filterValue: "Kite" },
+  { name: "Petal", slug: "petal-shape-tiles", filterValue: "Petal" },
+  { name: "Chevron", slug: "chevron-shape-tiles", filterValue: "Chevron" },
+  { name: "Geometric", slug: "geometric-shape-tiles", filterValue: "Geometric" },
+  { name: "Gesigner", slug: "gesigner-shape-tiles", filterValue: "Gesigner" },
+  { name: "Decorative", slug: "decorative-shape-tiles", filterValue: "Decorative" },
 ];
 
 const RAW_SIZE_NAMES = [
@@ -243,7 +243,7 @@ const COLOR_FALLBACK_SEED = [
   "Gold", "Green", "Grey", "Pink", "Red", "Silver", "White", "Yellow",
 ].map((name) => {
   const s = slugify(name);
-  return { name, slug: `${s}-color`, colorSlug: s, filterValue: name };
+  return { name, slug: `${s}-color-tiles`, colorSlug: s, filterValue: name };
 });
 
 function parseContentJsonSafe(raw) {
@@ -394,7 +394,7 @@ function buildBaseSeedForSection(sectionKey, store) {
       for (const s of customShapes) {
         const name = typeof s === "string" ? s : s?.name;
         if (!name) continue;
-        const slug = `${slugify(name)}-shape`;
+        const slug = `${slugify(name)}-shape-tiles`;
         if (seen.has(slug)) continue;
         seen.add(slug);
         out.push({
@@ -481,13 +481,13 @@ function buildBaseSeedForSection(sectionKey, store) {
       for (const c of storeColors) {
         if (!c || !c.name) continue;
         const rawSlug = slugify(c.slug || c.name);
-        const pageSlug = rawSlug.endsWith("-color") ? rawSlug : `${rawSlug}-color`;
+        const pageSlug = rawSlug.endsWith("-color-tiles") ? rawSlug : rawSlug.endsWith("-color") ? `${rawSlug}-tiles` : `${rawSlug}-color-tiles`;
         if (seen.has(pageSlug)) continue;
         seen.add(pageSlug);
         out.push({
           name: c.name,
           slug: pageSlug,
-          colorSlug: rawSlug.replace(/-color$/, ""),
+          colorSlug: rawSlug.replace(/-color-tiles$/, "").replace(/-color$/, ""),
           page_path: `/${pageSlug}`,
           title: `${c.name} Color Tiles`,
           filterValue: c.name,
@@ -617,7 +617,7 @@ async function getSectionItems(sectionKey, store, calculateItemSeoScore) {
     const pathKey = normalizePath(item.page_path);
     const altColorKey =
       sectionKey === "color"
-        ? normalizePath(`/color/${String(item.slug).replace(/-color$/, "")}`)
+        ? normalizePath(`/color/${String(item.slug).replace(/-color(?:-tiles)?$/, "")}`)
         : "";
     const seoRec =
       mysqlSeoMap.get(pathKey) ||

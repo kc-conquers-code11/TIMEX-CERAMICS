@@ -457,7 +457,7 @@ export async function getProducts(filters?: ProductFilterInput): Promise<any[]> 
       result = result.filter((p) => p.material?.toLowerCase().includes(m));
     }
     if (filters.color) {
-      const target = filters.color.replace(/-color$/, "").toLowerCase().trim();
+      const target = filters.color.replace(/-color-tiles$/, "").replace(/-color$/, "").toLowerCase().trim();
       result = result.filter((p) => {
         const pColor = (p.color || "").toLowerCase().trim();
         const availColors: string[] = Array.isArray(p.availableColors)

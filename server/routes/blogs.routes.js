@@ -249,7 +249,7 @@ router.post("/", async (req, res) => {
       subtitle: data.subtitle || "",
       category: data.category || "DESIGN TIPS",
       date: data.date || new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-      readTime: data.readTime || "5 Min Read",
+      readTime: data.readTime ? String(data.readTime).trim() : "",
       author: data.author || {
         name: data.authorName || "Timex Design Editorial",
         role: data.authorRole || "Senior Tile Architect",
@@ -284,7 +284,7 @@ router.post("/", async (req, res) => {
           newBlog.author.name, newBlog.author.role, newBlog.author.avatar,
           newBlog.coverImage, newBlog.excerpt,
           JSON.stringify(newBlog.content), JSON.stringify(newBlog.tags),
-          newBlog.status, newBlog.readTime, newBlog.metaTitle,
+          newBlog.status, newBlog.readTime || null, newBlog.metaTitle,
           newBlog.metaDescription, newBlog.keywords
         ]
       );
@@ -350,7 +350,7 @@ router.put("/:id", async (req, res) => {
           updated.author?.avatar || current.author?.avatar, updated.coverImage || current.coverImage,
           updated.excerpt || "", JSON.stringify(updated.content || current.content),
           JSON.stringify(updated.tags || current.tags), updated.status || "Published",
-          updated.readTime || "5 Min Read", updated.metaTitle || `${updated.title} | Timex Ceramic Blog`,
+          updated.readTime || null, updated.metaTitle || `${updated.title} | Timex Ceramic Blog`,
           updated.metaDescription || updated.excerpt || "", updated.keywords || "",
           current.id
         ]

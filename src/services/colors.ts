@@ -32,7 +32,7 @@ export function getStoredColors(options: { activeOnly?: boolean } = {}): ColorIt
           data.deleted_taxonomy_pages.color.forEach((v: any) => {
             const clean = String(v).toLowerCase().replace(/^\//, "").trim();
             deletedSet.add(clean);
-            deletedSet.add(clean.replace(/-color$/, ""));
+            deletedSet.add(clean.replace(/-color-tiles$/, "").replace(/-color$/, ""));
           });
         }
         if (Array.isArray(data.colors) && data.colors.length > 0) {
@@ -51,7 +51,7 @@ export function getStoredColors(options: { activeOnly?: boolean } = {}): ColorIt
   if (deletedSet.size > 0) {
     list = list.filter((c) => {
       const s = String(c.slug || "").toLowerCase();
-      return !deletedSet.has(s) && !deletedSet.has(`${s}-color`);
+      return !deletedSet.has(s) && !deletedSet.has(`${s}-color`) && !deletedSet.has(`${s}-color-tiles`);
     });
   }
 
@@ -64,7 +64,7 @@ export function getStoredColors(options: { activeOnly?: boolean } = {}): ColorIt
 
 export function getColorBySlug(slug: string): ColorItem | null {
   const colors = getStoredColors();
-  const normalized = slug.toLowerCase().trim().replace(/-color$/, "");
+  const normalized = slug.toLowerCase().trim().replace(/-color-tiles$/, "").replace(/-color$/, "");
   return (
     colors.find(
       (c) =>

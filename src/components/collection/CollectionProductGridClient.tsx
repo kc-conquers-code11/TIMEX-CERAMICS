@@ -145,7 +145,7 @@ export function CollectionProductGridClient({
             Showing all {products.length} results
           </span>
           <h2 className="font-serif text-3xl md:text-4xl font-bold text-[#101B38]">
-            {collectionName} Series
+            {collectionName.replace(/\s+Series$/i, "").trim()} tile designs
           </h2>
         </div>
 
@@ -277,7 +277,7 @@ export function CollectionProductGridClient({
           })}
         </div>
       ) : (
-        <div className={`grid grid-cols-1 ${displayProducts.length <= 2 ? "md:grid-cols-2 max-w-4xl mx-auto" : "md:grid-cols-2 lg:grid-cols-3"} gap-6 md:gap-8`}>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
           {displayProducts.map((prod) => (
             <ProductCard key={prod.id || prod.slug} product={prod} />
           ))}

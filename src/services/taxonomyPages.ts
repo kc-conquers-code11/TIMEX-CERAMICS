@@ -70,7 +70,9 @@ export async function resolveTaxonomyPageServerAsync(
   const deletedMap = await getDeletedMapAsync(store);
 
   const isColorRoute = normPath.startsWith("/color/");
-  const strippedColorSlug = isColorRoute ? normPath.slice("/color/".length) : cleanSlug.replace(/-color$/, "");
+  const strippedColorSlug = isColorRoute
+    ? normPath.slice("/color/".length)
+    : cleanSlug.replace(/-color-tiles$/, "").replace(/-color$/, "");
 
   // Check if explicitly deleted in any taxonomy section
   for (const [secKey, list] of Object.entries(deletedMap)) {
@@ -78,10 +80,14 @@ export async function resolveTaxonomyPageServerAsync(
     if (
       set.has(cleanSlug) ||
       set.has(normPath) ||
+      set.has(cleanSlug.replace(/-tiles$/, "")) ||
+      set.has(`/${cleanSlug.replace(/-tiles$/, "")}`) ||
       (secKey === "color" &&
         (set.has(strippedColorSlug) ||
+          set.has(`${strippedColorSlug}-color-tiles`) ||
           set.has(`${strippedColorSlug}-color`) ||
           set.has(`/color/${strippedColorSlug}`) ||
+          set.has(`/${strippedColorSlug}-color-tiles`) ||
           set.has(`/${strippedColorSlug}-color`)))
     ) {
       return { status: "deleted" };
@@ -99,9 +105,19 @@ export async function resolveTaxonomyPageServerAsync(
   // Look up custom or edited taxonomy pages in MySQL + store.json
   const altPaths = [normPath];
   if (isColorRoute) {
+    altPaths.push(`/${strippedColorSlug}-color-tiles`);
     altPaths.push(`/${strippedColorSlug}-color`);
-  } else if (cleanSlug.endsWith("-color")) {
+  } else if (cleanSlug.endsWith("-color-tiles") || cleanSlug.endsWith("-color")) {
     altPaths.push(`/color/${strippedColorSlug}`);
+    if (cleanSlug.endsWith("-color-tiles")) {
+      altPaths.push(`/${strippedColorSlug}-color`);
+    } else {
+      altPaths.push(`/${strippedColorSlug}-color-tiles`);
+    }
+  } else if (cleanSlug.endsWith("-finish-tiles") || cleanSlug.endsWith("-shape-tiles")) {
+    altPaths.push(`/${cleanSlug.replace(/-tiles$/, "")}`);
+  } else if (cleanSlug.endsWith("-finish") || cleanSlug.endsWith("-shape")) {
+    altPaths.push(`/${cleanSlug}-tiles`);
   }
 
   const dbRows = await queryMysqlSafe(
@@ -163,7 +179,7 @@ export async function resolveTaxonomyPageServerAsync(
   for (const s of customShapes) {
     const nm = typeof s === "string" ? s : s?.name;
     if (!nm) continue;
-    const slug = `${nm.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-")}-shape`;
+    const slug = `${nm.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-")}-shape-tiles`;
     if (slug === cleanSlug) {
       return {
         status: "found",
@@ -181,7 +197,7 @@ export async function resolveTaxonomyPageServerAsync(
   }
 
   // Fallback check: dynamic colors added via Admin Colors Manager (MySQL colors table + store.colors)
-  if (isColorRoute || cleanSlug.endsWith("-color")) {
+  if (isColorRoute || cleanSlug.endsWith("-color-tiles") || cleanSlug.endsWith("-color")) {
     const targetColorSlug = strippedColorSlug.toLowerCase().trim();
     const dbColors = await queryMysqlSafe(
       `SELECT id, name, slug, hex, is_active
@@ -194,7 +210,7 @@ export async function resolveTaxonomyPageServerAsync(
     const storeColors: any[] = Array.isArray(store.colors) ? store.colors : [];
     const matchedStoreColor = storeColors.find((c) => {
       if (!c || c.isActive === false) return false;
-      const cSlug = String(c.slug || c.name || "").toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/-color$/, "");
+      const cSlug = String(c.slug || c.name || "").toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/-color-tiles$/, "").replace(/-color$/, "");
       return cSlug === targetColorSlug;
     });
     const matchedColor = (dbColors && dbColors[0]) || matchedStoreColor || null;
@@ -209,8 +225,8 @@ export async function resolveTaxonomyPageServerAsync(
         pageTitle: `${cName} Color Tiles`,
         pageDescription: `Explore Timex Ceramic's curated ${cName} color tile collection engineered with Italian ceramic craftsmanship.`,
         pageEyebrow: "CHROMATIC PALETTE",
-        pagePath: `/${targetColorSlug}-color`,
-        slug: `${targetColorSlug}-color`,
+        pagePath: `/${targetColorSlug}-color-tiles`,
+        slug: `${targetColorSlug}-color-tiles`,
         hexCode: matchedColor.hex || matchedColor.hexCode || "",
       };
     }

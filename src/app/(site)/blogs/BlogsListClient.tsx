@@ -123,8 +123,12 @@ export function BlogsListClient({ initialBlogs }: BlogsListClientProps) {
                   <div className="space-y-4">
                     <div className="flex items-center space-x-3 text-[10px] text-[#C95745] font-semibold uppercase tracking-widest">
                       <span>{featuredPost.category}</span>
-                      <span>•</span>
-                      <span>{featuredPost.readTime}</span>
+                      {featuredPost.readTime && String(featuredPost.readTime).trim() && (
+                        <>
+                          <span>•</span>
+                          <span>{featuredPost.readTime}</span>
+                        </>
+                      )}
                     </div>
 
                     <h2 className="font-serif text-2xl md:text-4xl font-bold text-[#101B38] group-hover:text-[#C95745] transition-colors duration-300 leading-snug">
@@ -193,11 +197,15 @@ export function BlogsListClient({ initialBlogs }: BlogsListClientProps) {
                         <Calendar className="w-3 h-3 text-[#C95745]" />
                         <span>{post.date}</span>
                       </span>
-                      <span>•</span>
-                      <span className="flex items-center space-x-1">
-                        <Clock className="w-3 h-3 text-[#C95745]" />
-                        <span>{post.readTime}</span>
-                      </span>
+                      {post.readTime && String(post.readTime).trim() && (
+                        <>
+                          <span>•</span>
+                          <span className="flex items-center space-x-1">
+                            <Clock className="w-3 h-3 text-[#C95745]" />
+                            <span>{post.readTime}</span>
+                          </span>
+                        </>
+                      )}
                     </div>
 
                     <h3 className="font-serif text-xl font-bold text-[#101B38] group-hover:text-[#C95745] transition-colors duration-300 leading-snug line-clamp-2">

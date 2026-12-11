@@ -101,34 +101,34 @@ export const SPACE_ITEMS: FilterItem[] = [
 
 // 6. Tiles by Finish
 export const FINISH_ITEMS: FilterItem[] = [
-  { name: "Matt", href: "/matt-finish", slug: "matt-finish", filterKey: "finish", filterValue: "Matt" },
-  { name: "Glossy", href: "/glossy-finish", slug: "glossy-finish", filterKey: "finish", filterValue: "Glossy" },
-  { name: "Rustic", href: "/rustic-finish", slug: "rustic-finish", filterKey: "finish", filterValue: "Rustic" },
-  { name: "Textured", href: "/textured-finish", slug: "textured-finish", filterKey: "finish", filterValue: "Textured" },
-  { name: "3D", href: "/3d-finish", slug: "3d-finish", filterKey: "finish", filterValue: "3D" },
-  { name: "Metallic", href: "/metallic-finish", slug: "metallic-finish", filterKey: "finish", filterValue: "Metallic" },
-  { name: "Hand-Made", href: "/hand-made-finish", slug: "hand-made-finish", filterKey: "finish", filterValue: "Hand-Made" },
-  { name: "Modern", href: "/modern-finish", slug: "modern-finish", filterKey: "finish", filterValue: "Modern" },
-  { name: "Contemporary", href: "/contemporary-finish", slug: "contemporary-finish", filterKey: "finish", filterValue: "Contemporary" },
-  { name: "Vintage", href: "/vintage-finish", slug: "vintage-finish", filterKey: "finish", filterValue: "Vintage" },
+  { name: "Matt", href: "/matt-finish-tiles", slug: "matt-finish-tiles", filterKey: "finish", filterValue: "Matt" },
+  { name: "Glossy", href: "/glossy-finish-tiles", slug: "glossy-finish-tiles", filterKey: "finish", filterValue: "Glossy" },
+  { name: "Rustic", href: "/rustic-finish-tiles", slug: "rustic-finish-tiles", filterKey: "finish", filterValue: "Rustic" },
+  { name: "Textured", href: "/textured-finish-tiles", slug: "textured-finish-tiles", filterKey: "finish", filterValue: "Textured" },
+  { name: "3D", href: "/3d-finish-tiles", slug: "3d-finish-tiles", filterKey: "finish", filterValue: "3D" },
+  { name: "Metallic", href: "/metallic-finish-tiles", slug: "metallic-finish-tiles", filterKey: "finish", filterValue: "Metallic" },
+  { name: "Hand-Made", href: "/hand-made-finish-tiles", slug: "hand-made-finish-tiles", filterKey: "finish", filterValue: "Hand-Made" },
+  { name: "Modern", href: "/modern-finish-tiles", slug: "modern-finish-tiles", filterKey: "finish", filterValue: "Modern" },
+  { name: "Contemporary", href: "/contemporary-finish-tiles", slug: "contemporary-finish-tiles", filterKey: "finish", filterValue: "Contemporary" },
+  { name: "Vintage", href: "/vintage-finish-tiles", slug: "vintage-finish-tiles", filterKey: "finish", filterValue: "Vintage" },
 ];
 
 // 7. Tiles by Shape
 export const SHAPE_ITEMS: FilterItem[] = [
-  { name: "Rectangle", href: "/rectangle-shape", slug: "rectangle-shape", filterKey: "shape", filterValue: "Rectangle" },
-  { name: "Square", href: "/square-shape", slug: "square-shape", filterKey: "shape", filterValue: "Square" },
-  { name: "Hexagon", href: "/hexagon-shape", slug: "hexagon-shape", filterKey: "shape", filterValue: "Hexagon" },
-  { name: "Octagon", href: "/octagon-shape", slug: "octagon-shape", filterKey: "shape", filterValue: "Octagon" },
-  { name: "Brick", href: "/brick-shape", slug: "brick-shape", filterKey: "shape", filterValue: "Brick" },
-  { name: "Modular", href: "/modular-shape", slug: "modular-shape", filterKey: "shape", filterValue: "Modular" },
-  { name: "Diamond", href: "/diamond-shape", slug: "diamond-shape", filterKey: "shape", filterValue: "Diamond" },
-  { name: "Fishscal", href: "/fishscal-shape", slug: "fishscal-shape", filterKey: "shape", filterValue: "Fishscal" },
-  { name: "Kite", href: "/kite-shape", slug: "kite-shape", filterKey: "shape", filterValue: "Kite" },
-  { name: "Petal", href: "/petal-shape", slug: "petal-shape", filterKey: "shape", filterValue: "Petal" },
-  { name: "Chevron", href: "/chevron-shape", slug: "chevron-shape", filterKey: "shape", filterValue: "Chevron" },
-  { name: "Geometric", href: "/geometric-shape", slug: "geometric-shape", filterKey: "shape", filterValue: "Geometric" },
-  { name: "Gesigner", href: "/gesigner-shape", slug: "gesigner-shape", filterKey: "shape", filterValue: "Gesigner" },
-  { name: "Decorative", href: "/decorative-shape", slug: "decorative-shape", filterKey: "shape", filterValue: "Decorative" },
+  { name: "Rectangle", href: "/rectangle-shape-tiles", slug: "rectangle-shape-tiles", filterKey: "shape", filterValue: "Rectangle" },
+  { name: "Square", href: "/square-shape-tiles", slug: "square-shape-tiles", filterKey: "shape", filterValue: "Square" },
+  { name: "Hexagon", href: "/hexagon-shape-tiles", slug: "hexagon-shape-tiles", filterKey: "shape", filterValue: "Hexagon" },
+  { name: "Octagon", href: "/octagon-shape-tiles", slug: "octagon-shape-tiles", filterKey: "shape", filterValue: "Octagon" },
+  { name: "Brick", href: "/brick-shape-tiles", slug: "brick-shape-tiles", filterKey: "shape", filterValue: "Brick" },
+  { name: "Modular", href: "/modular-shape-tiles", slug: "modular-shape-tiles", filterKey: "shape", filterValue: "Modular" },
+  { name: "Diamond", href: "/diamond-shape-tiles", slug: "diamond-shape-tiles", filterKey: "shape", filterValue: "Diamond" },
+  { name: "Fishscal", href: "/fishscal-shape-tiles", slug: "fishscal-shape-tiles", filterKey: "shape", filterValue: "Fishscal" },
+  { name: "Kite", href: "/kite-shape-tiles", slug: "kite-shape-tiles", filterKey: "shape", filterValue: "Kite" },
+  { name: "Petal", href: "/petal-shape-tiles", slug: "petal-shape-tiles", filterKey: "shape", filterValue: "Petal" },
+  { name: "Chevron", href: "/chevron-shape-tiles", slug: "chevron-shape-tiles", filterKey: "shape", filterValue: "Chevron" },
+  { name: "Geometric", href: "/geometric-shape-tiles", slug: "geometric-shape-tiles", filterKey: "shape", filterValue: "Geometric" },
+  { name: "Gesigner", href: "/gesigner-shape-tiles", slug: "gesigner-shape-tiles", filterKey: "shape", filterValue: "Gesigner" },
+  { name: "Decorative", href: "/decorative-shape-tiles", slug: "decorative-shape-tiles", filterKey: "shape", filterValue: "Decorative" },
 ];
 
 // 8. Tiles By Design
@@ -145,22 +145,22 @@ export const DESIGN_ITEMS: FilterItem[] = [
 
 // 9. Tiles By Color
 export const COLOR_ITEMS: FilterItem[] = [
-  { name: "Beige", href: "/beige-color", slug: "beige-color", filterKey: "color", filterValue: "Beige" },
-  { name: "Black", href: "/black-color", slug: "black-color", filterKey: "color", filterValue: "Black" },
-  { name: "Blue", href: "/blue-color", slug: "blue-color", filterKey: "color", filterValue: "Blue" },
-  { name: "Brown", href: "/brown-color", slug: "brown-color", filterKey: "color", filterValue: "Brown" },
-  { name: "Colourful", href: "/colourful-color", slug: "colourful-color", filterKey: "color", filterValue: "Colourful" },
-  { name: "Copper", href: "/copper-color", slug: "copper-color", filterKey: "color", filterValue: "Copper" },
-  { name: "Cotto", href: "/cotto-color", slug: "cotto-color", filterKey: "color", filterValue: "Cotto" },
-  { name: "Dark Wenge", href: "/dark-wenge-color", slug: "dark-wenge-color", filterKey: "color", filterValue: "Dark Wenge" },
-  { name: "Gold", href: "/gold-color", slug: "gold-color", filterKey: "color", filterValue: "Gold" },
-  { name: "Green", href: "/green-color", slug: "green-color", filterKey: "color", filterValue: "Green" },
-  { name: "Grey", href: "/grey-color", slug: "grey-color", filterKey: "color", filterValue: "Grey" },
-  { name: "Pink", href: "/pink-color", slug: "pink-color", filterKey: "color", filterValue: "Pink" },
-  { name: "Red", href: "/red-color", slug: "red-color", filterKey: "color", filterValue: "Red" },
-  { name: "Silver", href: "/silver-color", slug: "silver-color", filterKey: "color", filterValue: "Silver" },
-  { name: "White", href: "/white-color", slug: "white-color", filterKey: "color", filterValue: "White" },
-  { name: "Yellow", href: "/yellow-color", slug: "yellow-color", filterKey: "color", filterValue: "Yellow" },
+  { name: "Beige", href: "/beige-color-tiles", slug: "beige-color-tiles", filterKey: "color", filterValue: "Beige" },
+  { name: "Black", href: "/black-color-tiles", slug: "black-color-tiles", filterKey: "color", filterValue: "Black" },
+  { name: "Blue", href: "/blue-color-tiles", slug: "blue-color-tiles", filterKey: "color", filterValue: "Blue" },
+  { name: "Brown", href: "/brown-color-tiles", slug: "brown-color-tiles", filterKey: "color", filterValue: "Brown" },
+  { name: "Colourful", href: "/colourful-color-tiles", slug: "colourful-color-tiles", filterKey: "color", filterValue: "Colourful" },
+  { name: "Copper", href: "/copper-color-tiles", slug: "copper-color-tiles", filterKey: "color", filterValue: "Copper" },
+  { name: "Cotto", href: "/cotto-color-tiles", slug: "cotto-color-tiles", filterKey: "color", filterValue: "Cotto" },
+  { name: "Dark Wenge", href: "/dark-wenge-color-tiles", slug: "dark-wenge-color-tiles", filterKey: "color", filterValue: "Dark Wenge" },
+  { name: "Gold", href: "/gold-color-tiles", slug: "gold-color-tiles", filterKey: "color", filterValue: "Gold" },
+  { name: "Green", href: "/green-color-tiles", slug: "green-color-tiles", filterKey: "color", filterValue: "Green" },
+  { name: "Grey", href: "/grey-color-tiles", slug: "grey-color-tiles", filterKey: "color", filterValue: "Grey" },
+  { name: "Pink", href: "/pink-color-tiles", slug: "pink-color-tiles", filterKey: "color", filterValue: "Pink" },
+  { name: "Red", href: "/red-color-tiles", slug: "red-color-tiles", filterKey: "color", filterValue: "Red" },
+  { name: "Silver", href: "/silver-color-tiles", slug: "silver-color-tiles", filterKey: "color", filterValue: "Silver" },
+  { name: "White", href: "/white-color-tiles", slug: "white-color-tiles", filterKey: "color", filterValue: "White" },
+  { name: "Yellow", href: "/yellow-color-tiles", slug: "yellow-color-tiles", filterKey: "color", filterValue: "Yellow" },
 ];
 
 // 10. Raw Size Names supplied in reference
@@ -296,7 +296,7 @@ export const NAVIGATION_FILTER_GROUPS: NavigationFilterGroup[] = [
     id: "finish",
     title: "Tiles by Finish",
     footerTitle: "→ Tiles by Finish",
-    viewAllHref: "/matt-finish",
+    viewAllHref: "/matt-finish-tiles",
     filterKey: "finish",
     items: FINISH_ITEMS,
   },
@@ -304,7 +304,7 @@ export const NAVIGATION_FILTER_GROUPS: NavigationFilterGroup[] = [
     id: "shape",
     title: "Tiles by Shape",
     footerTitle: "→ Tiles by Shape",
-    viewAllHref: "/rectangle-shape",
+    viewAllHref: "/rectangle-shape-tiles",
     filterKey: "shape",
     items: SHAPE_ITEMS,
   },
@@ -320,7 +320,7 @@ export const NAVIGATION_FILTER_GROUPS: NavigationFilterGroup[] = [
     id: "color",
     title: "Tiles By Color",
     footerTitle: "→ Tiles By Color",
-    viewAllHref: "/beige-color",
+    viewAllHref: "/beige-color-tiles",
     filterKey: "color",
     items: COLOR_ITEMS,
   },
@@ -383,8 +383,9 @@ export function getFilterRouteInfo(slug: string): FilterRouteMatch | null {
   const norm = slug.toLowerCase().trim();
   const match = SLUG_TO_INFO_MAP.get(norm);
   if (!match) {
-    if (norm.endsWith("-color")) {
-      const rawColorSlug = norm.replace(/-color$/, "");
+    if (norm.endsWith("-color-tiles") || norm.endsWith("-color")) {
+      const rawColorSlug = norm.replace(/-color-tiles$/, "").replace(/-color$/, "");
+      const canonicalSlug = `${rawColorSlug}-color-tiles`;
       const formattedName = rawColorSlug
         .split("-")
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
@@ -401,8 +402,8 @@ export function getFilterRouteInfo(slug: string): FilterRouteMatch | null {
 
       const dynamicItem: FilterItem = {
         name: formattedName,
-        href: `/${norm}`,
-        slug: norm,
+        href: `/${canonicalSlug}`,
+        slug: canonicalSlug,
         filterKey: "color",
         filterValue: formattedName,
       };
@@ -413,7 +414,77 @@ export function getFilterRouteInfo(slug: string): FilterRouteMatch | null {
         pageTitle: `${formattedName} Color Tiles`,
         pageDescription: `Discover Timex Ceramic's exclusive ${formattedName} collection. Engineered with high-durability porcelain and imported ceramic craftsmanship for luxury spaces.`,
         pageEyebrow: "TILES BY COLOR",
-        canonicalUrl: `https://www.timexceramic.com/${norm}`,
+        canonicalUrl: `https://www.timexceramic.com/${canonicalSlug}`,
+      };
+    }
+
+    if (norm.endsWith("-shape-tiles") || norm.endsWith("-shape")) {
+      const rawShapeSlug = norm.replace(/-shape-tiles$/, "").replace(/-shape$/, "");
+      const canonicalSlug = `${rawShapeSlug}-shape-tiles`;
+      const formattedName = rawShapeSlug
+        .split("-")
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
+
+      const shapeGroup: NavigationFilterGroup = NAVIGATION_FILTER_GROUPS.find((g) => g.id === "shape") || {
+        id: "shape",
+        title: "By Shape",
+        filterKey: "shape",
+        items: [],
+        footerTitle: "Explore All Shapes",
+        viewAllHref: "/products",
+      };
+
+      const dynamicItem: FilterItem = {
+        name: formattedName,
+        href: `/${canonicalSlug}`,
+        slug: canonicalSlug,
+        filterKey: "shape",
+        filterValue: formattedName,
+      };
+
+      return {
+        group: shapeGroup,
+        item: dynamicItem,
+        pageTitle: `${formattedName} Shape Tiles`,
+        pageDescription: `Discover Timex Ceramic's exclusive ${formattedName} collection. Engineered with high-durability porcelain and imported ceramic craftsmanship for luxury spaces.`,
+        pageEyebrow: "TILES BY SHAPE",
+        canonicalUrl: `https://www.timexceramic.com/${canonicalSlug}`,
+      };
+    }
+
+    if (norm.endsWith("-finish-tiles") || norm.endsWith("-finish")) {
+      const rawFinishSlug = norm.replace(/-finish-tiles$/, "").replace(/-finish$/, "");
+      const canonicalSlug = `${rawFinishSlug}-finish-tiles`;
+      const formattedName = rawFinishSlug
+        .split("-")
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
+
+      const finishGroup: NavigationFilterGroup = NAVIGATION_FILTER_GROUPS.find((g) => g.id === "finish") || {
+        id: "finish",
+        title: "By Finish",
+        filterKey: "finish",
+        items: [],
+        footerTitle: "Explore All Finishes",
+        viewAllHref: "/products",
+      };
+
+      const dynamicItem: FilterItem = {
+        name: formattedName,
+        href: `/${canonicalSlug}`,
+        slug: canonicalSlug,
+        filterKey: "finish",
+        filterValue: formattedName,
+      };
+
+      return {
+        group: finishGroup,
+        item: dynamicItem,
+        pageTitle: `${formattedName} Finish Tiles`,
+        pageDescription: `Discover Timex Ceramic's exclusive ${formattedName} collection. Engineered with high-durability porcelain and imported ceramic craftsmanship for luxury spaces.`,
+        pageEyebrow: "TILES BY FINISH",
+        canonicalUrl: `https://www.timexceramic.com/${canonicalSlug}`,
       };
     }
     return null;
@@ -584,18 +655,19 @@ export function matchProductWithFilter(product: any, filterKey: string, filterVa
     case "finish": {
       const pFin = (product.finish || "").toLowerCase().trim();
       if (!pFin) return false;
-      if (val === "matt" || val === "matte") {
+      const targetFinish = val.replace(/-finish-tiles$/, "").replace(/-finish$/, "").trim();
+      if (targetFinish === "matt" || targetFinish === "matte") {
         return pFin === "matt" || pFin === "matte" || pFin.includes("matt");
       }
-      if (val === "glossy") {
+      if (targetFinish === "glossy") {
         return pFin.includes("gloss") || pFin.includes("shiny") || pFin.includes("polish");
       }
-      if (val === "rustic") return pFin.includes("rustic");
-      if (val === "textured") return pFin.includes("texture") || pFin.includes("carving") || pFin.includes("fluted");
-      if (val === "3d") return pFin.includes("3d") || pFin.includes("texture");
-      if (val === "metallic") return pFin.includes("metallic");
-      if (val.includes("hand-made") || val.includes("handmade")) return pFin.includes("hand") || pFin.includes("cotto");
-      return pFin.includes(val);
+      if (targetFinish === "rustic") return pFin.includes("rustic");
+      if (targetFinish === "textured") return pFin.includes("texture") || pFin.includes("carving") || pFin.includes("fluted");
+      if (targetFinish === "3d") return pFin.includes("3d") || pFin.includes("texture");
+      if (targetFinish === "metallic") return pFin.includes("metallic");
+      if (targetFinish.includes("hand-made") || targetFinish.includes("handmade")) return pFin.includes("hand") || pFin.includes("cotto");
+      return pFin.includes(targetFinish);
     }
 
     case "shape": {
@@ -608,7 +680,7 @@ export function matchProductWithFilter(product: any, filterKey: string, filterVa
         ""
       ).toLowerCase();
       if (!pShape) return false;
-      const targetShape = val.replace(/-shape$/, "").replace(/\s+shape$/, "");
+      const targetShape = val.replace(/-shape-tiles$/, "").replace(/-shape$/, "").replace(/\s+shape$/, "");
       return pShape.includes(targetShape);
     }
 
@@ -619,7 +691,7 @@ export function matchProductWithFilter(product: any, filterKey: string, filterVa
     }
 
     case "color": {
-      const target = val.replace(/-color$/, "").toLowerCase().trim();
+      const target = val.replace(/-color-tiles$/, "").replace(/-color$/, "").toLowerCase().trim();
       const pColor = (product.color || "").toLowerCase().trim();
       const availColors: string[] = Array.isArray(product.availableColors)
         ? (product.availableColors as unknown[]).map((c) => String(c).toLowerCase().trim())
