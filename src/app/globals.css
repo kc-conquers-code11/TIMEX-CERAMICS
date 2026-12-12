@@ -54,12 +54,29 @@
   --color-timex-red: #C95745;
 }
 
+html {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   background-color: #F7F5F0;
   color: #333333;
   font-family: var(--font-sans), "Manrope", sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  overflow-x: hidden;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Prevent iOS Safari auto-zoom on form controls without affecting desktop/Android */
+@media (max-width: 767px) {
+  @supports (-webkit-touch-callout: none) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
 }
 
 /* Headings font inheritance */

@@ -913,7 +913,7 @@ export function Header() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:hidden bg-[#F7F5F0] border-b border-[#EDEAE4] px-6 py-6 overflow-hidden shadow-xl"
+            className="lg:hidden bg-[#F7F5F0] border-b border-[#EDEAE4] px-6 py-6 max-h-[calc(100dvh-76px)] overflow-y-auto overscroll-contain shadow-xl"
           >
             <div className="flex flex-col space-y-3">
               {NAV_ITEMS.map((item) => {

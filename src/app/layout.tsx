@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import React, { Suspense } from "react";
 import { headers } from "next/headers";
 import { Manrope, Cormorant_Garamond } from "next/font/google";
@@ -27,6 +27,12 @@ const cormorant = Cormorant_Garamond({
   weight: ["300", "400", "500", "600", "700"],
   display: "swap",
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getGlobalSeoSettingsAsync();
@@ -155,7 +161,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${manrope.variable} ${cormorant.variable} h-full antialiased scroll-smooth`}
+      className={`${manrope.variable} ${cormorant.variable} antialiased scroll-smooth`}
     >
       <head>
         <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
@@ -176,7 +182,7 @@ export default async function RootLayout({
           />
         ))}
       </head>
-      <body className="min-h-full flex flex-col font-sans">
+      <body className="min-h-dvh flex flex-col font-sans">
         <Suspense fallback={null}>
           <ScrollToTop />
         </Suspense>
