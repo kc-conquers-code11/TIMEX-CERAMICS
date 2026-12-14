@@ -432,10 +432,10 @@ function normalizeSizeToken(val?: string): string {
 }
 
 /**
- * Retrieve color-variant image for a product (colorImages, combination mappings, or gallery filenames).
+ * Retrieve color-variant image for a product (combination mappings, colorImages, or gallery filenames).
  * Supports both single image string and array of image URLs (returns the first/primary photo).
  */
-export function getProductColorImage(product: any, colorName?: string): string | null {
+export function getProductColorImage(product: any, colorName?: string, sizeName?: string): string | null {
   if (!product || !colorName || typeof colorName !== "string") return null;
 
   const targetTrimmed = colorName.trim();
@@ -443,11 +443,56 @@ export function getProductColorImage(product: any, colorName?: string): string |
 
   const aliasTarget = normalizeColorAlias(targetTrimmed);
   const lowerTarget = targetTrimmed.toLowerCase();
+  const preferredSize = normalizeSizeToken(sizeName || product.size);
 
   const map = parseVariantJson<Record<string, unknown>>(
     [product.colorImages, product.color_images, product.color_images_json],
     {}
   );
+
+  const mappings = parseVariantJson<any[]>(
+    [
+      product.combinationProductMappings,
+      product.combination_product_mappings,
+      product.combination_mappings_json,
+    ],
+    []
+  );
+
+  const comboMap = parseVariantJson<Record<string, unknown>>(
+    [product.combinationImages, product.combination_images, product.combination_images_json],
+    {}
+  );
+
+  // 0. When a specific size was requested, prioritize explicit (size + colour) mappings first
+  if (sizeName && preferredSize) {
+    const exactMapping = mappings.find(
+      (m) =>
+        m &&
+        m.size &&
+        m.color &&
+        normalizeSizeToken(m.size) === preferredSize &&
+        normalizeColorAlias(String(m.color)) === aliasTarget &&
+        extractFirstImageUrl(m.image || m.imageUrl || m.assignedProductImage || m.assigned_product_image)
+    );
+    if (exactMapping) {
+      const url = extractFirstImageUrl(
+        exactMapping.image || exactMapping.imageUrl || exactMapping.assignedProductImage || exactMapping.assigned_product_image
+      );
+      if (url) return url;
+    }
+
+    for (const [k, val] of Object.entries(comboMap)) {
+      const parts = k.split("_");
+      if (parts.length < 2) continue;
+      const kSize = normalizeSizeToken(parts.slice(0, -1).join("_"));
+      const rawC = parts[parts.length - 1];
+      const url = extractFirstImageUrl(val);
+      if (url && kSize === preferredSize && normalizeColorAlias(rawC) === aliasTarget) {
+        return url;
+      }
+    }
+  }
 
   // 1. Exact key match in colorImages
   if (map[targetTrimmed] !== undefined) {
@@ -464,16 +509,7 @@ export function getProductColorImage(product: any, colorName?: string): string |
     }
   }
 
-  // 3. Explicit size+colour combination mappings (combinationProductMappings / combinationImages)
-  const mappings = parseVariantJson<any[]>(
-    [
-      product.combinationProductMappings,
-      product.combination_product_mappings,
-      product.combination_mappings_json,
-    ],
-    []
-  );
-  const preferredSize = normalizeSizeToken(product.size);
+  // 3. Explicit size+colour combination mappings fallback (if not already matched above)
   const mappingHits = mappings.filter(
     (m) =>
       m &&
@@ -492,10 +528,6 @@ export function getProductColorImage(product: any, colorName?: string): string |
     if (url) return url;
   }
 
-  const comboMap = parseVariantJson<Record<string, unknown>>(
-    [product.combinationImages, product.combination_images, product.combination_images_json],
-    {}
-  );
   const comboHits: Array<{ sizeKey: string; url: string }> = [];
   for (const [k, val] of Object.entries(comboMap)) {
     const parts = k.split("_");
@@ -590,6 +622,39 @@ export function getProductColorImages(product: any, colorName?: string): string[
   }
 
   return [];
+}
+
+/**
+ * Extract the ordered list of available sizes for a product from saved product records.
+ */
+export function getProductAvailableSizes(product: any): string[] {
+  if (!product) return [];
+
+  const seen = new Set<string>();
+  const sizes: string[] = [];
+
+  const addSize = (raw: unknown) => {
+    const str = String(raw || "").trim();
+    if (!str || !isValidSpec(str)) return;
+    const norm = normalizeSizeToken(str);
+    if (seen.has(norm)) return;
+    seen.add(norm);
+    sizes.push(str);
+  };
+
+  const availCandidates = parseVariantJson<unknown[]>(
+    [product.availableSizes, product.available_sizes, product.available_sizes_json],
+    []
+  );
+  if (Array.isArray(availCandidates)) {
+    availCandidates.forEach(addSize);
+  }
+
+  if (product.size) {
+    addSize(product.size);
+  }
+
+  return sizes;
 }
 
 /**
@@ -699,23 +764,39 @@ export function getProductDefaultImage(product: any): string {
 }
 
 /**
- * Resolve the product image to render in Catalogue Maker & preview/PDF export for an optionally selected colour.
- * Falls back to the product's default image when no colour is selected or no variant image exists.
+ * Resolve the product image to render in Wishlist / Catalogue Maker & preview/PDF export for selected colour & size.
+ * Falls back to size image or default product image when no colour variant image exists.
  */
-export function resolveProductCatalogImage(product: any, selectedColor?: string): string {
+export function resolveProductCatalogImage(product: any, selectedColor?: string, selectedSize?: string): string {
   if (!product) return resolveProductImage("", "stone", 0);
   if (selectedColor && isValidSpec(selectedColor)) {
-    const variantImg = getProductColorImage(product, selectedColor);
+    const variantImg = getProductColorImage(product, selectedColor, selectedSize);
     if (variantImg) {
       const resolved = resolveProductImage(variantImg, product.categoryId || product.category_id, 0);
       return normalizeImageUrl(resolved) || resolved;
+    }
+  }
+  if (selectedSize && isValidSpec(selectedSize)) {
+    const sizeMap = parseVariantJson<Record<string, unknown>>(
+      [product.sizeImages, product.size_images, product.size_images_json],
+      {}
+    );
+    const targetNorm = normalizeSizeToken(selectedSize);
+    for (const [k, val] of Object.entries(sizeMap)) {
+      if (normalizeSizeToken(k) === targetNorm) {
+        const first = extractFirstImageUrl(val);
+        if (first) {
+          const resolved = resolveProductImage(first, product.categoryId || product.category_id, 0);
+          return normalizeImageUrl(resolved) || resolved;
+        }
+      }
     }
   }
   return getProductDefaultImage(product);
 }
 
 /**
- * Merge a freshly fetched API product with an SSR/fallback record without losing colour variant keys.
+ * Merge a freshly fetched API product with an SSR/fallback record without losing colour/size variant keys.
  */
 export function mergeProductVariantMetadata(baseProd: any, freshProd: any): any {
   if (!baseProd) return freshProd;
@@ -731,6 +812,16 @@ export function mergeProductVariantMetadata(baseProd: any, freshProd: any): any 
   );
   const mergedColorMap = { ...baseColorMap, ...freshColorMap };
 
+  const baseSizeMap = parseVariantJson<Record<string, unknown>>(
+    [baseProd.sizeImages, baseProd.size_images, baseProd.size_images_json],
+    {}
+  );
+  const freshSizeMap = parseVariantJson<Record<string, unknown>>(
+    [freshProd.sizeImages, freshProd.size_images, freshProd.size_images_json],
+    {}
+  );
+  const mergedSizeMap = { ...baseSizeMap, ...freshSizeMap };
+
   const baseHexMap = parseVariantJson<Record<string, string>>(
     [baseProd.colorHexes, baseProd.color_hexes, baseProd.color_hexes_json],
     {}
@@ -745,12 +836,20 @@ export function mergeProductVariantMetadata(baseProd: any, freshProd: any): any 
       ? freshProd.availableColors
       : baseProd.availableColors;
 
+  const availSizes =
+    Array.isArray(freshProd.availableSizes) && freshProd.availableSizes.length > 0
+      ? freshProd.availableSizes
+      : baseProd.availableSizes;
+
   return {
     ...baseProd,
     ...freshProd,
     availableColors: availColors,
+    availableSizes: availSizes,
     colorImages: mergedColorMap,
     color_images: mergedColorMap,
+    sizeImages: mergedSizeMap,
+    size_images: mergedSizeMap,
     colorHexes: { ...baseHexMap, ...freshHexMap },
     combinationProductMappings:
       Array.isArray(freshProd.combinationProductMappings) && freshProd.combinationProductMappings.length > 0

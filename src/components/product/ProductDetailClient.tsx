@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { useWishlist } from "@/store/useWishlist";
+import { useWishlist, buildWishlistVariantKey, buildWishlistProductUrl } from "@/store/useWishlist";
 import { useEnquiryCart } from "@/store/useEnquiryCart";
 import { createInquiry } from "@/actions/inquiry";
 import {
@@ -61,8 +61,8 @@ import {
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
-import { resolveProductImage, isAmbienceImage } from "@/utils/productImages";
-import { isValidSpec } from "@/utils/productSpecs";
+import { resolveProductImage, resolveProductCatalogImage, isAmbienceImage } from "@/utils/productImages";
+import { isValidSpec, buildCompleteProductSpecifications } from "@/utils/productSpecs";
 import { resolveProductCollection, getCleanCollectionName } from "@/utils/productCollection";
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl, getYouTubeEmbedUrl } from "@/utils/youtube";
 import { TileOfSpainBadge } from "./TileOfSpainBadge";
@@ -1174,7 +1174,65 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
   }, []);
 
   const wishlist = useWishlist();
-  const inWishlist = mounted ? wishlist.hasItem(product.id, product.slug) : false;
+  const inWishlist = mounted
+    ? (!selectedSize && !selectedColor && !wishlist.hasVariant(product.id, product.slug, "", "")
+        ? wishlist.hasItem(product.id, product.slug)
+        : wishlist.hasVariant(product.id, product.slug, selectedSize, selectedColor))
+    : false;
+
+  const handleToggleWishlistVariant = useCallback(() => {
+    const productKey = product.id || product.slug;
+    const variantKey = buildWishlistVariantKey(productKey, selectedSize, selectedColor);
+
+    if (inWishlist) {
+      if (!selectedSize && !selectedColor && !wishlist.hasVariant(product.id, product.slug, "", "")) {
+        wishlist.removeItem(product.id, product.slug);
+      } else {
+        wishlist.removeVariant(variantKey);
+      }
+      return;
+    }
+
+    const colName = resolveProductCollection(product).name;
+    const matchedActiveColor = activeItem.type === "image" ? findVariantForImage(activeImg).color : null;
+    const activeImageMatchesSelectedColor = Boolean(
+      selectedColor &&
+        matchedActiveColor &&
+        normalizeColorAlias(matchedActiveColor) === normalizeColorAlias(selectedColor)
+    );
+
+    const resolvedVariantImage = activeImageMatchesSelectedColor
+      ? activeImg
+      : resolveProductCatalogImage(product, selectedColor, selectedSize);
+
+    const completeSpecs = buildCompleteProductSpecifications(product, {
+      selectedSize,
+      selectedColor,
+      collectionName: colName,
+    });
+
+    wishlist.addVariant({
+      productId: product.id,
+      slug: product.slug,
+      code: product.code || product.sku || "",
+      name: product.name,
+      collectionName: colName,
+      selectedSize,
+      selectedColor,
+      selectedImage: resolvedVariantImage,
+      productUrl: buildWishlistProductUrl(product.slug || product.id, selectedSize, selectedColor),
+      specifications: completeSpecs,
+    });
+  }, [
+    inWishlist,
+    wishlist,
+    product,
+    selectedSize,
+    selectedColor,
+    activeItem.type,
+    activeImg,
+    findVariantForImage,
+  ]);
 
   // Enquiry Cart Hooks & States
   const { addItem, openDrawer, getTotalItems } = useEnquiryCart();
@@ -1503,7 +1561,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    inWishlist ? wishlist.removeItem(product.id, product.slug) : wishlist.addItem(product.id);
+                    handleToggleWishlistVariant();
                   }}
                   className="absolute top-4 right-16 z-10 w-10 h-10 rounded-[2px] bg-[#FCFBF8]/90 hover:bg-[#FCFBF8] shadow-sm flex items-center justify-center text-[#333333] hover:text-[#C95745] transition-all duration-200 cursor-pointer border border-[#EDEAE4]"
                   aria-label={inWishlist ? "Remove from wishlist" : "Add to wishlist"}
@@ -1563,7 +1621,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    inWishlist ? wishlist.removeItem(product.id, product.slug) : wishlist.addItem(product.id);
+                    handleToggleWishlistVariant();
                   }}
                   className="absolute top-4 right-16 z-10 w-10 h-10 rounded-[2px] bg-[#FCFBF8]/90 hover:bg-[#FCFBF8] shadow-sm flex items-center justify-center text-[#333333] hover:text-[#C95745] transition-all duration-200 cursor-pointer border border-[#EDEAE4]"
                   aria-label={inWishlist ? "Remove from wishlist" : "Add to wishlist"}
@@ -1622,7 +1680,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  inWishlist ? wishlist.removeItem(product.id, product.slug) : wishlist.addItem(product.id);
+                  handleToggleWishlistVariant();
                 }}
                 className="absolute top-4 right-16 z-10 w-10 h-10 rounded-[2px] bg-[#FCFBF8]/90 hover:bg-[#FCFBF8] shadow-sm flex items-center justify-center text-[#333333] hover:text-[#C95745] transition-all duration-200 cursor-pointer border border-[#EDEAE4]"
                 aria-label={inWishlist ? "Remove from wishlist" : "Add to wishlist"}
@@ -1757,7 +1815,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
               <button
                 type="button"
                 onClick={() => {
-                  inWishlist ? wishlist.removeItem(product.id, product.slug) : wishlist.addItem(product.id);
+                  handleToggleWishlistVariant();
                 }}
                 className={`p-2.5 sm:px-4 sm:py-2.5 rounded-[2px] border transition-all cursor-pointer flex items-center space-x-2 shrink-0 ${
                   inWishlist

@@ -89,4 +89,242 @@ export function cleanSpecValue(val: any): string {
   return String(val).trim();
 }
 
+import { resolveProductCollection } from "./productCollection";
+
+export interface ProductSpecItem {
+  label: string;
+  value: string;
+}
+
+export interface ProductSpecOptions {
+  selectedSize?: string;
+  selectedColor?: string;
+  collectionName?: string;
+  savedSpecifications?: ProductSpecItem[];
+  includeCollection?: boolean;
+  includeCodeAndSku?: boolean;
+}
+
+function splitCleanList(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.map((item) => cleanSpecValue(item)).filter(Boolean);
+  }
+  if (typeof raw === "string" && raw.trim()) {
+    return raw
+      .split(/[,;\n]+/)
+      .map((item) => cleanSpecValue(item))
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function dedupeListString(items: string[]): string {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of items) {
+    const norm = item.trim().toLowerCase();
+    if (!norm || seen.has(norm)) continue;
+    seen.add(norm);
+    out.push(item.trim());
+  }
+  return out.join(", ");
+}
+
+function formatSpecFieldLabel(rawKey: string): string {
+  const spaced = rawKey
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim();
+  if (!spaced) return "";
+  return spaced.replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function canonicalSpecKey(label: string): string {
+  const low = String(label || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  if (low === "size" || low === "primary dimension" || low === "selected size" || low === "dimensions") return "size";
+  if (low === "colour" || low === "color" || low === "selected colour" || low === "selected color") return "colour";
+  if (low === "finish" || low === "surface finish") return "finish";
+  if (low === "surface") return "surface";
+  if (low === "material" || low === "body material") return "material";
+  if (low === "thickness") return "thickness";
+  if (low === "shape" || low === "tiles by shape") return "shape";
+  if (low === "application" || low === "uses" || low === "usage" || low === "recommended uses") return "application";
+  if (low === "tiles by size" || low === "size category") return "tiles by size";
+  if (low === "spaces" || low === "spaces area" || low === "tiles by space" || low === "tiles by space area") return "spaces";
+  if (low === "look" || low === "look texture") return "look";
+  if (low === "pattern" || low === "tile pattern") return "pattern";
+  if (low === "edge" || low === "edge profile" || low === "edge type") return "edge";
+  if (low === "origin" || low === "origin provenance") return "origin";
+  if (low === "kg per box" || low === "kg. per box" || low === "weight") return "kg per box";
+  if (low === "pcs per box" || low === "packing details") return "pcs per box";
+  if (low === "sft box" || low === "sft per box" || low === "sqft per box") return "sft per box";
+  if (low === "code" || low === "product code" || low === "item code") return "product code";
+  if (low === "sku" || low === "sku code" || low === "product sku") return "sku";
+  if (low === "collection" || low === "collection name") return "collection";
+  if (low === "category" || low === "category name") return "category";
+  return low;
+}
+
+function extractDynamicSpecContainer(raw: unknown): ProductSpecItem[] {
+  if (!raw) return [];
+  let parsed = raw;
+  if (typeof parsed === "string") {
+    const trimmed = parsed.trim();
+    if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return [];
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return [];
+    }
+  }
+  const out: ProductSpecItem[] = [];
+  if (Array.isArray(parsed)) {
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== "object") continue;
+      const rawLabel = entry.label || entry.name || entry.key || entry.title;
+      const val = cleanSpecValue(entry.value ?? entry.val);
+      if (rawLabel && val) {
+        out.push({ label: String(rawLabel).trim(), value: val });
+      }
+    }
+  } else if (parsed && typeof parsed === "object") {
+    for (const [k, v] of Object.entries(parsed)) {
+      const val = cleanSpecValue(v);
+      const label = formatSpecFieldLabel(k);
+      if (label && val) {
+        out.push({ label, value: val });
+      }
+    }
+  }
+  return out;
+}
+
+const CODE_AND_SKU_SPEC_KEYS = new Set(["product code", "sku"]);
+
+/**
+ * Dynamically collect every valid specification available for a product without inventing missing fields.
+ */
+export function buildCompleteProductSpecifications(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  product: Record<string, any> | null | undefined,
+  options: ProductSpecOptions = {}
+): ProductSpecItem[] {
+  const allowCodeAndSku = Boolean(options.includeCodeAndSku);
+
+  if (!product) {
+    return Array.isArray(options.savedSpecifications)
+      ? options.savedSpecifications.filter(
+          (s) =>
+            s &&
+            s.label &&
+            isValidSpec(s.value) &&
+            (allowCodeAndSku || !CODE_AND_SKU_SPEC_KEYS.has(canonicalSpecKey(s.label)))
+        )
+      : [];
+  }
+
+  const specs: ProductSpecItem[] = [];
+  const seenKeys = new Set<string>();
+
+  const pushSpec = (label: string, rawVal: unknown) => {
+    const val = cleanSpecValue(rawVal);
+    if (!label || !val) return;
+    const key = canonicalSpecKey(label);
+    if (!key || (!allowCodeAndSku && CODE_AND_SKU_SPEC_KEYS.has(key)) || seenKeys.has(key)) return;
+    seenKeys.add(key);
+    specs.push({ label, value: val });
+  };
+
+  // Selected / active variant fields take precedence for Size and Colour
+  const activeSize = cleanSpecValue(options.selectedSize) || cleanSpecValue(product.size);
+  pushSpec("Size", activeSize);
+
+  const activeColor = cleanSpecValue(options.selectedColor) || cleanSpecValue(product.color);
+  pushSpec("Colour", activeColor);
+
+  const rawFinish = cleanSpecValue(product.finish);
+  if (rawFinish) {
+    pushSpec("Finish", rawFinish.toLowerCase() === "matte" ? "Matt" : rawFinish);
+  }
+
+  pushSpec("Surface", product.surface);
+  pushSpec("Material", product.material);
+  pushSpec("Thickness", product.thickness);
+
+  const shapeList = dedupeListString([
+    ...splitCleanList(product.tilesByShape || product.tiles_by_shape),
+    ...splitCleanList(product.customShape || product.custom_shape),
+    ...splitCleanList(product.shapes),
+    ...splitCleanList(product.shape),
+  ]);
+  pushSpec("Shape", shapeList);
+
+  pushSpec("Application", product.application || product.usage);
+  pushSpec("Look / Texture", product.look);
+  pushSpec("Pattern", product.pattern || product.tilePattern || product.tile_pattern);
+  pushSpec("Edge Profile", product.edgeType || product.edge_type);
+  pushSpec("Origin", product.origin);
+
+  const tilesBySizeVal = dedupeListString([
+    ...splitCleanList(product.tilesBySize || product.tiles_by_size),
+    ...splitCleanList(product.tilesBySizeList),
+    ...splitCleanList(product.customTilesBySize || product.custom_tiles_by_size),
+  ]);
+  pushSpec("Tiles By Size", tilesBySizeVal);
+
+  const spacesVal = dedupeListString([
+    ...splitCleanList(product.spaces),
+    ...splitCleanList(product.tilesBySpace || product.tiles_by_space),
+    ...splitCleanList(product.spaceArea || product.space_area),
+  ]);
+  pushSpec("Tiles by Space", spacesVal);
+
+  pushSpec("Kg. per box", product.kgPerBox || product.kg_per_box || product.weight);
+  pushSpec("Pcs per box", product.pcsPerBox || product.pcs_per_box || product.packingDetails || product.packing_details);
+  pushSpec("Sft/Box", product.sftPerBox || product.sft_per_box || product.sqftPerBox || product.sqft_per_box);
+  pushSpec("Category", product.category_name || product.category);
+
+  if (options.includeCollection !== false) {
+    const colName = cleanSpecValue(options.collectionName) || resolveProductCollection(product).name;
+    pushSpec("Collection", colName);
+  }
+
+  if (allowCodeAndSku) {
+    pushSpec("Product Code", product.code);
+    const skuVal = cleanSpecValue(product.sku);
+    if (skuVal && skuVal !== cleanSpecValue(product.code)) {
+      pushSpec("SKU", skuVal);
+    }
+  }
+
+  // Merge any dynamic custom specification maps/arrays attached to the product record
+  const dynamicContainers = [
+    product.specs,
+    product.specifications,
+    product.customSpecs,
+    product.custom_specs,
+    product.technicalSpecs,
+    product.technical_specs,
+  ];
+  for (const container of dynamicContainers) {
+    for (const item of extractDynamicSpecContainer(container)) {
+      pushSpec(item.label, item.value);
+    }
+  }
+
+  // Merge any extra specifications persisted from Wishlist (skipping Size/Colour already set above)
+  if (Array.isArray(options.savedSpecifications)) {
+    for (const item of options.savedSpecifications) {
+      if (item && item.label) {
+        pushSpec(item.label, item.value);
+      }
+    }
+  }
+
+  return specs;
+}
+
 export * from "./productCollection";
