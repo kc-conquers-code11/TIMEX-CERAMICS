@@ -19,6 +19,16 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: "/blogs",
+        destination: "/blog",
+        statusCode: 301,
+      },
+      {
+        source: "/blogs/:path*",
+        destination: "/blog/:path*",
+        statusCode: 301,
+      },
+      {
         source: "/products",
         destination: "/world-of-tiles",
         permanent: true,

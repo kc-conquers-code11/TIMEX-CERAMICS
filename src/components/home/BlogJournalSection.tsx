@@ -16,10 +16,124 @@ const CATEGORIES = [
   "PROJECTS",
 ] as const;
 
-export function BlogJournalSection() {
+interface ParsedBlogDate {
+  ms: number;
+  ymd: string;
+  hasTime: boolean;
+}
+
+function formatUtcYmd(ms: number): string {
+  const d = new Date(ms);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function parseBlogDateValue(raw: unknown): ParsedBlogDate | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return { ms: raw, ymd: formatUtcYmd(raw), hasTime: true };
+  }
+  if (raw instanceof Date) {
+    const ms = raw.getTime();
+    if (Number.isNaN(ms)) return null;
+    return { ms, ymd: formatUtcYmd(ms), hasTime: true };
+  }
+
+  const str = String(raw).trim();
+  if (!str) return null;
+
+  // Date-only ISO strings (YYYY-MM-DD) normalized to UTC midnight
+  const isoDateMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(str);
+  if (isoDateMatch) {
+    const ms = Date.UTC(Number(isoDateMatch[1]), Number(isoDateMatch[2]) - 1, Number(isoDateMatch[3]));
+    if (!Number.isNaN(ms)) {
+      return { ms, ymd: formatUtcYmd(ms), hasTime: false };
+    }
+  }
+
+  // Slash or hyphen numeric dates (DD/MM/YYYY or MM/DD/YYYY)
+  const numericMatch = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/.exec(str);
+  if (numericMatch) {
+    const a = Number(numericMatch[1]);
+    const b = Number(numericMatch[2]);
+    const year = Number(numericMatch[3]);
+    const isDayFirst = a > 12;
+    const month = (isDayFirst ? b : a) - 1;
+    const day = isDayFirst ? a : b;
+    const ms = Date.UTC(year, month, day);
+    if (!Number.isNaN(ms)) {
+      return { ms, ymd: formatUtcYmd(ms), hasTime: false };
+    }
+  }
+
+  const hasTime = /\d{1,2}:\d{2}/.test(str);
+  if (hasTime) {
+    const ms = Date.parse(str);
+    if (!Number.isNaN(ms)) {
+      return { ms, ymd: formatUtcYmd(ms), hasTime: true };
+    }
+  }
+
+  // Human-readable date strings without clock time (e.g. "Sep 23, 2026", "April 28, 2024")
+  const parsed = new Date(str);
+  if (!Number.isNaN(parsed.getTime())) {
+    const ms = Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+    return { ms, ymd: formatUtcYmd(ms), hasTime: false };
+  }
+
+  return null;
+}
+
+function getFirstParsedBlogDate(post: Record<string, unknown>, fields: string[]): ParsedBlogDate | null {
+  for (const field of fields) {
+    const parsed = parseBlogDateValue(post?.[field]);
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
+export function getBlogPublishedTimestamp(post: unknown): number {
+  if (!post || typeof post !== "object") return 0;
+  const record = post as Record<string, unknown>;
+
+  const explicitPub = getFirstParsedBlogDate(record, [
+    "publishedAt",
+    "published_at",
+    "publishDate",
+    "publish_date",
+    "publishedDate",
+    "published_date",
+  ]);
+  const postDate = getFirstParsedBlogDate(record, ["postDate", "post_date", "date"]);
+
+  if (explicitPub && postDate) {
+    if (!postDate.hasTime && explicitPub.ymd === postDate.ymd) {
+      return explicitPub.ms;
+    }
+    return postDate.ms;
+  }
+
+  if (explicitPub) return explicitPub.ms;
+  if (postDate) return postDate.ms;
+
+  const createdFallback = getFirstParsedBlogDate(record, ["createdAt", "created_at"]);
+  return createdFallback ? createdFallback.ms : 0;
+}
+
+export function sortBlogsByPublishedDateDesc<T extends BlogPost>(items: T[]): T[] {
+  return [...items].sort((a, b) => getBlogPublishedTimestamp(b) - getBlogPublishedTimestamp(a));
+}
+
+interface BlogJournalSectionProps {
+  initialPosts?: BlogPost[];
+}
+
+export function BlogJournalSection({ initialPosts = BLOG_POSTS }: BlogJournalSectionProps) {
   const [activeCategory, setActiveCategory] = useState<string>("ALL ARTICLES");
   const [startIndex, setStartIndex] = useState<number>(0);
-  const [posts, setPosts] = useState<BlogPost[]>(BLOG_POSTS);
+  const [posts, setPosts] = useState<BlogPost[]>(() => sortBlogsByPublishedDateDesc(initialPosts));
 
   // Dynamic fetch from API if available to reflect CMS updates
   useEffect(() => {
@@ -34,7 +148,7 @@ export function BlogJournalSection() {
           const data = await res.json();
           const items = Array.isArray(data.blogs) ? data.blogs : Array.isArray(data) ? data : null;
           if (items !== null && isMounted) {
-            setPosts(items);
+            setPosts(sortBlogsByPublishedDateDesc(items));
           }
         }
       } catch {
@@ -47,14 +161,16 @@ export function BlogJournalSection() {
     };
   }, []);
 
-  // Filter blog posts dynamically based on selected category & published status
-  const publishedPosts = posts.filter((p) => {
-    const st = String(p.status || "Published").toLowerCase().trim();
-    if (st === "draft" || st !== "published") return false;
-    if ((p as any).is_trashed || (p as any).isTrashed) return false;
-    if ((p as any).isActive === false || (p as any).is_active === false) return false;
-    return true;
-  });
+  // Filter and sort blog posts dynamically by published date descending (newest first)
+  const publishedPosts = sortBlogsByPublishedDateDesc(
+    posts.filter((p) => {
+      const st = String(p.status || "Published").toLowerCase().trim();
+      if (st === "draft" || st !== "published") return false;
+      if ((p as any).is_trashed || (p as any).isTrashed) return false;
+      if ((p as any).isActive === false || (p as any).is_active === false) return false;
+      return true;
+    })
+  );
 
   const filteredPosts = (() => {
     if (activeCategory === "ALL ARTICLES") {
@@ -184,7 +300,7 @@ export function BlogJournalSection() {
             <div className="lg:col-span-5">
               <Reveal direction="up" delay={0.2}>
                 <Link
-                  href={`/blogs/${featuredPost.slug}`}
+                  href={`/blog/${featuredPost.slug}`}
                   className="group block relative aspect-[16/11] sm:aspect-[4/3] lg:aspect-[16/11] w-full rounded-[2px] overflow-hidden border border-[#DED9D0] shadow-xs"
                 >
                   <Image
@@ -223,7 +339,7 @@ export function BlogJournalSection() {
           {/* 4 Article Cards */}
           {visiblePosts.map((post, idx) => (
             <Reveal key={post.slug} direction="up" delay={idx * 0.06} className="h-full">
-              <Link href={`/blogs/${post.slug}`} className="block group h-full">
+              <Link href={`/blog/${post.slug}`} className="block group h-full">
                 <div className="bg-white rounded-[2px] overflow-hidden border border-[#DED9D0] shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between h-full">
                   {/* Article Thumbnail */}
                   <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
@@ -309,13 +425,6 @@ export function BlogJournalSection() {
                 </div>
                 <div className="w-full h-[1px] bg-[#333333]/15" />
               </div>
-
-              {/* Bottom: Subtle Editorial Brand Stamp */}
-              <div className="hidden lg:block pt-4">
-                <div className="text-[9px] uppercase tracking-[0.2em] text-[#333333]/40">
-                  JOURNAL ED. {new Date().getFullYear()}
-                </div>
-              </div>
             </div>
           </Reveal>
         </div>
@@ -339,7 +448,7 @@ export function BlogJournalSection() {
             {/* Center: EXPLORE ALL ARTICLES CTA Button */}
             <div className="text-center">
               <Link
-                href="/blogs"
+                href="/blog"
                 className="group text-xs font-semibold text-[#101B38] hover:text-[#C95745] uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors font-sans pb-2 border-b border-[#D8D3C8] hover:border-[#C95745]"
               >
                 <span>EXPLORE ALL ARTICLES</span>
@@ -351,7 +460,7 @@ export function BlogJournalSection() {
             {secondaryPost && (
               <div className="text-center md:text-right">
                 <Link
-                  href={`/blogs/${secondaryPost.slug}`}
+                  href={`/blog/${secondaryPost.slug}`}
                   className="group inline-flex items-center space-x-3.5 bg-white border border-[#DED9D0] p-2.5 sm:p-3 rounded-[2px] hover:border-[#101B38]/50 transition-all shadow-xs text-left"
                 >
                   <div className="relative w-12 h-12 rounded-[2px] overflow-hidden flex-shrink-0 bg-gray-100">

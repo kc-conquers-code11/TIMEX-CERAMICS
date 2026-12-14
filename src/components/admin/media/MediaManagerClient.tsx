@@ -1069,7 +1069,7 @@ export function MediaManagerClient({
                                 ref.type === "Product"
                                   ? `/product/${ref.slug}`
                                   : ref.type === "Blog"
-                                  ? `/blogs/${ref.slug}`
+                                  ? `/blog/${ref.slug}`
                                   : `/${ref.slug}`
                               }
                               target="_blank"

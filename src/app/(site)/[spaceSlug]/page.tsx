@@ -45,6 +45,7 @@ const EXISTING_STATIC_SLUGS = new Set([
   "about",
   "applications",
   "architect-portal",
+  "blog",
   "blogs",
   "calculator",
   "catalogue-maker",

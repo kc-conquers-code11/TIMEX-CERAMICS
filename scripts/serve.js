@@ -99,6 +99,18 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
 
+  // 2.1 Permanent 301 Redirects: Old /blogs and /blogs/:slug to /blog and /blog/:slug
+  const cleanBlogsPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (cleanBlogsPath.toLowerCase() === "/blogs") {
+    res.writeHead(301, { Location: `/blog${parsedUrl.search || ""}` });
+    return res.end();
+  }
+  if (cleanBlogsPath.toLowerCase().startsWith("/blogs/")) {
+    const rest = cleanBlogsPath.slice("/blogs/".length);
+    res.writeHead(301, { Location: `/blog/${rest}${parsedUrl.search || ""}` });
+    return res.end();
+  }
+
   // 3. Static Files & HTML Page Routing from dist/
   let filePath = path.join(distDir, pathname);
 

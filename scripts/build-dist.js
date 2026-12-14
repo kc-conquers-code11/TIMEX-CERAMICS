@@ -135,7 +135,7 @@ if (fs.existsSync(path.join(distDir, "admin.html"))) {
 }
 
 // 4.5 Mirror clean directory routes for static servers
-const routesToMirror = ["inspiration", "book-a-showroom-visit", "watch-and-choose", "world-of-tiles", "collections", "products", "contact", "about", "calculator", "catalogue-maker", "visualiser", "compare", "wishlist"];
+const routesToMirror = ["blog", "inspiration", "book-a-showroom-visit", "watch-and-choose", "world-of-tiles", "collections", "products", "contact", "about", "calculator", "catalogue-maker", "visualiser", "compare", "wishlist"];
 for (const r of routesToMirror) {
   const htmlFile = path.join(distDir, `${r}.html`);
   const rDir = path.join(distDir, r);
@@ -237,9 +237,11 @@ ${mediaRedirectLines}
 /collections          /collections.html                200
 /product-category     /collections.html                200
 /product-category/*   /collections.html                200
-/blogs                /blogs.html                      200
-/blogs/*              /blogs.html                      200
-/blog/*               /blogs.html                      200
+/blogs                /blog                            301!
+/blogs/               /blog                            301!
+/blogs/*              /blog/:splat                     301!
+/blog                 /blog.html                       200
+/blog/*               /blog.html                       200
 /wishlist             /wishlist.html                   200
 /compare              /compare.html                    200
 /visualiser           /visualiser.html                 200
@@ -288,7 +290,7 @@ const requiredFiles = [
   "admin.html",
   "products.html",
   "collections.html",
-  "blogs.html",
+  "blog.html",
   "watch-and-choose.html",
   "_redirects",
   "robots.txt",

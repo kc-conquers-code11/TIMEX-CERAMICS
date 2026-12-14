@@ -7,6 +7,7 @@ import { useWishlist } from "@/store/useWishlist";
 import { resolveProductImage } from "@/utils/productImages";
 import { ProductCard } from "@/components/product/ProductCard";
 import { matchesProductCategory } from "@/utils/productCategories";
+import { toTitleCaseHeading } from "@/utils/productCollection";
 
 interface CollectionProductGridClientProps {
   initialProducts: any[];
@@ -95,7 +96,7 @@ export function CollectionProductGridClient({
   collectionName,
 }: CollectionProductGridClientProps) {
   const [products, setProducts] = useState<any[]>(initialProducts);
-  const [sortBy, setSortBy] = useState<"all" | "new" | "alphabetic">("all");
+  const [sortBy, setSortBy] = useState<"all" | "alphabetic">("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const wishlist = useWishlist();
   const [mounted, setMounted] = useState(false);
@@ -110,14 +111,11 @@ export function CollectionProductGridClient({
     }
   }, [initialProducts]);
 
-  // Derived sorted / filtered products based on active sort
+  // Derived sorted products based on active sort
   const displayProducts = useMemo(() => {
     const list = [...products];
     if (sortBy === "alphabetic") {
       return list.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-    }
-    if (sortBy === "new") {
-      return list.filter((p) => p.isNewArrival || p.is_new_arrival);
     }
     return list;
   }, [products, sortBy]);
@@ -145,12 +143,12 @@ export function CollectionProductGridClient({
             Showing all {products.length} results
           </span>
           <h2 className="font-serif text-3xl md:text-4xl font-bold text-[#101B38]">
-            {collectionName.replace(/\s+Series$/i, "").trim()} tile designs
+            {toTitleCaseHeading(`${collectionName.replace(/\s+Series$/i, "").trim()} Tile Designs`)}
           </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Quick Sort Bar: All | New Arrivals | Alphabetic */}
+          {/* Quick Sort Bar: All | Alphabetic */}
           <div className="inline-flex items-center rounded border border-[#EDEAE4] bg-white p-1 shadow-xs">
             <button
               onClick={() => setSortBy("all")}
@@ -161,16 +159,6 @@ export function CollectionProductGridClient({
               }`}
             >
               All
-            </button>
-            <button
-              onClick={() => setSortBy("new")}
-              className={`rounded px-3 py-1.5 text-xs font-medium transition-colors ${
-                sortBy === "new"
-                  ? "bg-[#101B38] text-[#FCFBF8]"
-                  : "text-[#333333] hover:text-[#101B38]"
-              }`}
-            >
-              New Arrivals
             </button>
             <button
               onClick={() => setSortBy("alphabetic")}

@@ -313,7 +313,7 @@ export function EnquiryDrawer() {
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 30, stiffness: 300 }}
-            className="relative w-full max-w-lg bg-[#FCFBF8] h-full shadow-2xl flex flex-col z-10 overflow-hidden border-l border-[#EDEAE4]"
+            className="relative w-full max-w-lg bg-[#FCFBF8] h-dvh max-h-dvh shadow-2xl flex flex-col z-10 overflow-hidden overscroll-contain border-l border-[#EDEAE4]"
           >
             {/* Drawer Header */}
             <div className="px-6 py-5 border-b border-[#EDEAE4] flex items-center justify-between bg-[#FCFBF8] flex-shrink-0">
