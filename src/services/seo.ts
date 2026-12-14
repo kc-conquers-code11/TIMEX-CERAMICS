@@ -199,6 +199,26 @@ function toAbsoluteUrl(url: string | undefined, siteUrl: string): string {
   return trimmed.startsWith("/") ? `${base}${trimmed}` : `${base}/${trimmed}`;
 }
 
+function normalizeBlogCanonicalUrl(url: string | undefined, siteUrl: string): string {
+  const abs = toAbsoluteUrl(url, siteUrl);
+  if (!abs) return "";
+  try {
+    const baseHost = new URL((siteUrl || "https://www.timexceramic.com").trim()).hostname.toLowerCase();
+    const parsed = new URL(abs);
+    if (parsed.hostname.toLowerCase() === baseHost) {
+      if (/^\/blogs\/?$/i.test(parsed.pathname)) {
+        parsed.pathname = "/blog";
+        return parsed.toString();
+      }
+      if (/^\/blogs\/.+$/i.test(parsed.pathname)) {
+        parsed.pathname = parsed.pathname.replace(/^\/blogs\//i, "/blog/");
+        return parsed.toString();
+      }
+    }
+  } catch {}
+  return abs;
+}
+
 function extractRawJsonLdCandidates(raw: string): string[] {
   const trimmed = raw.trim();
   if (!trimmed) return [];
@@ -773,10 +793,20 @@ function buildSeoPathCandidates(normPath: string): string[] {
     const slug = normPath.slice("/products/".length);
     add(`/product/${slug}`);
     add(`/product/${slug}/`);
+  } else if (normPath === "/blog") {
+    add("/blogs");
+    add("/blogs/");
+  } else if (normPath === "/blogs") {
+    add("/blog");
+    add("/blog/");
   } else if (normPath.startsWith("/blog/")) {
     const slug = normPath.slice("/blog/".length);
     add(`/blogs/${slug}`);
     add(`/blogs/${slug}/`);
+  } else if (normPath.startsWith("/blogs/")) {
+    const slug = normPath.slice("/blogs/".length);
+    add(`/blog/${slug}`);
+    add(`/blog/${slug}/`);
   }
 
   return candidates;
@@ -1171,8 +1201,8 @@ export async function getSeoMetadata(
         : [blog?.category || "TILES", "Timex Ceramic"]
     );
     const canonicalUrl =
-      toAbsoluteUrl((custom?.canonical_url || "").trim(), siteUrl) ||
-      `${siteUrl}/blogs/${blog?.slug || slug}`;
+      normalizeBlogCanonicalUrl((custom?.canonical_url || "").trim(), siteUrl) ||
+      `${siteUrl}/blog/${blog?.slug || slug}`;
 
     return {
       title,
@@ -1372,7 +1402,7 @@ export async function getSeoMetadata(
       defaultStaticTitle = "Commercial & Residential Tile Case Studies | Timex Ceramic";
       defaultStaticDesc =
         "Case studies across luxury villas, corporate towers, and boutique hotels.";
-    } else if (normPath === "/blogs") {
+    } else if (normPath === "/blog" || normPath === "/blogs") {
       defaultStaticTitle = "Design & Architecture Journal | Timex Ceramic";
       defaultStaticDesc =
         "Insights on ceramic engineering, Italian tile styling, and modern surface architectures.";
@@ -1458,17 +1488,18 @@ export async function getSeoMetadata(
   ];
   const keywords = parseKeywordsList(custom, fallbackKw);
 
+  const rawCanonicalOverride = (
+    custom?.canonical_url ||
+    space?.canonical_url ||
+    space?.canonicalUrl ||
+    fallbackOverrides?.canonicalUrl ||
+    ""
+  ).trim();
   const canonicalUrl =
-    toAbsoluteUrl(
-      (
-        custom?.canonical_url ||
-        space?.canonical_url ||
-        space?.canonicalUrl ||
-        fallbackOverrides?.canonicalUrl ||
-        ""
-      ).trim(),
-      siteUrl
-    ) || `${siteUrl}${normPath === "/" ? "" : normPath}`;
+    (normPath === "/blog" || normPath === "/blogs"
+      ? normalizeBlogCanonicalUrl(rawCanonicalOverride, siteUrl)
+      : toAbsoluteUrl(rawCanonicalOverride, siteUrl)) ||
+    `${siteUrl}${normPath === "/" ? "" : normPath === "/blogs" ? "/blog" : normPath}`;
 
   const rawOgImg =
     (custom?.og_image || "").trim() ||

@@ -350,7 +350,7 @@ export function BlogEditorModal({
                   </div>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs font-mono select-none">
-                      /blogs/
+                      /blog/
                     </span>
                     <input
                       type="text"
@@ -358,7 +358,7 @@ export function BlogEditorModal({
                       value={form.slug}
                       onChange={(e) => setForm({ ...form, slug: slugify(e.target.value) })}
                       placeholder="curated-chaos-unexpected-red"
-                      className="w-full bg-[#111827] border border-white/10 rounded-xl pl-16 pr-4 py-2.5 text-xs text-[#c5a880] font-mono focus:outline-none focus:border-[#c5a880]"
+                      className="w-full bg-[#111827] border border-white/10 rounded-xl pl-14 pr-4 py-2.5 text-xs text-[#c5a880] font-mono focus:outline-none focus:border-[#c5a880]"
                     />
                   </div>
                 </div>
@@ -709,7 +709,7 @@ export function BlogEditorModal({
                   {form.metaTitle || `${form.title || "Blog Post"} | Timex Ceramic Blog`}
                 </p>
                 <p className="text-[11px] text-emerald-400 font-mono truncate">
-                  https://www.timexceramic.com/blogs/{form.slug || "article-slug"}
+                  https://www.timexceramic.com/blog/{form.slug || "article-slug"}
                 </p>
                 <p className="text-xs text-gray-400 line-clamp-2">
                   {form.metaDescription || form.excerpt || "Curated architectural tiling trends, styling insights, and surface specifications by Timex Ceramic."}

@@ -34,7 +34,7 @@ const STATIC_PAGE_DEFS = [
   { path: "/catalogue-maker", title: "B2B Custom PDF Tile Catalogue Builder", focus_keyword: "tile catalogue", category: "Tools" },
   { path: "/dealer-portal", title: "Authorized Dealer & Distribution Network", focus_keyword: "tile dealer network", category: "Trade" },
   { path: "/architect-portal", title: "Architects & Specifiers Resource Portal", focus_keyword: "architectural tiles", category: "Trade" },
-  { path: "/blogs", title: "Timex Ceramic Design & Architecture Journal", focus_keyword: "tile design journal", category: "Content" },
+  { path: "/blog", title: "Timex Ceramic Design & Architecture Journal", focus_keyword: "tile design journal", category: "Content" },
   { path: "/contact", title: "Contact Us & Mumbai Experience Centre", focus_keyword: "contact timex", category: "Corporate" },
   { path: "/privacy-policy", title: "Privacy Policy", focus_keyword: "privacy policy", category: "Legal" },
   { path: "/disclaimer", title: "Disclaimer & Terms", focus_keyword: "disclaimer", category: "Legal" },
@@ -175,8 +175,16 @@ function getFullSeoCatalog(store) {
 
   // 1. Static Pages
   for (const def of STATIC_PAGE_DEFS) {
-    const custom = metaMap.get(normalizeLookupPath(def.path));
+    const custom =
+      metaMap.get(normalizeLookupPath(def.path)) ||
+      (def.path === "/blog" ? metaMap.get("/blogs") : null);
     addedPaths.add(normalizeLookupPath(def.path));
+    if (def.path === "/blog") addedPaths.add("/blogs");
+    const rawCanonical = (custom?.canonical_url || "").trim();
+    const normCanonical =
+      def.path === "/blog" && /\/blogs\/?$/i.test(rawCanonical)
+        ? rawCanonical.replace(/\/blogs\/?$/i, "/blog")
+        : rawCanonical;
     const item = {
       id: custom?.id || `seo-page-${def.path.replace(/\//g, "-") || "root"}`,
       page_path: def.path,
@@ -188,7 +196,7 @@ function getFullSeoCatalog(store) {
       meta_description: custom?.meta_description || "Experience luxury surfaces with Timex Ceramic. Explore premium floor tiles, vitrified slabs, bathware, and interactive visualizers for luxury spaces.",
       focus_keyword: custom?.focus_keyword || def.focus_keyword,
       secondary_keywords: custom?.secondary_keywords || (custom?.keywords ? custom.keywords.split(",").map(k => k.trim()) : ["vitrified tiles", "timex ceramic"]),
-      canonical_url: custom?.canonical_url || `https://www.timexceramic.com${def.path === "/" ? "" : def.path}`,
+      canonical_url: normCanonical || `https://www.timexceramic.com${def.path === "/" ? "" : def.path}`,
       robots_index: custom?.robots_index !== undefined ? custom.robots_index : true,
       robots_follow: custom?.robots_follow !== undefined ? custom.robots_follow : true,
       og_title: custom?.og_title || custom?.meta_title || `${def.title} | Timex Ceramic`,
@@ -270,10 +278,18 @@ function getFullSeoCatalog(store) {
   // 3. Blogs
   const blogs = store.blogs || [];
   for (const b of blogs) {
-    const bPath = `/blogs/${b.slug}`;
-    const custom = metaMap.get(normalizeLookupPath(bPath));
+    const bPath = `/blog/${b.slug}`;
+    const legacyBlogPath = `/blogs/${b.slug}`;
+    const custom =
+      metaMap.get(normalizeLookupPath(bPath)) ||
+      metaMap.get(normalizeLookupPath(legacyBlogPath));
     addedPaths.add(normalizeLookupPath(bPath));
+    addedPaths.add(normalizeLookupPath(legacyBlogPath));
     const cover = b.coverImage || "https://www.timexceramic.com/images/og-image.jpg";
+    const rawBlogCanonical = (custom?.canonical_url || "").trim();
+    const normBlogCanonical = /\/blogs\/.+$/i.test(rawBlogCanonical)
+      ? rawBlogCanonical.replace(/\/blogs\//i, "/blog/")
+      : rawBlogCanonical;
     const item = {
       id: custom?.id || `seo-blog-${b.id || b.slug}`,
       page_path: bPath,
@@ -286,7 +302,7 @@ function getFullSeoCatalog(store) {
       meta_description: custom?.meta_description || b.metaDescription || b.excerpt || `Read ${b.title} on the Timex Ceramic Architectural & Design Blog.`,
       focus_keyword: custom?.focus_keyword || (b.tags && b.tags[0] ? b.tags[0].toLowerCase() : "tile design"),
       secondary_keywords: custom?.secondary_keywords || b.tags || ["interior design", "ceramics"],
-      canonical_url: custom?.canonical_url || `https://www.timexceramic.com/blogs/${b.slug}`,
+      canonical_url: normBlogCanonical || `https://www.timexceramic.com/blog/${b.slug}`,
       robots_index: custom?.robots_index !== undefined ? custom.robots_index : (b.status !== "Draft"),
       robots_follow: custom?.robots_follow !== undefined ? custom.robots_follow : true,
       og_title: custom?.og_title || b.title,
@@ -1321,7 +1337,7 @@ router.get("/images", (req, res) => {
           id: `img-b-${b.id}-cover`,
           url: b.coverImage,
           filename,
-          source: `${b.title} (/blogs/${b.slug})`,
+          source: `${b.title} (/blog/${b.slug})`,
           source_type: "blog",
           source_id: b.id,
           alt_text: b.coverImageAlt || `${b.title} banner`,
@@ -1596,8 +1612,25 @@ function getNetlifyEquivalentConfig() {
   status = 200
 
 [[redirects]]
+  from = "/blogs"
+  to = "/blog"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/blogs/*"
-  to = "/blogs.html"
+  to = "/blog/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog"
+  to = "/blog.html"
+  status = 200
+
+[[redirects]]
+  from = "/blog/*"
+  to = "/blog.html"
   status = 200
 
 [[redirects]]
@@ -1622,9 +1655,10 @@ function getNetlifyEquivalentConfig() {
 /product-category/* /product-category.html    200
 /collections /collections.html                200
 /collections/* /collections.html              200
-/blogs       /blogs.html                      200
-/blogs/*     /blogs.html                      200
-/blog/*      /blogs.html                      200
+/blogs       /blog                            301!
+/blogs/*     /blog/:splat                     301!
+/blog        /blog.html                       200
+/blog/*      /blog.html                       200
 /*           /index.html                      200`,
     differences: [
       { feature: "URL Rewriting & SPA Routing", apache: "mod_rewrite RewriteRule in .htaccess", netlify: "[[redirects]] in netlify.toml / dist/_redirects" },
@@ -1845,7 +1879,7 @@ function generateLlmsTxtFromStore(store) {
   md += `- [Downloads & Technical Catalogs](${siteUrl}/downloads): Download master brochures, testing certifications, and laying guidelines.\n`;
 
   md += `\n## Journal & Architectural Insights\n\n`;
-  md += `- [Design Journal](${siteUrl}/blogs): Architectural insights, tiling trends, laying patterns, and maintenance guides.\n`;
+  md += `- [Design Journal](${siteUrl}/blog): Architectural insights, tiling trends, laying patterns, and maintenance guides.\n`;
   md += `- [Case Studies & Projects](${siteUrl}/projects): Commercial developments, luxury apartments, and hospitality case studies.\n`;
 
   md += `\n## Company & Contact Information\n\n`;

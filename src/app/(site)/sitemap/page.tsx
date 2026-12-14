@@ -118,7 +118,7 @@ const SITEMAP_SECTIONS: SitemapSection[] = [
       { title: "Saved Wishlist", href: "/wishlist", description: "Your shortlisted tile finishes" },
       { title: "Product Comparison", href: "/compare", description: "Side-by-side technical specs compare" },
       { title: "Brochures & PDF Downloads", href: "/downloads", description: "Official catalogues & technical sheets" },
-      { title: "Design Blog & Editorial", href: "/blogs", description: "Trends, styling guides & architectural tips" },
+      { title: "Design Blog & Editorial", href: "/blog", description: "Trends, styling guides & architectural tips" },
       { title: "Architect Portal", href: "/architect-portal", description: "Exclusive tools for trade professionals" },
       { title: "Dealer Portal", href: "/dealer-portal", description: "Partner ordering & dealer support" },
     ],

@@ -17,7 +17,7 @@ const CORE_STATIC_ROUTES = [
   "/catalogue-maker",
   "/dealer-portal",
   "/architect-portal",
-  "/blogs",
+  "/blog",
   "/contact",
   "/downloads",
   "/inspiration",
@@ -97,7 +97,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       for (const b of blogs) {
         if (b.status !== "Draft") {
           sitemapItems.push({
-            url: `${baseUrl}/blogs/${b.slug}`,
+            url: `${baseUrl}/blog/${b.slug}`,
             lastModified: b.updatedAt ? new Date(b.updatedAt) : new Date(),
             changeFrequency: "weekly" as const,
             priority: 0.7,

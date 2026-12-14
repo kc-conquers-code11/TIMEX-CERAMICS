@@ -17,7 +17,6 @@ import {
   X,
   FileText,
   ChevronDown,
-  Newspaper,
   Play,
 } from "lucide-react";
 import { useWishlist } from "@/store/useWishlist";
@@ -51,6 +50,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: "By Space", href: "/spaces", type: "space" },
   { name: "By Color", href: "/beige-color-tiles", type: "color" },
   { name: "Inspiration", href: "/inspiration", type: "link" },
+  { name: "Blog", href: "/blog", type: "link" },
   { name: "About Us", href: "/about", type: "link" },
   { name: "Contact", href: "/contact", type: "link" },
 ];
@@ -254,6 +254,7 @@ export function Header() {
       );
     }
     if (href === "/beige-color-tiles" || href.endsWith("-color-tiles") || href.endsWith("-color")) return pathname.endsWith("-color-tiles") || pathname.endsWith("-color") || pathname.startsWith("/color/");
+    if (href === "/blog") return pathname === "/blog" || pathname.startsWith("/blog/");
     return pathname.startsWith(href);
   };
 
@@ -387,16 +388,6 @@ export function Header() {
             >
               <Calculator className="w-3.5 h-3.5 text-[#000000] flex-shrink-0" />
               <span className="font-medium whitespace-nowrap">Tile Calculator</span>
-            </Link>
-
-            <span className="text-[#E5E5E5] select-none">|</span>
-
-            <Link
-              href="/blogs"
-              className="flex items-center space-x-1.5 text-[#000000] hover:text-[#C95745] transition-colors duration-200"
-            >
-              <Newspaper className="w-3.5 h-3.5 text-[#000000] flex-shrink-0" />
-              <span className="font-medium whitespace-nowrap">Blog</span>
             </Link>
 
             <span className="text-[#E5E5E5] select-none">|</span>
@@ -800,7 +791,7 @@ export function Header() {
                 );
               }
 
-              // Standard Link Item (Inspiration, About Us, Contact)
+              // Standard Link Item (Inspiration, Blog, About Us, Contact)
               return (
                 <div
                   key={item.name}
@@ -1248,15 +1239,6 @@ export function Header() {
                 >
                   <Heart className="w-4 h-4 text-[#C95745]" />
                   <span>Saved Wishlist ({isMounted ? wishlistItems.length : 0})</span>
-                </Link>
-
-                <Link
-                  href="/blogs"
-                  onClick={() => setIsOpen(false)}
-                  className="flex items-center justify-center space-x-2 text-xs font-medium uppercase tracking-wider text-[#101B38] hover:text-[#C95745] p-2.5 rounded-[2px] bg-[#FCFBF8] border border-[#EDEAE4]"
-                >
-                  <Newspaper className="w-4 h-4 text-[#C95745]" />
-                  <span>Blogs &amp; Articles</span>
                 </Link>
               </div>
             </div>

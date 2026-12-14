@@ -164,3 +164,17 @@ export function cleanCollectionTitle(raw: string, catName?: string): string {
 export function getCleanCollectionName(product: any): string {
   return resolveProductCollection(product).name;
 }
+
+/**
+ * Formats a heading string to Title Case without altering intentional acronyms like "3D".
+ */
+export function toTitleCaseHeading(text: string): string {
+  return String(text || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) =>
+      word.replace(/(^|-)([a-z])/g, (_, sep: string, ch: string) => sep + ch.toUpperCase())
+    )
+    .join(" ");
+}

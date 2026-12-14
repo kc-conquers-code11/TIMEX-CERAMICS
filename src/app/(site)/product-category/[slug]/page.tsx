@@ -17,6 +17,7 @@ import { ArrowLeft } from "lucide-react";
 import { CollectionSeoSection } from "@/components/collection/CollectionSeoSection";
 import { CollectionProductGridClient, LiveCategoryCount } from "@/components/collection/CollectionProductGridClient";
 import { matchesProductCategory } from "@/utils/productCategories";
+import { toTitleCaseHeading } from "@/utils/productCollection";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -192,11 +193,11 @@ export default async function ProductCategoryDetailPage({ params }: PageProps) {
 
           {collection.slug === "brick" || collection.slug === "marble" ? (
             <h2 className="font-serif text-4xl md:text-6xl font-bold tracking-tight text-[#FCFBF8] leading-tight">
-              {collection.name} Tiles
+              {toTitleCaseHeading(collection.name)} Tiles
             </h2>
           ) : (
             <h1 className="font-serif text-4xl md:text-6xl font-bold tracking-tight text-[#FCFBF8] leading-tight">
-              {collection.name} Tiles
+              {toTitleCaseHeading(collection.name)} Tiles
             </h1>
           )}
           <p className="text-xs md:text-sm font-light text-[#EDEAE4]/80 max-w-2xl mx-auto leading-relaxed">

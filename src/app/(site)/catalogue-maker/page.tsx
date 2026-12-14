@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { CatalogueMakerClient } from "./CatalogueMakerClient";
 import { getSeoMetadata, buildPageMetadata } from "@/services/seo";
@@ -20,12 +21,23 @@ export default async function CatalogueMakerPage() {
           !p.isTrashed &&
           p.isActive !== false &&
           p.is_active !== false &&
-          p.status !== "Inactive"
+          String(p.status || "").toLowerCase() !== "draft" &&
+          String(p.status || "").toLowerCase() !== "inactive"
       );
     }
   } catch (err) {
     console.warn("Notice loading initial products for catalogue maker:", err);
   }
 
-  return <CatalogueMakerClient initialProducts={initialProducts} />;
+  return (
+    <Suspense
+      fallback={
+        <div className="bg-[#F7F5F0] min-h-screen py-16 flex items-center justify-center text-xs text-[#333333]/60">
+          Loading Catalogue Maker...
+        </div>
+      }
+    >
+      <CatalogueMakerClient initialProducts={initialProducts} />
+    </Suspense>
+  );
 }

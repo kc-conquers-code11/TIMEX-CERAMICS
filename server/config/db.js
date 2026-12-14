@@ -241,7 +241,7 @@ Timex Ceramic is a premier manufacturer and exporter of luxury vitrified tiles, 
 ## Company & Journal
 
 - [About Timex Ceramic](/about): Heritage, manufacturing technology, sustainable production, and export credentials.
-- [Design Journal & Blog](/blogs): Curated architectural trends, tile laying patterns, and interior design guides.
+- [Design Journal & Blog](/blog): Curated architectural trends, tile laying patterns, and interior design guides.
 - [Projects Gallery](/projects): Case studies across luxury villas, corporate towers, and boutique hotels.
 - [Contact & Experience Centre](/contact): Experience centers, factory contact details, and trade inquiries.
 

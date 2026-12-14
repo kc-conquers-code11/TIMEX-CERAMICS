@@ -476,7 +476,7 @@ export function BlogsManagerClient() {
                         </span>
                       </td>
                       <td className="px-4 py-3.5 font-mono text-[11px] text-gray-400">
-                        /blogs/{b.slug}
+                        /blog/{b.slug}
                       </td>
                       <td className="px-4 py-3.5 text-gray-300">
                         {authorName}
@@ -501,7 +501,7 @@ export function BlogsManagerClient() {
                       <td className="px-4 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <Link
-                            href={`/blogs/${b.slug}`}
+                            href={`/blog/${b.slug}`}
                             target="_blank"
                             title="View Article"
                             className="p-1.5 text-gray-400 hover:text-[#c5a880] hover:bg-white/5 rounded-lg transition-colors"

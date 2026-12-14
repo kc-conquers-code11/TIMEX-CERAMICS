@@ -145,7 +145,7 @@ export function DashboardOverviewClient() {
             </span>
             <FileText className="w-6 h-6 text-[#c5a880]" />
           </div>
-          <p className="text-[11px] text-gray-400">Live on /blogs editorial journal</p>
+          <p className="text-[11px] text-gray-400">Live on /blog editorial journal</p>
         </Link>
 
         {/* Media */}

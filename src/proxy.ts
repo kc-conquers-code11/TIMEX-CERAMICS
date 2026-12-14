@@ -5,6 +5,20 @@ export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const cleanPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 
+  // 301 redirect legacy /blogs and /blogs/:slug URLs to /blog and /blog/:slug
+  if (cleanPath.toLowerCase() === "/blogs") {
+    const destination = new URL("/blog", request.url);
+    destination.search = request.nextUrl.search;
+    return NextResponse.redirect(destination, 301);
+  }
+
+  const blogsRouteMatch = cleanPath.match(/^\/blogs\/(.+)$/i);
+  if (blogsRouteMatch) {
+    const destination = new URL(`/blog/${blogsRouteMatch[1]}`, request.url);
+    destination.search = request.nextUrl.search;
+    return NextResponse.redirect(destination, 301);
+  }
+
   // 301 redirect legacy /color/:slug URLs to /:slug-color-tiles
   const colorRouteMatch = cleanPath.match(/^\/color\/([^/]+)$/i);
   if (colorRouteMatch) {

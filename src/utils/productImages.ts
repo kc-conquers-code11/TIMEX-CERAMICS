@@ -10,6 +10,9 @@
  * 6. Edge (Rectified seam / profile)
  */
 
+import { normalizeImageUrl } from "./imageUrl";
+import { isValidSpec } from "./productSpecs";
+
 export interface CategoryImageSet {
   ambience: string;
   front: string;
@@ -322,7 +325,7 @@ export function getProductSpaceImage(product: any, spaceNameOrSlug?: string): st
     if (typeof parsed === "string") {
       try {
         parsed = JSON.parse(parsed);
-      } catch (_) {
+      } catch {
         continue;
       }
     }
@@ -378,68 +381,169 @@ export function getProductSpaceImage(product: any, spaceNameOrSlug?: string): st
   return null;
 }
 
+function parseVariantJson<T>(candidates: unknown[], fallback: T): T {
+  for (const candidate of candidates) {
+    if (candidate === undefined || candidate === null) continue;
+    let parsed = candidate;
+    if (typeof parsed === "string") {
+      try {
+        parsed = JSON.parse(parsed);
+      } catch {
+        continue;
+      }
+    }
+    if (Array.isArray(fallback)) {
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed as T;
+    } else if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && Object.keys(parsed).length > 0) {
+      return parsed as T;
+    }
+  }
+  return fallback;
+}
+
+export function normalizeColorAlias(c: string): string {
+  const lower = String(c || "").trim().toLowerCase();
+  if (lower === "colorful") return "colourful";
+  if (lower === "gray") return "grey";
+  if (lower === "beigh") return "beige";
+  return lower;
+}
+
+function getColorAliasSearchTokens(colorName: string): string[] {
+  const alias = normalizeColorAlias(colorName);
+  const tokens = new Set<string>([colorName.trim().toLowerCase(), alias]);
+  if (alias === "colourful") tokens.add("colorful");
+  if (alias === "grey") tokens.add("gray");
+  if (alias === "beige") tokens.add("beigh");
+  return Array.from(tokens).filter(Boolean);
+}
+
+function extractFirstImageUrl(val: unknown): string | null {
+  if (typeof val === "string" && val.trim()) return val.trim();
+  if (Array.isArray(val) && val.length > 0) {
+    const first = val.find((x): x is string => typeof x === "string" && Boolean(x.trim()));
+    if (first) return first.trim();
+  }
+  return null;
+}
+
+function normalizeSizeToken(val?: string): string {
+  return String(val || "").replace(/\s+/g, "").toLowerCase().trim();
+}
+
 /**
- * Retrieve color-variant image for a product (colorImages keyed by variant color name).
+ * Retrieve color-variant image for a product (colorImages, combination mappings, or gallery filenames).
  * Supports both single image string and array of image URLs (returns the first/primary photo).
- * Exact or case-insensitive key match only — never fuzzy — so the displayed variant
- * always matches the active color filter.
  */
 export function getProductColorImage(product: any, colorName?: string): string | null {
   if (!product || !colorName || typeof colorName !== "string") return null;
 
-  let map = product.colorImages || product.color_images;
-  if (!map && typeof product.color_images_json === "string") {
-    try {
-      map = JSON.parse(product.color_images_json);
-    } catch (_) {}
-  }
-
   const targetTrimmed = colorName.trim();
   if (!targetTrimmed) return null;
 
-  const extractFirst = (val: any): string | null => {
-    if (typeof val === "string" && val.trim()) return val.trim();
-    if (Array.isArray(val) && val.length > 0) {
-      const first = val.find((x: any) => typeof x === "string" && x.trim());
-      if (first) return (first as string).trim();
-    }
-    return null;
-  };
+  const aliasTarget = normalizeColorAlias(targetTrimmed);
+  const lowerTarget = targetTrimmed.toLowerCase();
 
-  const normalizeColorAlias = (c: string): string => {
-    const lower = c.trim().toLowerCase();
-    if (lower === "colorful") return "colourful";
-    if (lower === "gray") return "grey";
-    if (lower === "beigh") return "beige";
-    return lower;
-  };
+  const map = parseVariantJson<Record<string, unknown>>(
+    [product.colorImages, product.color_images, product.color_images_json],
+    {}
+  );
 
-  if (map && typeof map === "object") {
-    if (map[targetTrimmed] !== undefined) {
-      const first = extractFirst(map[targetTrimmed]);
+  // 1. Exact key match in colorImages
+  if (map[targetTrimmed] !== undefined) {
+    const first = extractFirstImageUrl(map[targetTrimmed]);
+    if (first) return first;
+  }
+
+  // 2. Case-insensitive or spelling alias match in colorImages (e.g. Colorful <-> Colourful)
+  for (const [k, v] of Object.entries(map)) {
+    const lowerKey = k.trim().toLowerCase();
+    if (lowerKey === lowerTarget || normalizeColorAlias(k) === aliasTarget) {
+      const first = extractFirstImageUrl(v);
       if (first) return first;
-    }
-    const lowerTarget = targetTrimmed.toLowerCase();
-    const aliasTarget = normalizeColorAlias(targetTrimmed);
-    for (const [k, v] of Object.entries(map)) {
-      const lowerKey = k.toLowerCase();
-      if (lowerKey === lowerTarget || normalizeColorAlias(k) === aliasTarget) {
-        const first = extractFirst(v);
-        if (first) return first;
-      }
     }
   }
 
-  // Fallback: boundary-safe filename match in product.images (e.g. Belle-Beige-240-x-740.webp)
+  // 3. Explicit size+colour combination mappings (combinationProductMappings / combinationImages)
+  const mappings = parseVariantJson<any[]>(
+    [
+      product.combinationProductMappings,
+      product.combination_product_mappings,
+      product.combination_mappings_json,
+    ],
+    []
+  );
+  const preferredSize = normalizeSizeToken(product.size);
+  const mappingHits = mappings.filter(
+    (m) =>
+      m &&
+      m.color &&
+      normalizeColorAlias(String(m.color)) === aliasTarget &&
+      extractFirstImageUrl(m.image || m.imageUrl || m.assignedProductImage || m.assigned_product_image)
+  );
+  if (mappingHits.length > 0) {
+    const sizeMatch = preferredSize
+      ? mappingHits.find((m) => normalizeSizeToken(m.size) === preferredSize)
+      : null;
+    const picked = sizeMatch || mappingHits[0];
+    const url = extractFirstImageUrl(
+      picked.image || picked.imageUrl || picked.assignedProductImage || picked.assigned_product_image
+    );
+    if (url) return url;
+  }
+
+  const comboMap = parseVariantJson<Record<string, unknown>>(
+    [product.combinationImages, product.combination_images, product.combination_images_json],
+    {}
+  );
+  const comboHits: Array<{ sizeKey: string; url: string }> = [];
+  for (const [k, val] of Object.entries(comboMap)) {
+    const parts = k.split("_");
+    if (parts.length < 2) continue;
+    const rawC = parts[parts.length - 1];
+    const url = extractFirstImageUrl(val);
+    if (url && normalizeColorAlias(rawC) === aliasTarget) {
+      comboHits.push({ sizeKey: normalizeSizeToken(parts.slice(0, -1).join("_")), url });
+    }
+  }
+  if (comboHits.length > 0) {
+    const sizeMatch = preferredSize ? comboHits.find((h) => h.sizeKey === preferredSize) : null;
+    return (sizeMatch || comboHits[0]).url;
+  }
+
+  // 4. Composite / qualified key in colorImages (e.g. "Beigh/ White", "White (6627)", "Green/White")
+  const primarySegmentMatches: string[] = [];
+  const secondarySegmentMatches: string[] = [];
+  for (const [k, v] of Object.entries(map)) {
+    const first = extractFirstImageUrl(v);
+    if (!first) continue;
+    const cleanedKey = k.replace(/\([^)]*\)/g, "").trim();
+    const segments = cleanedKey.split(/[/,&]+/).map((s) => s.trim()).filter(Boolean);
+    if (segments.length === 0) continue;
+    if (normalizeColorAlias(segments[0]) === aliasTarget) {
+      primarySegmentMatches.push(first);
+    } else if (segments.some((seg) => normalizeColorAlias(seg) === aliasTarget)) {
+      secondarySegmentMatches.push(first);
+    }
+  }
+  if (primarySegmentMatches.length > 0) return primarySegmentMatches[0];
+  if (secondarySegmentMatches.length > 0) return secondarySegmentMatches[0];
+
+  // 5. Fallback: boundary-safe filename match in product.images (preferring tile face over ambience)
   if (Array.isArray(product.images) && product.images.length > 0) {
-    const escaped = targetTrimmed.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const tokenRegex = new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i");
-    const filenameMatch = product.images.find((img: any) => {
+    const searchTokens = getColorAliasSearchTokens(targetTrimmed);
+    const matches = product.images.filter((img: any): img is string => {
       if (typeof img !== "string" || !img.trim()) return false;
-      const filename = img.split("/").pop() || img;
-      return tokenRegex.test(filename);
+      const filename = (img.split("?")[0].split("/").pop() || img).toLowerCase();
+      return searchTokens.some((tok) => {
+        const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i").test(filename);
+      });
     });
-    if (filenameMatch) return filenameMatch.trim();
+    if (matches.length > 0) {
+      const nonAmb = matches.find((u: string) => !isAmbienceImage(u));
+      return (nonAmb || matches[0]).trim();
+    }
   }
 
   return null;
@@ -452,12 +556,10 @@ export function getProductColorImage(product: any, colorName?: string): string |
 export function getProductColorImages(product: any, colorName?: string): string[] {
   if (!product || !colorName || typeof colorName !== "string") return [];
 
-  let map = product.colorImages || product.color_images;
-  if (!map && typeof product.color_images_json === "string") {
-    try {
-      map = JSON.parse(product.color_images_json);
-    } catch (_) {}
-  }
+  const map = parseVariantJson<Record<string, unknown>>(
+    [product.colorImages, product.color_images, product.color_images_json],
+    {}
+  );
   if (!map || typeof map !== "object") return [];
 
   const targetTrimmed = colorName.trim();
@@ -479,15 +581,186 @@ export function getProductColorImages(product: any, colorName?: string): string[
     const list = extractList(map[targetTrimmed]);
     if (list.length > 0) return list;
   }
-  const lowerTarget = targetTrimmed.toLowerCase();
+  const aliasTarget = normalizeColorAlias(targetTrimmed);
   for (const [k, v] of Object.entries(map)) {
-    if (k.toLowerCase() === lowerTarget) {
+    if (k.toLowerCase() === targetTrimmed.toLowerCase() || normalizeColorAlias(k) === aliasTarget) {
       const list = extractList(v);
       if (list.length > 0) return list;
     }
   }
 
   return [];
+}
+
+/**
+ * Extract the ordered list of available colour variants for a product from saved product records.
+ */
+export function getProductAvailableColors(product: any): string[] {
+  if (!product) return [];
+
+  const seen = new Set<string>();
+  const colors: string[] = [];
+
+  const addColor = (raw: unknown) => {
+    const str = String(raw || "").trim();
+    if (!str || !isValidSpec(str)) return;
+    const alias = normalizeColorAlias(str);
+    if (seen.has(alias)) return;
+    seen.add(alias);
+    colors.push(str);
+  };
+
+  const availCandidates = parseVariantJson<unknown[]>(
+    [product.availableColors, product.available_colors, product.available_colors_json],
+    []
+  );
+  if (Array.isArray(availCandidates)) {
+    availCandidates.forEach(addColor);
+  }
+
+  if (colors.length === 0 && product.color) {
+    addColor(product.color);
+  }
+
+  return colors;
+}
+
+/**
+ * Resolve swatch hex colour for a colour variant name from product.colorHexes or semantic defaults.
+ */
+export function getProductColorHex(product: any, colorName: string): string {
+  const trimmed = String(colorName || "").trim();
+  if (!trimmed) return "#9ca3af";
+
+  const hexMap = parseVariantJson<Record<string, string>>(
+    [product?.colorHexes, product?.color_hexes, product?.color_hexes_json],
+    {}
+  );
+
+  if (hexMap[trimmed]) return hexMap[trimmed];
+  const aliasTarget = normalizeColorAlias(trimmed);
+  for (const [k, hex] of Object.entries(hexMap)) {
+    if (
+      (k.trim().toLowerCase() === trimmed.toLowerCase() || normalizeColorAlias(k) === aliasTarget) &&
+      typeof hex === "string" &&
+      hex.trim()
+    ) {
+      return hex.trim();
+    }
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (lower.includes("white")) return "#ffffff";
+  if (lower.includes("green") || lower.includes("emerald")) return "#059669";
+  if (lower.includes("blue") || lower.includes("navy")) return "#2563eb";
+  if (lower.includes("black")) return "#18181b";
+  if (lower.includes("wenge")) return "#3e2723";
+  if (lower.includes("brown")) return "#78350f";
+  if (lower.includes("cotto") || lower.includes("terracotta")) return "#c26d4d";
+  if (lower.includes("beige") || lower.includes("cream") || lower.includes("ivory")) return "#d4c4b5";
+  if (lower.includes("gold") || lower.includes("bronze")) return "#b88e4f";
+  if (lower.includes("copper")) return "#b87333";
+  if (lower.includes("red") || lower.includes("burgundy")) return "#b83b3b";
+  if (lower.includes("yellow") || lower.includes("mustard")) return "#f4d06f";
+  if (lower.includes("grey") || lower.includes("gray")) return "#8a8d8f";
+  if (lower.includes("silver")) return "#c0c0c0";
+  if (lower.includes("pink") || lower.includes("rose")) return "#f472b6";
+  if (lower.includes("orange")) return "#ea580c";
+  if (lower.includes("colour") || lower.includes("color")) return "#e07a5f";
+  return "#9ca3af";
+}
+
+/**
+ * Resolve the default product hero image from product images/thumbnails with normalization.
+ */
+export function getProductDefaultImage(product: any): string {
+  if (!product) return resolveProductImage("", "stone", 0);
+
+  let rawPrimary = "";
+  if (Array.isArray(product.images) && product.images.length > 0) {
+    rawPrimary = product.images.find((x: unknown) => typeof x === "string" && Boolean(x.trim())) || "";
+  }
+  if (!rawPrimary && product.images_json) {
+    const parsed = parseVariantJson<string[]>([product.images_json], []);
+    rawPrimary = parsed.find((x) => typeof x === "string" && Boolean(x.trim())) || "";
+  }
+  if (!rawPrimary && typeof product.thumbnail === "string" && product.thumbnail.trim()) {
+    rawPrimary = product.thumbnail.trim();
+  }
+  if (!rawPrimary && typeof product.image === "string" && product.image.trim()) {
+    rawPrimary = product.image.trim();
+  }
+  if (!rawPrimary && typeof product.imageUrl === "string" && product.imageUrl.trim()) {
+    rawPrimary = product.imageUrl.trim();
+  }
+
+  const resolved = resolveProductImage(rawPrimary, product.categoryId || product.category_id, 0);
+  return normalizeImageUrl(resolved) || resolved;
+}
+
+/**
+ * Resolve the product image to render in Catalogue Maker & preview/PDF export for an optionally selected colour.
+ * Falls back to the product's default image when no colour is selected or no variant image exists.
+ */
+export function resolveProductCatalogImage(product: any, selectedColor?: string): string {
+  if (!product) return resolveProductImage("", "stone", 0);
+  if (selectedColor && isValidSpec(selectedColor)) {
+    const variantImg = getProductColorImage(product, selectedColor);
+    if (variantImg) {
+      const resolved = resolveProductImage(variantImg, product.categoryId || product.category_id, 0);
+      return normalizeImageUrl(resolved) || resolved;
+    }
+  }
+  return getProductDefaultImage(product);
+}
+
+/**
+ * Merge a freshly fetched API product with an SSR/fallback record without losing colour variant keys.
+ */
+export function mergeProductVariantMetadata(baseProd: any, freshProd: any): any {
+  if (!baseProd) return freshProd;
+  if (!freshProd) return baseProd;
+
+  const baseColorMap = parseVariantJson<Record<string, unknown>>(
+    [baseProd.colorImages, baseProd.color_images, baseProd.color_images_json],
+    {}
+  );
+  const freshColorMap = parseVariantJson<Record<string, unknown>>(
+    [freshProd.colorImages, freshProd.color_images, freshProd.color_images_json],
+    {}
+  );
+  const mergedColorMap = { ...baseColorMap, ...freshColorMap };
+
+  const baseHexMap = parseVariantJson<Record<string, string>>(
+    [baseProd.colorHexes, baseProd.color_hexes, baseProd.color_hexes_json],
+    {}
+  );
+  const freshHexMap = parseVariantJson<Record<string, string>>(
+    [freshProd.colorHexes, freshProd.color_hexes, freshProd.color_hexes_json],
+    {}
+  );
+
+  const availColors =
+    Array.isArray(freshProd.availableColors) && freshProd.availableColors.length > 0
+      ? freshProd.availableColors
+      : baseProd.availableColors;
+
+  return {
+    ...baseProd,
+    ...freshProd,
+    availableColors: availColors,
+    colorImages: mergedColorMap,
+    color_images: mergedColorMap,
+    colorHexes: { ...baseHexMap, ...freshHexMap },
+    combinationProductMappings:
+      Array.isArray(freshProd.combinationProductMappings) && freshProd.combinationProductMappings.length > 0
+        ? freshProd.combinationProductMappings
+        : baseProd.combinationProductMappings || [],
+    combinationImages:
+      freshProd.combinationImages && Object.keys(freshProd.combinationImages).length > 0
+        ? freshProd.combinationImages
+        : baseProd.combinationImages || {},
+  };
 }
 
 /**

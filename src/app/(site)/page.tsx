@@ -14,6 +14,7 @@ import { Metadata } from "next";
 import { getSeoMetadata, buildPageMetadata } from "@/services/seo";
 import { getProducts } from "@/services/product";
 import { getPublishedCategories } from "@/services/categories";
+import { getBlogs } from "@/services/blog";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   const allProducts = await getProducts({ includeInactive: false });
   const publishedCategories = getPublishedCategories();
+  const initialBlogs = await getBlogs();
 
   const seenNew = new Set<string>();
   const initialNewArrivals = allProducts.filter((p: any) => {
@@ -78,7 +80,7 @@ export default async function HomePage() {
       <InspirationVideoSection />
 
       {/* 11. DESIGN JOURNAL */}
-      <BlogJournalSection />
+      <BlogJournalSection initialPosts={initialBlogs} />
     </div>
   );
 }
