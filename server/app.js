@@ -44,6 +44,7 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept", "Cookie"],
     exposedHeaders: ["Set-Cookie"],
   })
+  
 );
 
 // Resilient cookie parser middleware for req.cookies
