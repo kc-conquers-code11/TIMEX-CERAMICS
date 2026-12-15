@@ -66,7 +66,10 @@ jobs:
             # 5. Build Next.js production bundle directly (skip Netlify build-dist.js; aborts before PM2 restart if build fails)
             npx next build --webpack
 
-            # 6. Restart only production PM2 processes
+            # 6. Ensure Nginx (www-data) can read .next/static & public/ assets (prevents 403 Forbidden)
+            chmod -R a+rX "$APP_DIR/.next" "$APP_DIR/public"
+
+            # 7. Restart only production PM2 processes
             pm2 restart timex-backend timex-frontend --update-env
             pm2 status
 
