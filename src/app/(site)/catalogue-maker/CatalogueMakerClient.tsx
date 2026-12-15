@@ -59,6 +59,22 @@ function extractProductsArray(data: any): any[] {
 
 const FALLBACK_PRODUCT_IMAGE = "/images/collections/placeholder.webp";
 
+const DEFAULT_CATALOG_TITLE = "Curated Architectural Tile Lookbook";
+const DEFAULT_COVER_NOTE =
+  "A custom-curated selection of premium ceramic and porcelain tiles, sourced from leading European and international manufacturers, showcasing distinctive designs, refined textures and exceptional finishes.";
+const LEGACY_DEFAULT_COVER_NOTE =
+  "A custom-curated selection of premium vitrified slabs and luxury porcelain surfaces sourced from premier European and international manufacturers.";
+const CATALOGUE_WHATSAPP_URL =
+  "https://api.whatsapp.com/send/?phone=919022481760&text=Hello%21+I+found+Timex+Ceramic+through+your+website+and+I%27m+interested+in+your+premium+tile+collection.+Please+share+your+latest+catalogue%2C+pricing%2C+available+sizes%2C+finishes%2C+and+help+me+choose+the+right+tiles+for+my+project.+I+would+also+like+to+know+about+product+availability+and+delivery+timelines.&type=phone_number&app_absent=0";
+
+interface PdfLinkRect {
+  url: string;
+  relX: number;
+  relY: number;
+  relW: number;
+  relH: number;
+}
+
 interface PdfLoadedImage {
   dataUrl: string;
   width: number;
@@ -587,12 +603,10 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
   const [selectedFinish, setSelectedFinish] = useState("ALL");
 
   // Catalogue Branding Settings
-  const [catalogTitle, setCatalogTitle] = useState("Curated Architectural Tile Lookbook");
+  const [catalogTitle, setCatalogTitle] = useState(DEFAULT_CATALOG_TITLE);
   const [clientName, setClientName] = useState("Prestige Residential Project");
   const [catalogTheme, setCatalogTheme] = useState<"minimal" | "royal" | "dark">("minimal");
-  const [coverNote, setCoverNote] = useState(
-    "A custom-curated selection of premium vitrified slabs and luxury porcelain surfaces sourced from premier European and international manufacturers."
-  );
+  const [coverNote, setCoverNote] = useState(DEFAULT_COVER_NOTE);
   const [productNotes, setProductNotes] = useState<Record<string, string>>({});
   const [showWatermark, setShowWatermark] = useState(true);
 
@@ -651,7 +665,9 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
           setSelectedSizes(draft.selectedSizes || {});
           if (draft.catalogTitle !== undefined) setCatalogTitle(draft.catalogTitle);
           if (draft.clientName !== undefined) setClientName(draft.clientName);
-          if (draft.coverNote !== undefined) setCoverNote(draft.coverNote);
+          if (draft.coverNote !== undefined) {
+            setCoverNote(draft.coverNote === LEGACY_DEFAULT_COVER_NOTE ? DEFAULT_COVER_NOTE : draft.coverNote);
+          }
           if (draft.catalogTheme) setCatalogTheme(draft.catalogTheme);
           if (draft.showWatermark !== undefined) setShowWatermark(draft.showWatermark);
           if (draft.productNotes) setProductNotes(draft.productNotes);
@@ -668,7 +684,9 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
         setSelectedSizes(draft.selectedSizes || {});
         if (draft.catalogTitle !== undefined) setCatalogTitle(draft.catalogTitle);
         if (draft.clientName !== undefined) setClientName(draft.clientName);
-        if (draft.coverNote !== undefined) setCoverNote(draft.coverNote);
+        if (draft.coverNote !== undefined) {
+          setCoverNote(draft.coverNote === LEGACY_DEFAULT_COVER_NOTE ? DEFAULT_COVER_NOTE : draft.coverNote);
+        }
         if (draft.catalogTheme) setCatalogTheme(draft.catalogTheme);
         if (draft.showWatermark !== undefined) setShowWatermark(draft.showWatermark);
         if (draft.productNotes) setProductNotes(draft.productNotes);
@@ -1352,6 +1370,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
       for (let i = 0; i < totalPages; i++) {
         setCompileProgress(`Rendering high-resolution page ${i + 1} of ${totalPages}...`);
         const page = pages[i];
+        let capturedLinks: PdfLinkRect[] = [];
 
         const canvas = await html2canvas(page, {
           scale: 2, // 300 DPI high resolution
@@ -1448,6 +1467,31 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                 }
               })
             );
+
+            // Capture normalized clickable link hitboxes inside the locked 794px A4 clone
+            const slideRect = clonedSlide.getBoundingClientRect();
+            if (slideRect.width > 0 && slideRect.height > 0) {
+              const linkEls = Array.from(clonedSlide.querySelectorAll("a[href]")) as HTMLAnchorElement[];
+              capturedLinks = linkEls
+                .map((el) => {
+                  const href = (el.getAttribute("href") || "").trim();
+                  if (!href || href.startsWith("#")) return null;
+                  const resolvedUrl =
+                    /^https?:\/\//i.test(href) || /^mailto:/i.test(href) || /^tel:/i.test(href)
+                      ? href
+                      : new URL(href, window.location.origin).href;
+                  const r = el.getBoundingClientRect();
+                  if (r.width <= 0 || r.height <= 0) return null;
+                  return {
+                    url: resolvedUrl,
+                    relX: Math.max(0, (r.left - slideRect.left) / slideRect.width),
+                    relY: Math.max(0, (r.top - slideRect.top) / slideRect.height),
+                    relW: Math.min(1, r.width / slideRect.width),
+                    relH: Math.min(1, r.height / slideRect.height),
+                  };
+                })
+                .filter((x): x is PdfLinkRect => x !== null);
+            }
           },
         });
 
@@ -1461,16 +1505,31 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
         const a4Ratio = pageWidth / pageHeight;
         const canvasRatio = canvas.width / canvas.height;
 
+        let imgX = 0;
+        let imgY = 0;
+        let imgW = pageWidth;
+        let imgH = pageHeight;
+
         if (i > 0) doc.addPage("a4", "p");
         if (Math.abs(canvasRatio - a4Ratio) <= 0.02) {
           doc.addImage(imgData, "JPEG", 0, 0, pageWidth, pageHeight, undefined, "FAST");
         } else if (canvasRatio < a4Ratio) {
-          const renderWidth = pageHeight * canvasRatio;
-          const offsetX = (pageWidth - renderWidth) / 2;
-          doc.addImage(imgData, "JPEG", offsetX, 0, renderWidth, pageHeight, undefined, "FAST");
+          imgW = pageHeight * canvasRatio;
+          imgX = (pageWidth - imgW) / 2;
+          doc.addImage(imgData, "JPEG", imgX, 0, imgW, pageHeight, undefined, "FAST");
         } else {
-          const renderHeight = pageWidth / canvasRatio;
-          doc.addImage(imgData, "JPEG", 0, 0, pageWidth, renderHeight, undefined, "FAST");
+          imgH = pageWidth / canvasRatio;
+          doc.addImage(imgData, "JPEG", 0, 0, pageWidth, imgH, undefined, "FAST");
+        }
+
+        for (const lnk of capturedLinks) {
+          doc.link(
+            imgX + lnk.relX * imgW,
+            imgY + lnk.relY * imgH,
+            lnk.relW * imgW,
+            lnk.relH * imgH,
+            { url: lnk.url }
+          );
         }
       }
 
@@ -2034,11 +2093,11 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                   Exclusive Surface Presentation
                 </span>
                 <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight leading-tight">
-                  {catalogTitle || "Timex Ceramic Curated Portfolio"}
+                  {catalogTitle || DEFAULT_CATALOG_TITLE}
                 </h2>
                 <div className="w-20 h-1 bg-[#C95745]" />
                 <p className={`text-sm sm:text-base font-light leading-relaxed max-w-xl ${themeClasses.subText}`}>
-                  {coverNote}
+                  {coverNote || DEFAULT_COVER_NOTE}
                 </p>
               </div>
 
@@ -2260,7 +2319,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                     <div className={`flex items-center justify-between border-t pt-4 text-[10px] ${themeClasses.headerBorder} ${themeClasses.subText}`}>
                       {showWatermark ? (
                         <span className="tracking-[0.2em] uppercase font-semibold text-[#C95745]">
-                          TIMEX CERAMIC PRO • FOR CLIENT PRESENTATION ONLY
+                          TIMEX CERAMIC • FOR CLIENT PRESENTATION ONLY
                         </span>
                       ) : (
                         <span>Timex Ceramic Architectural Portfolio</span>
@@ -2307,7 +2366,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                   </span>
                   <h3 className="font-serif text-2xl sm:text-3xl font-bold">Project Authorization &amp; Warranty</h3>
                   <p className={`text-xs sm:text-sm font-light leading-relaxed max-w-lg ${themeClasses.subText}`}>
-                    All vitrified slabs, porcelain surfaces, and designer tiles featured in this lookbook are authorized specifications supplied by Timex Ceramic. Natural shade and calibre variations are inherent to fired ceramics. Please verify batch numbers and dry-lay tiles prior to installation.
+                    All tile products and collections featured in this lookbook are curated and supplied by Timex Ceramic. Natural variations in shade, texture, finish and calibre are inherent to ceramic and porcelain manufacturing. Customers are advised to verify product details, batch numbers and quantities, and conduct a dry layout inspection before installation. Product warranties, where applicable, are subject to the respective manufacturer&apos;s terms and conditions.
                   </p>
                 </div>
 
@@ -2366,12 +2425,24 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                 {/* Corporate Address & Support */}
                 <div className={`border-t pt-6 grid grid-cols-2 gap-4 text-xs font-light ${themeClasses.headerBorder}`}>
                   <div>
-                    <p className="font-semibold text-[#101B38]">Headquarters</p>
-                    <p className="text-[11px] mt-0.5 text-[#555555]">402, Pratik Avenue, Nehru Road, Vile Parle (E), Mumbai - 400057</p>
+                    <p className={`font-semibold ${themeClasses.headingText}`}>Headquarters</p>
+                    <p className={`text-[11px] mt-0.5 ${themeClasses.subText}`}>402, Pratik Avenue, Nehru Road, Vile Parle (E), Mumbai - 400057</p>
                   </div>
                   <div>
-                    <p className="font-semibold text-[#101B38]">Direct Contact</p>
-                    <p className="text-[11px] mt-0.5 text-[#555555]">Phone: +91 22 2612 2960 | info@timexceramic.com</p>
+                    <p className={`font-semibold ${themeClasses.headingText}`}>Direct Contact</p>
+                    <p className={`text-[11px] mt-0.5 ${themeClasses.subText}`}>Phone: +91 22 2612 2960 | info@timexceramic.com</p>
+                    <p className={`text-[11px] mt-1 ${themeClasses.subText}`}>
+                      <a
+                        href={CATALOGUE_WHATSAPP_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-pdf-link="true"
+                        className={`inline-flex items-center hover:text-[#C95745] transition-colors ${themeClasses.subText}`}
+                      >
+                        <span className={`font-semibold ${themeClasses.headingText}`}>WhatsApp:</span>
+                        <span className="ml-1 font-medium text-[#C95745] underline underline-offset-2">+91 90224 81760</span>
+                      </a>
+                    </p>
                   </div>
                 </div>
               </div>

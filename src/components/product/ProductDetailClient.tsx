@@ -1476,12 +1476,12 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     { label: "Product Name", value: product.name },
     { label: "Collection", value: collectionInfo.name },
     {
-      label: "Tiles by Space / Area",
+      label: "Space/Area",
       value: selectedApplicationCards.length > 0 ? selectedApplicationCards.map((c) => c.name).join(", ") : "",
     },
     { label: "Primary Dimension", value: selectedSize || product.size },
     {
-      label: "Tiles By Size",
+      label: "Type of Tile Size",
       value:
         product.tilesBySize ||
         product.tiles_by_size ||

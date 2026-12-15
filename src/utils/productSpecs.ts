@@ -152,8 +152,8 @@ function canonicalSpecKey(label: string): string {
   if (low === "thickness") return "thickness";
   if (low === "shape" || low === "tiles by shape") return "shape";
   if (low === "application" || low === "uses" || low === "usage" || low === "recommended uses") return "application";
-  if (low === "tiles by size" || low === "size category") return "tiles by size";
-  if (low === "spaces" || low === "spaces area" || low === "tiles by space" || low === "tiles by space area") return "spaces";
+  if (low === "tiles by size" || low === "type of tile size" || low === "size category") return "tiles by size";
+  if (low === "spaces" || low === "spaces area" || low === "space area" || low === "tiles by space" || low === "tiles by space area") return "spaces";
   if (low === "look" || low === "look texture") return "look";
   if (low === "pattern" || low === "tile pattern") return "pattern";
   if (low === "edge" || low === "edge profile" || low === "edge type") return "edge";
@@ -204,6 +204,13 @@ function extractDynamicSpecContainer(raw: unknown): ProductSpecItem[] {
 
 const CODE_AND_SKU_SPEC_KEYS = new Set(["product code", "sku"]);
 
+function normalizeSpecDisplayLabel(label: string): string {
+  const key = canonicalSpecKey(label);
+  if (key === "tiles by size") return "Type of Tile Size";
+  if (key === "spaces") return "Space/Area";
+  return label;
+}
+
 /**
  * Dynamically collect every valid specification available for a product without inventing missing fields.
  */
@@ -216,13 +223,18 @@ export function buildCompleteProductSpecifications(
 
   if (!product) {
     return Array.isArray(options.savedSpecifications)
-      ? options.savedSpecifications.filter(
-          (s) =>
-            s &&
-            s.label &&
-            isValidSpec(s.value) &&
-            (allowCodeAndSku || !CODE_AND_SKU_SPEC_KEYS.has(canonicalSpecKey(s.label)))
-        )
+      ? options.savedSpecifications
+          .filter(
+            (s) =>
+              s &&
+              s.label &&
+              isValidSpec(s.value) &&
+              (allowCodeAndSku || !CODE_AND_SKU_SPEC_KEYS.has(canonicalSpecKey(s.label)))
+          )
+          .map((s) => ({
+            label: normalizeSpecDisplayLabel(s.label),
+            value: s.value,
+          }))
       : [];
   }
 
@@ -235,7 +247,7 @@ export function buildCompleteProductSpecifications(
     const key = canonicalSpecKey(label);
     if (!key || (!allowCodeAndSku && CODE_AND_SKU_SPEC_KEYS.has(key)) || seenKeys.has(key)) return;
     seenKeys.add(key);
-    specs.push({ label, value: val });
+    specs.push({ label: normalizeSpecDisplayLabel(label), value: val });
   };
 
   // Selected / active variant fields take precedence for Size and Colour
@@ -273,14 +285,14 @@ export function buildCompleteProductSpecifications(
     ...splitCleanList(product.tilesBySizeList),
     ...splitCleanList(product.customTilesBySize || product.custom_tiles_by_size),
   ]);
-  pushSpec("Tiles By Size", tilesBySizeVal);
+  pushSpec("Type of Tile Size", tilesBySizeVal);
 
   const spacesVal = dedupeListString([
     ...splitCleanList(product.spaces),
     ...splitCleanList(product.tilesBySpace || product.tiles_by_space),
     ...splitCleanList(product.spaceArea || product.space_area),
   ]);
-  pushSpec("Tiles by Space", spacesVal);
+  pushSpec("Space/Area", spacesVal);
 
   pushSpec("Kg. per box", product.kgPerBox || product.kg_per_box || product.weight);
   pushSpec("Pcs per box", product.pcsPerBox || product.pcs_per_box || product.packingDetails || product.packing_details);
