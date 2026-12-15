@@ -63,8 +63,8 @@ jobs:
               npm ci --no-audit --no-fund
             fi
 
-            # 5. Build Next.js production bundle (aborts before PM2 restart if build fails)
-            npm run build
+            # 5. Build Next.js production bundle directly (skip Netlify build-dist.js; aborts before PM2 restart if build fails)
+            npx next build --webpack
 
             # 6. Restart only production PM2 processes
             pm2 restart timex-backend timex-frontend --update-env
