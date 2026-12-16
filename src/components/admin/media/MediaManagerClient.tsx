@@ -42,6 +42,8 @@ import {
 interface MediaManagerClientProps {
   onSelectMedia?: (media: MediaItem) => void;
   isPickerMode?: boolean;
+  multiSelect?: boolean;
+  selectedUrls?: string[];
 }
 
 function formatBytes(bytes: number, decimals = 1): string {
@@ -56,6 +58,8 @@ function formatBytes(bytes: number, decimals = 1): string {
 export function MediaManagerClient({
   onSelectMedia,
   isPickerMode = false,
+  multiSelect = false,
+  selectedUrls = [],
 }: MediaManagerClientProps) {
   const [mediaList, setMediaList] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -312,11 +316,15 @@ export function MediaManagerClient({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-serif font-bold text-white tracking-wide">
-            {isPickerMode ? "Select Media from Library" : "Media Library"}
+            {isPickerMode
+              ? (multiSelect ? "Select Multiple Photos from Library" : "Select Media from Library")
+              : "Media Library"}
           </h2>
           <p className="text-xs text-gray-400">
             {isPickerMode
-              ? "Choose an image to attach or upload a new asset directly."
+              ? (multiSelect
+                  ? "Click images to toggle multiple selections or upload new assets directly."
+                  : "Choose an image to attach or upload a new asset directly.")
               : "Manage tile textures, high-res showroom photographs, vector graphics, and documents."}
           </p>
         </div>
@@ -448,10 +456,16 @@ export function MediaManagerClient({
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
           {mediaList.map((item) => {
             const hasUsage = (item.usedByCount || 0) > 0;
+            const pickedIdx = isPickerMode && multiSelect ? selectedUrls.indexOf(item.url) : -1;
+            const isPicked = pickedIdx !== -1;
             return (
               <div
                 key={item.id}
-                className="group bg-[#111827] border border-white/10 rounded-2xl overflow-hidden hover:border-[#c5a880]/50 transition-all flex flex-col relative"
+                className={`group bg-[#111827] rounded-2xl overflow-hidden transition-all flex flex-col relative border ${
+                  isPicked
+                    ? "border-[#c5a880] ring-2 ring-[#c5a880] shadow-lg shadow-[#c5a880]/20"
+                    : "border-white/10 hover:border-[#c5a880]/50"
+                }`}
               >
                 {/* Thumbnail Container */}
                 <div
@@ -490,6 +504,12 @@ export function MediaManagerClient({
 
                   {/* Top Badges */}
                   <div className="absolute top-2 left-2 flex items-center gap-1">
+                    {isPicked && (
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#c5a880] text-black shadow inline-flex items-center gap-0.5">
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        {pickedIdx === 0 ? "★1" : `#${pickedIdx + 1}`}
+                      </span>
+                    )}
                     <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-black/70 backdrop-blur text-white uppercase border border-white/10">
                       {item.fileType}
                     </span>
@@ -510,13 +530,18 @@ export function MediaManagerClient({
                   <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-2">
                     {isPickerMode ? (
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           if (onSelectMedia) onSelectMedia(item);
                         }}
-                        className="px-3 py-1.5 bg-[#c5a880] text-black text-xs font-bold rounded-lg shadow-lg cursor-pointer"
+                        className={`px-3 py-1.5 text-xs font-bold rounded-lg shadow-lg cursor-pointer ${
+                          isPicked
+                            ? "bg-emerald-500 text-black hover:bg-red-500 hover:text-white"
+                            : "bg-[#c5a880] text-black"
+                        }`}
                       >
-                        Select Asset
+                        {multiSelect ? (isPicked ? "Selected ✓" : "+ Select") : "Select Asset"}
                       </button>
                     ) : (
                       <>
@@ -675,10 +700,17 @@ export function MediaManagerClient({
                         <div className="flex items-center justify-end gap-1.5">
                           {isPickerMode ? (
                             <button
+                              type="button"
                               onClick={() => onSelectMedia && onSelectMedia(item)}
-                              className="px-3 py-1.5 bg-[#c5a880] text-black text-xs font-bold rounded-lg cursor-pointer"
+                              className={`px-3 py-1.5 text-xs font-bold rounded-lg cursor-pointer ${
+                                multiSelect && selectedUrls.includes(item.url)
+                                  ? "bg-emerald-500 text-black"
+                                  : "bg-[#c5a880] text-black"
+                              }`}
                             >
-                              Select
+                              {multiSelect && selectedUrls.includes(item.url)
+                                ? `Selected #${selectedUrls.indexOf(item.url) + 1}`
+                                : "Select"}
                             </button>
                           ) : (
                             <>
@@ -1101,13 +1133,18 @@ export function MediaManagerClient({
 
                 {isPickerMode && onSelectMedia && (
                   <button
+                    type="button"
                     onClick={() => {
                       onSelectMedia(selectedMedia);
                       setSelectedMedia(null);
                     }}
                     className="px-4 py-2 bg-[#c5a880] text-black text-xs font-bold rounded-xl cursor-pointer"
                   >
-                    Select this Asset
+                    {multiSelect && selectedUrls.includes(selectedMedia.url)
+                      ? "Remove from Selection"
+                      : multiSelect
+                      ? "Add to Selection"
+                      : "Select this Asset"}
                   </button>
                 )}
               </div>

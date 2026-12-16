@@ -9,16 +9,50 @@ import {
   ShoppingBag,
   FileText,
 } from "lucide-react";
-import { useWishlist } from "@/store/useWishlist";
+import {
+  useWishlist,
+  buildWishlistProductUrl,
+  WishlistVariantEntry,
+} from "@/store/useWishlist";
 import { MOCK_PRODUCTS } from "@/data/products";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
-import { getProductDefaultImage, mergeProductVariantMetadata } from "@/utils/productImages";
+import { normalizeImageUrl } from "@/utils/imageUrl";
+import {
+  getProductColorHex,
+  getProductDefaultImage,
+  mergeProductVariantMetadata,
+  resolveProductCatalogImage,
+} from "@/utils/productImages";
 import { resolveProductCollection } from "@/utils/productCollection";
-import { buildWishlistToCatalogueUrl } from "@/utils/catalogueTransfer";
+import {
+  buildCompleteProductSpecifications,
+  cleanSpecValue,
+  ProductSpecItem,
+} from "@/utils/productSpecs";
+import {
+  buildWishlistToCatalogueUrl,
+  matchesCatalogProductIdentifier,
+  WishlistCatalogueItemTransfer,
+} from "@/utils/catalogueTransfer";
 
 interface WishlistClientProps {
   initialProducts?: any[];
+}
+
+interface ResolvedWishlistCard {
+  variantKey: string;
+  isLegacy: boolean;
+  product: any;
+  productId: string;
+  slug: string;
+  name: string;
+  collectionName: string;
+  selectedSize: string;
+  selectedColor: string;
+  displayImage: string;
+  productHref: string;
+  specifications: ProductSpecItem[];
 }
 
 export function WishlistClient({ initialProducts = [] }: WishlistClientProps) {
@@ -83,17 +117,30 @@ export function WishlistClient({ initialProducts = [] }: WishlistClientProps) {
     };
   }, [safeInitial]);
 
+  const wishlistEntries = useMemo(
+    () => (Array.isArray(wishlist.entries) ? wishlist.entries : []),
+    [wishlist.entries]
+  );
+
   // Fetch any missing individual products if not present in allProducts
   useEffect(() => {
-    if (!mounted || wishlist.items.length === 0) return;
-    const missingIds = wishlist.items.filter(
-      (id) =>
-        !allProducts.some(
-          (p) =>
-            p.id === id ||
-            p.slug === id ||
-            (p.code && p.code.toLowerCase() === String(id).toLowerCase())
-        )
+    if (!mounted) return;
+    const candidateIdentifiers = new Set<string>();
+    for (const entry of wishlistEntries) {
+      if (entry.productId) candidateIdentifiers.add(entry.productId);
+      else if (entry.slug) candidateIdentifiers.add(entry.slug);
+    }
+    for (const rawItem of wishlist.items) {
+      if (!rawItem) continue;
+      if (rawItem.includes("::")) {
+        candidateIdentifiers.add(rawItem.split("::")[0]);
+      } else {
+        candidateIdentifiers.add(rawItem);
+      }
+    }
+
+    const missingIds = Array.from(candidateIdentifiers).filter(
+      (id) => !allProducts.some((p) => matchesCatalogProductIdentifier(p, id))
     );
     if (missingIds.length === 0) return;
 
@@ -121,36 +168,145 @@ export function WishlistClient({ initialProducts = [] }: WishlistClientProps) {
         })
         .catch(() => {});
     });
-  }, [mounted, wishlist.items, allProducts]);
+  }, [mounted, wishlistEntries, wishlist.items, allProducts]);
 
-  // Compute matched saved products without duplicates
-  const savedProducts = useMemo(() => {
+  // Compute saved variant cards (preserving distinct saved variants without duplicates)
+  const savedCards = useMemo<ResolvedWishlistCard[]>(() => {
     if (!mounted) return [];
-    const results: any[] = [];
-    const seen = new Set<string>();
+    const results: ResolvedWishlistCard[] = [];
+    const seenVariantKeys = new Set<string>();
+    const coveredProducts = new Set<string>();
 
-    for (const savedId of wishlist.items) {
-      if (!savedId) continue;
-      const prod = allProducts.find(
+    const toCard = (entry: WishlistVariantEntry): ResolvedWishlistCard | null => {
+      const matchedProd = allProducts.find(
         (p) =>
-          p.id === savedId ||
-          p.slug === savedId ||
-          (p.code && p.code.toLowerCase() === savedId.toLowerCase())
+          matchesCatalogProductIdentifier(p, entry.productId) ||
+          (entry.slug ? matchesCatalogProductIdentifier(p, entry.slug) : false)
       );
-      if (prod) {
-        const key = prod.id || prod.slug;
-        if (!seen.has(key)) {
-          seen.add(key);
-          results.push(prod);
-        }
-      }
+
+      const fallbackProd = matchedProd || {
+        id: entry.productId,
+        slug: entry.slug || entry.productId,
+        code: entry.code || "",
+        name: entry.name,
+        collection: entry.collectionName,
+        collection_name: entry.collectionName,
+        size: entry.selectedSize,
+        color: entry.selectedColor,
+        images: entry.selectedImage ? [entry.selectedImage] : [],
+      };
+
+      const selectedSize = cleanSpecValue(entry.selectedSize || matchedProd?.size);
+      const selectedColor = cleanSpecValue(entry.selectedColor || matchedProd?.color);
+      const collectionName = entry.collectionName || resolveProductCollection(fallbackProd).name;
+      const storedImage = entry.selectedImage ? normalizeImageUrl(entry.selectedImage) || entry.selectedImage : "";
+      const displayImage = selectedColor
+        ? storedImage || resolveProductCatalogImage(fallbackProd, selectedColor, selectedSize)
+        : storedImage || resolveProductCatalogImage(fallbackProd, "", selectedSize);
+
+      const slug = matchedProd?.slug || entry.slug || entry.productId;
+      const productHref =
+        entry.productUrl || buildWishlistProductUrl(slug, selectedSize, selectedColor);
+
+      const specifications = buildCompleteProductSpecifications(fallbackProd, {
+        selectedSize,
+        selectedColor,
+        collectionName,
+        savedSpecifications: entry.specifications,
+      });
+
+      const pid = String(matchedProd?.id || entry.productId || slug);
+      if (pid) coveredProducts.add(pid.toLowerCase());
+      if (slug) coveredProducts.add(String(slug).toLowerCase());
+
+      return {
+        variantKey: entry.variantKey,
+        isLegacy: false,
+        product: fallbackProd,
+        productId: pid,
+        slug,
+        name: matchedProd?.name || entry.name,
+        collectionName,
+        selectedSize,
+        selectedColor,
+        displayImage,
+        productHref,
+        specifications,
+      };
+    };
+
+    for (const entry of wishlistEntries) {
+      if (!entry || !entry.variantKey || seenVariantKeys.has(entry.variantKey)) continue;
+      seenVariantKeys.add(entry.variantKey);
+      const card = toCard(entry);
+      if (card) results.push(card);
     }
+
+    // Legacy string-only wishlist items fallback (pre-variant saves or grid-card hearts)
+    const entryKeySet = new Set(wishlistEntries.map((e) => e.variantKey));
+    const seenLegacy = new Set<string>();
+    for (const savedId of wishlist.items) {
+      if (!savedId || entryKeySet.has(savedId)) continue;
+      const lookupId = savedId.includes("::") ? savedId.split("::")[0] : savedId;
+      const prod = allProducts.find((p) => matchesCatalogProductIdentifier(p, lookupId));
+      if (!prod) continue;
+      const pid = String(prod.id || prod.slug || lookupId);
+      const slug = String(prod.slug || prod.id || lookupId);
+      if (coveredProducts.has(pid.toLowerCase()) || coveredProducts.has(slug.toLowerCase())) {
+        continue;
+      }
+      if (seenLegacy.has(pid.toLowerCase())) continue;
+      seenLegacy.add(pid.toLowerCase());
+
+      const selectedSize = cleanSpecValue(prod.size);
+      const selectedColor = cleanSpecValue(prod.color);
+      const collectionName = resolveProductCollection(prod).name;
+      const displayImage = resolveProductCatalogImage(prod, selectedColor, selectedSize) || getProductDefaultImage(prod);
+      const productHref = buildWishlistProductUrl(slug, selectedSize, selectedColor);
+      const specifications = buildCompleteProductSpecifications(prod, {
+        selectedSize,
+        selectedColor,
+        collectionName,
+      });
+
+      results.push({
+        variantKey: savedId,
+        isLegacy: true,
+        product: prod,
+        productId: pid,
+        slug,
+        name: prod.name,
+        collectionName,
+        selectedSize,
+        selectedColor,
+        displayImage,
+        productHref,
+        specifications,
+      });
+    }
+
     return results;
-  }, [wishlist.items, allProducts, mounted]);
+  }, [wishlistEntries, wishlist.items, allProducts, mounted]);
 
   const handleCreateCatalogue = () => {
-    if (savedProducts.length === 0) return;
-    const targetUrl = buildWishlistToCatalogueUrl(savedProducts);
+    if (savedCards.length === 0) return;
+    const transferItems: WishlistCatalogueItemTransfer[] = savedCards.map((card) => ({
+      entryKey: card.variantKey,
+      productId: card.productId,
+      slug: card.slug,
+      code: card.product?.code || card.product?.sku || "",
+      name: card.name,
+      collectionName: card.collectionName,
+      selectedSize: card.selectedSize,
+      selectedColor: card.selectedColor,
+      selectedImage: card.displayImage,
+      productUrl: card.productHref,
+      specifications: card.specifications,
+    }));
+    const targetUrl = buildWishlistToCatalogueUrl(
+      savedCards.map((c) => c.product),
+      transferItems
+    );
     router.push(targetUrl);
   };
 
@@ -179,7 +335,7 @@ export function WishlistClient({ initialProducts = [] }: WishlistClientProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {savedProducts.length > 0 && (
+            {savedCards.length > 0 && (
               <Button
                 type="button"
                 onClick={handleCreateCatalogue}
@@ -199,7 +355,7 @@ export function WishlistClient({ initialProducts = [] }: WishlistClientProps) {
               </Button>
             </Link>
 
-            {savedProducts.length > 0 && (
+            {savedCards.length > 0 && (
               <button
                 type="button"
                 onClick={() => wishlist.clearWishlist()}
@@ -212,7 +368,7 @@ export function WishlistClient({ initialProducts = [] }: WishlistClientProps) {
         </div>
 
         {/* Empty State */}
-        {savedProducts.length === 0 ? (
+        {savedCards.length === 0 ? (
           <div className="py-24 text-center space-y-6 bg-[#FCFBF8] border border-[#EDEAE4] rounded-[2px] p-12 shadow-xs max-w-2xl mx-auto">
             <div className="w-16 h-16 bg-[#EDEAE4] text-[#C95745] rounded-[2px] flex items-center justify-center mx-auto">
               <Heart className="w-8 h-8" />
@@ -234,30 +390,33 @@ export function WishlistClient({ initialProducts = [] }: WishlistClientProps) {
         ) : (
           /* Grid List of Saved Products */
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {savedProducts.map((prod) => {
-              const collectionInfo = resolveProductCollection(prod);
-              const collectionName = collectionInfo.name;
-              const displayImage = getProductDefaultImage(prod);
-              const productHref = `/product/${prod.slug}`;
+            {savedCards.map((card) => {
+              const colorHex = card.selectedColor
+                ? getProductColorHex(card.product, card.selectedColor)
+                : "";
 
               return (
                 <Card
-                  key={prod.id || prod.slug}
+                  key={card.variantKey}
                   className="bg-[#FCFBF8] border border-[#EDEAE4] rounded-[2px] overflow-hidden shadow-xs hover:border-[#101B38]/30 transition-all duration-300 flex flex-col group h-full"
                 >
                   {/* Thumbnail Image Header */}
-                  <div className="relative aspect-[4/3] overflow-hidden bg-[#EDEAE4] border-b border-[#EDEAE4]">
-                    <Link href={productHref} className="block w-full h-full">
+                  <div className="relative aspect-[4/3] overflow-hidden bg-white border-b border-[#EDEAE4]">
+                    <Link href={card.productHref} className="w-full h-full flex items-center justify-center">
                       <img
-                        src={displayImage}
-                        alt={prod.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                        src={card.displayImage}
+                        alt={card.selectedColor ? `${card.name} - ${card.selectedColor}` : card.name}
+                        className="w-full h-full object-contain object-center p-3 sm:p-4"
                       />
                     </Link>
 
                     <button
                       type="button"
-                      onClick={() => wishlist.removeItem(prod.id, prod.slug)}
+                      onClick={() =>
+                        card.isLegacy
+                          ? wishlist.removeItem(card.product.id, card.product.slug)
+                          : wishlist.removeVariant(card.variantKey)
+                      }
                       className="absolute top-3 right-3 z-10 p-2 rounded-[2px] bg-[#FCFBF8]/90 border border-[#EDEAE4] text-[#333333]/60 hover:text-[#C95745] cursor-pointer transition-colors"
                       title="Remove from Wishlist"
                       aria-label="Remove from Wishlist"
@@ -270,18 +429,39 @@ export function WishlistClient({ initialProducts = [] }: WishlistClientProps) {
                   <div className="p-6 flex-grow flex flex-col justify-between space-y-4">
                     <div className="space-y-2">
                       <span className="text-[10px] text-[#333333]/60 font-medium block uppercase tracking-widest">
-                        {collectionName}
+                        {card.collectionName}
                       </span>
-                      <Link href={productHref} className="block">
+                      <Link href={card.productHref} className="block">
                         <h3 className="font-serif text-xl font-bold text-[#101B38] group-hover:text-[#C95745] transition-colors duration-300 leading-snug">
-                          {prod.name}
+                          {card.name}
                         </h3>
                       </Link>
+
+                      {(card.selectedSize || card.selectedColor) && (
+                        <div className="pt-1 space-y-1 text-xs text-[#333333]/85">
+                          {card.selectedSize && (
+                            <p className="font-normal">
+                              <span className="font-medium text-[#101B38]">Size:</span>{" "}
+                              {card.selectedSize}
+                            </p>
+                          )}
+                          {card.selectedColor && (
+                            <p className="font-normal flex items-center gap-1.5">
+                              <span className="font-medium text-[#101B38]">Colour:</span>
+                              <span
+                                className="inline-block w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                                style={{ backgroundColor: colorHex }}
+                              />
+                              <span>{card.selectedColor}</span>
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* Details Link */}
                     <div className="border-t border-[#EDEAE4] pt-4 mt-2">
-                      <Link href={productHref} className="block w-full">
+                      <Link href={card.productHref} className="block w-full">
                         <Button size="sm" className="w-full py-2.5 text-[10px] tracking-wider uppercase font-medium text-center bg-[#101B38] text-[#FCFBF8] hover:bg-[#C95745] rounded-[2px]">
                           Details
                         </Button>

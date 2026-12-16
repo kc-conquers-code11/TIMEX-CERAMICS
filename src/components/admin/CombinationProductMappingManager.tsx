@@ -17,6 +17,10 @@ import {
 } from "lucide-react";
 import { SizeColorProductMapping, ProductItem } from "@/types/admin";
 import { getAdminThumbnailUrl } from "@/utils/adminThumbnails";
+import {
+  extractCombinationMappingImages,
+  normalizeCombinationMappings,
+} from "@/utils/productImages";
 import { MediaManagerClient } from "./media/MediaManagerClient";
 
 interface CombinationProductMappingManagerProps {
@@ -37,19 +41,19 @@ export function CombinationProductMappingManager({
   // New mapping input states
   const [selectedSize, setSelectedSize] = useState("");
   const [selectedColor, setSelectedColor] = useState("");
-  const [selectedImage, setSelectedImage] = useState("");
+  const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Photo Picker Modal state
-  // targetType "new": picking photo for the new combination form
-  // targetType "row": picking photo for an existing saved mapping at rowIndex
+  // targetType "new": picking photos for the new combination form
+  // targetType "row": picking photos for an existing saved mapping at rowIndex
   const [photoPickerTarget, setPhotoPickerTarget] = useState<{
     targetType: "new" | "row";
     rowIndex?: number;
     size?: string;
     color?: string;
-    currentImage?: string;
+    selectedImages: string[];
   } | null>(null);
 
   // Full Media Library picker modal state
@@ -85,30 +89,98 @@ export function CombinationProductMappingManager({
   };
 
   // Existing gallery images of the current parent product
+  const rawGalleryImages = currentProduct?.images;
   const productGalleryImages = useMemo(() => {
-    if (!currentProduct?.images || !Array.isArray(currentProduct.images)) return [];
-    return currentProduct.images.filter((img) => typeof img === "string" && img.trim().length > 0);
-  }, [currentProduct?.images]);
+    if (!rawGalleryImages || !Array.isArray(rawGalleryImages)) return [];
+    return rawGalleryImages.filter((img) => typeof img === "string" && img.trim().length > 0);
+  }, [rawGalleryImages]);
 
-  // Apply selected image from either gallery or media library
-  const handleApplySelectedImage = (imageUrl: string) => {
+  // Open multi-photo picker for an existing row (preserving already-selected photos)
+  const openPhotoPickerForRow = (rowIndex: number) => {
+    const row = mappings[rowIndex];
+    if (!row) return;
+    setPhotoPickerTarget({
+      targetType: "row",
+      rowIndex,
+      size: row.size,
+      color: row.color,
+      selectedImages: extractCombinationMappingImages(row),
+    });
+  };
+
+  // Open multi-photo picker for the "Add New Combination" form
+  const openPhotoPickerForNew = () => {
+    setPhotoPickerTarget({
+      targetType: "new",
+      size: selectedSize,
+      color: selectedColor,
+      selectedImages: [...selectedImages],
+    });
+  };
+
+  // Toggle an image inside the active photo picker without removing previous selections
+  const handleTogglePickerImage = (imageUrl: string) => {
+    const trimmed = String(imageUrl || "").trim();
+    if (!trimmed || !photoPickerTarget) return;
+    setPhotoPickerTarget((prev) => {
+      if (!prev) return null;
+      const alreadySelected = prev.selectedImages.includes(trimmed);
+      return {
+        ...prev,
+        selectedImages: alreadySelected
+          ? prev.selectedImages.filter((u) => u !== trimmed)
+          : [...prev.selectedImages, trimmed],
+      };
+    });
+  };
+
+  // Remove a specific image from the active picker's draft list
+  const handleRemovePickerImageAt = (removeIdx: number) => {
+    setPhotoPickerTarget((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        selectedImages: prev.selectedImages.filter((_, i) => i !== removeIdx),
+      };
+    });
+  };
+
+  // Commit all selected photos from picker modal into the target combination row or new form
+  const handleApplySelectedImages = () => {
     if (!photoPickerTarget) return;
 
+    const cleaned: string[] = [];
+    const seen = new Set<string>();
+    for (const rawUrl of photoPickerTarget.selectedImages) {
+      const trimmed = String(rawUrl || "").trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      cleaned.push(trimmed);
+    }
+
     if (photoPickerTarget.targetType === "new") {
-      setSelectedImage(imageUrl);
-      showFeedback(`Selected photo: ${getImageFilename(imageUrl)}`);
+      setSelectedImages(cleaned);
+      showFeedback(
+        cleaned.length > 0
+          ? `Selected ${cleaned.length} photo${cleaned.length === 1 ? "" : "s"} for the new combination.`
+          : "Cleared selected photos."
+      );
     } else if (photoPickerTarget.targetType === "row" && photoPickerTarget.rowIndex !== undefined) {
       const idx = photoPickerTarget.rowIndex;
       const next = [...mappings];
       if (next[idx]) {
+        const primary = cleaned[0] || "";
         next[idx] = {
           ...next[idx],
-          image: imageUrl,
-          assignedProductImage: imageUrl,
+          images: cleaned,
+          image: primary,
+          assignedProductImage: primary,
         };
-        onChange(next);
+        onChange(normalizeCombinationMappings(next));
         showFeedback(
-          `Updated photo for ${next[idx].size} + ${next[idx].color} → ${getImageFilename(imageUrl)}`
+          cleaned.length > 0
+            ? `Saved ${cleaned.length} photo${cleaned.length === 1 ? "" : "s"} for ${next[idx].size} + ${next[idx].color}`
+            : `Removed all photos from ${next[idx].size} + ${next[idx].color}`
         );
       }
     }
@@ -128,8 +200,9 @@ export function CombinationProductMappingManager({
       showFeedback("Please select a Colour for the combination.", true);
       return;
     }
-    if (!selectedImage.trim()) {
-      showFeedback("Please select a Product Photo for this combination.", true);
+    const cleanSelected = selectedImages.map((u) => u.trim()).filter(Boolean);
+    if (cleanSelected.length === 0) {
+      showFeedback("Please select at least one Product Photo for this combination.", true);
       return;
     }
 
@@ -145,7 +218,7 @@ export function CombinationProductMappingManager({
 
     if (exists) {
       showFeedback(
-        `A mapping for Size "${normSize}" + Colour "${normColor}" already exists. Change its photo in the table below or remove it first.`,
+        `A mapping for Size "${normSize}" + Colour "${normColor}" already exists. Add or edit its photos in the table below or remove it first.`,
         true
       );
       return;
@@ -155,32 +228,43 @@ export function CombinationProductMappingManager({
       productId: currentProduct?.id || "",
       size: normSize,
       color: normColor,
-      image: selectedImage.trim(),
-      assignedProductImage: selectedImage.trim(),
+      image: cleanSelected[0] || "",
+      images: cleanSelected,
+      assignedProductImage: cleanSelected[0] || "",
     };
 
-    const next = [...mappings, newMapping];
+    const next = normalizeCombinationMappings([...mappings, newMapping]);
     onChange(next);
-    showFeedback(`Mapping saved: ${normSize} + ${normColor} with selected photo`);
+    showFeedback(
+      `Mapping saved: ${normSize} + ${normColor} (${cleanSelected.length} photo${cleanSelected.length === 1 ? "" : "s"})`
+    );
 
     // Reset inputs
     setSelectedSize("");
     setSelectedColor("");
-    setSelectedImage("");
+    setSelectedImages([]);
   };
 
-  // Remove photo from existing mapping
-  const handleClearRowImage = (index: number) => {
+  // Remove a single photo from an existing combination row
+  const handleRemoveRowImage = (rowIndex: number, imageIndex: number) => {
     const next = [...mappings];
-    if (next[index]) {
-      next[index] = {
-        ...next[index],
-        image: "",
-        assignedProductImage: "",
-      };
-      onChange(next);
-      showFeedback(`Photo removed from combination ${next[index].size} + ${next[index].color}`);
-    }
+    const row = next[rowIndex];
+    if (!row) return;
+    const existingImages = extractCombinationMappingImages(row);
+    const updatedImages = existingImages.filter((_, i) => i !== imageIndex);
+    const primary = updatedImages[0] || "";
+    next[rowIndex] = {
+      ...row,
+      images: updatedImages,
+      image: primary,
+      assignedProductImage: primary,
+    };
+    onChange(normalizeCombinationMappings(next));
+    showFeedback(
+      updatedImages.length > 0
+        ? `Photo removed from ${row.size} + ${row.color} (${updatedImages.length} remaining)`
+        : `All photos removed from ${row.size} + ${row.color}`
+    );
   };
 
   // Remove an entire mapping row
@@ -214,6 +298,7 @@ export function CombinationProductMappingManager({
             size: normSize,
             color: normColor,
             image: "",
+            images: [],
             assignedProductImage: "",
           });
           addedCount++;
@@ -314,7 +399,7 @@ export function CombinationProductMappingManager({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-white/10 bg-white/[0.03] text-gray-400 font-semibold text-[11px]">
-                  <th className="py-2.5 px-3 w-16 text-center">Photo</th>
+                  <th className="py-2.5 px-3 min-w-[76px]">Photo</th>
                   <th className="py-2.5 px-3">Size</th>
                   <th className="py-2.5 px-3">Colour</th>
                   <th className="py-2.5 px-3">Assigned Image Details</th>
@@ -329,60 +414,71 @@ export function CombinationProductMappingManager({
                   const isColorValid = availableColors.some(
                     (c) => c.trim().toLowerCase() === mapping.color.trim().toLowerCase()
                   );
-                  const imgUrl = (mapping.image || mapping.assignedProductImage || "").trim();
-                  const thumbUrl = imgUrl ? getAdminThumbnailUrl(imgUrl, 140) : "";
-                  const isImgFailed = !!failedImages[thumbUrl];
-                  const filename = getImageFilename(imgUrl);
+                  const rowImages = extractCombinationMappingImages(mapping);
+                  const primaryFilename = getImageFilename(rowImages[0]);
 
                   return (
                     <tr
                       key={`${mapping.size}_${mapping.color}_${idx}`}
                       className="hover:bg-white/[0.02] transition-colors"
                     >
-                      {/* Photo Thumbnail */}
-                      <td className="py-2.5 px-3 text-center">
-                        <div className="flex items-center justify-center">
-                          {imgUrl && !isImgFailed ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPhotoPickerTarget({
-                                  targetType: "row",
-                                  rowIndex: idx,
-                                  size: mapping.size,
-                                  color: mapping.color,
-                                  currentImage: imgUrl,
-                                })
-                              }
-                              className="w-14 h-14 rounded-lg overflow-hidden bg-black/40 border border-white/15 hover:border-[#c5a880] relative shrink-0 shadow-sm flex items-center justify-center group/thumb cursor-pointer transition-all"
-                              title="Click to change photo"
-                            >
-                              <img
-                                src={thumbUrl}
-                                alt={`${mapping.size} ${mapping.color}`}
-                                loading="lazy"
-                                decoding="async"
-                                onError={() => handleImageError(thumbUrl)}
-                                className="w-full h-full object-cover transition-transform group-hover/thumb:scale-105"
-                              />
-                              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/thumb:opacity-100 flex items-center justify-center transition-opacity">
-                                <Camera className="w-4 h-4 text-white" />
-                              </div>
-                            </button>
+                      {/* Photo Thumbnails */}
+                      <td className="py-2.5 px-3">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-[60px] max-w-[230px]">
+                          {rowImages.length > 0 ? (
+                            rowImages.map((imgUrl, imgIdx) => {
+                              const thumbUrl = getAdminThumbnailUrl(imgUrl, 140);
+                              const isImgFailed = !!failedImages[thumbUrl];
+
+                              return (
+                                <div
+                                  key={`${imgUrl}-${imgIdx}`}
+                                  onClick={() => openPhotoPickerForRow(idx)}
+                                  className="w-12 h-12 rounded-lg overflow-hidden bg-black/40 border border-white/15 hover:border-[#c5a880] relative shrink-0 shadow-sm flex items-center justify-center group/thumb cursor-pointer transition-all"
+                                  title={`${getImageFilename(imgUrl)} (click to add or manage photos)`}
+                                >
+                                  {!isImgFailed ? (
+                                    <img
+                                      src={thumbUrl}
+                                      alt={`${mapping.size} ${mapping.color} #${imgIdx + 1}`}
+                                      loading="lazy"
+                                      decoding="async"
+                                      onError={() => handleImageError(thumbUrl)}
+                                      className="w-full h-full object-cover transition-transform group-hover/thumb:scale-105"
+                                    />
+                                  ) : (
+                                    <ImageOff className="w-4 h-4 text-gray-500" />
+                                  )}
+                                  <span
+                                    className={`absolute top-0.5 left-0.5 px-1 py-0.2 rounded text-[8px] font-mono font-bold leading-tight ${
+                                      imgIdx === 0
+                                        ? "bg-[#c5a880] text-black"
+                                        : "bg-black/80 text-white"
+                                    }`}
+                                  >
+                                    {imgIdx === 0 ? "★1" : `#${imgIdx + 1}`}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRemoveRowImage(idx, imgIdx);
+                                    }}
+                                    className="absolute top-0.5 right-0.5 p-0.5 rounded bg-black/80 hover:bg-red-600 text-gray-300 hover:text-white transition-colors cursor-pointer"
+                                    title={`Remove photo #${imgIdx + 1}`}
+                                    aria-label={`Remove photo ${getImageFilename(imgUrl)} from ${mapping.size} ${mapping.color}`}
+                                  >
+                                    <X className="w-2.5 h-2.5" />
+                                  </button>
+                                </div>
+                              );
+                            })
                           ) : (
                             <button
                               type="button"
-                              onClick={() =>
-                                setPhotoPickerTarget({
-                                  targetType: "row",
-                                  rowIndex: idx,
-                                  size: mapping.size,
-                                  color: mapping.color,
-                                  currentImage: "",
-                                })
-                              }
+                              onClick={() => openPhotoPickerForRow(idx)}
                               className="w-14 h-14 rounded-lg border border-dashed border-amber-400/50 bg-amber-400/10 hover:bg-amber-400/20 text-amber-400 flex flex-col items-center justify-center cursor-pointer transition-all"
-                              title="Click to select a photo for this combination"
+                              title="Click to select photos for this combination"
                             >
                               <ImageIcon className="w-5 h-5 opacity-80" />
                               <span className="text-[9px] font-bold mt-0.5">Select Photo</span>
@@ -425,42 +521,36 @@ export function CombinationProductMappingManager({
 
                       {/* Image Details & Photo Selector */}
                       <td className="py-2.5 px-3">
-                        <div className="flex items-center gap-2.5">
-                          {imgUrl ? (
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          {rowImages.length > 0 ? (
                             <>
-                              <div className="space-y-0.5 min-w-0 max-w-xs">
+                              <div
+                                className="space-y-0.5 min-w-0 max-w-xs"
+                                title={rowImages.map((u) => getImageFilename(u)).join(", ")}
+                              >
                                 <span className="text-xs text-white font-medium truncate block font-mono">
-                                  {filename}
+                                  {rowImages.length === 1
+                                    ? primaryFilename
+                                    : `${primaryFilename} (+${rowImages.length - 1} more)`}
                                 </span>
-                                <span className="text-[10px] text-emerald-400 flex items-center gap-1">
+                                <span className="text-[10px] text-emerald-400 flex items-center gap-1 font-medium">
                                   <Check className="w-3 h-3" />
-                                  <span>Photo linked to combination</span>
+                                  <span>
+                                    {rowImages.length === 1
+                                      ? "1 photo linked to combination"
+                                      : `${rowImages.length} photos linked to combination`}
+                                  </span>
                                 </span>
                               </div>
 
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setPhotoPickerTarget({
-                                    targetType: "row",
-                                    rowIndex: idx,
-                                    size: mapping.size,
-                                    color: mapping.color,
-                                    currentImage: imgUrl,
-                                  })
-                                }
-                                className="px-2.5 py-1 bg-white/5 hover:bg-[#c5a880] hover:text-black text-gray-300 text-xs font-semibold rounded-lg border border-white/10 transition-colors cursor-pointer shrink-0"
+                                onClick={() => openPhotoPickerForRow(idx)}
+                                className="px-2.5 py-1 bg-[#c5a880] hover:bg-[#b0936d] text-black text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0 flex items-center gap-1 shadow-sm"
+                                title="Select or add more photos for this combination"
                               >
-                                Change Photo
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => handleClearRowImage(idx)}
-                                className="p-1 text-gray-400 hover:text-amber-400 hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
-                                title="Unassign this photo"
-                              >
-                                <X className="w-3.5 h-3.5" />
+                                <Camera className="w-3 h-3" />
+                                <span>+ Select Photo</span>
                               </button>
                             </>
                           ) : (
@@ -470,15 +560,7 @@ export function CombinationProductMappingManager({
                               </span>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setPhotoPickerTarget({
-                                    targetType: "row",
-                                    rowIndex: idx,
-                                    size: mapping.size,
-                                    color: mapping.color,
-                                    currentImage: "",
-                                  })
-                                }
+                                onClick={() => openPhotoPickerForRow(idx)}
                                 className="px-2.5 py-1 bg-[#c5a880] hover:bg-[#b0936d] text-black text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center gap-1 shadow-sm"
                               >
                                 <Camera className="w-3 h-3" />
@@ -551,67 +633,67 @@ export function CombinationProductMappingManager({
             </select>
           </div>
 
-          {/* Select Product Photo Button & Preview */}
+          {/* Select Product Photos Button & Preview */}
           <div className="sm:col-span-4 space-y-1">
-            <span className="text-[10px] text-gray-400 font-medium block">3. Select Product Photo</span>
+            <span className="text-[10px] text-gray-400 font-medium block">3. Select Product Photos</span>
             <div className="flex items-center gap-2">
-              {selectedImage ? (
-                <div className="flex items-center gap-2 w-full p-1.5 bg-[#111827] border border-white/15 rounded-xl">
-                  {/* Thumbnail Preview */}
-                  <div className="w-10 h-10 rounded-lg overflow-hidden bg-black/50 border border-white/15 shrink-0 relative flex items-center justify-center">
-                    <img
-                      src={getAdminThumbnailUrl(selectedImage, 120)}
-                      alt="Selected"
-                      className="w-full h-full object-cover"
-                      onError={() => handleImageError(getAdminThumbnailUrl(selectedImage, 120))}
-                    />
+              {selectedImages.length > 0 ? (
+                <div className="flex flex-col gap-2 w-full p-2 bg-[#111827] border border-white/15 rounded-xl">
+                  {/* Multi-Thumbnail Preview Strip */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {selectedImages.map((imgUrl, sIdx) => (
+                      <div
+                        key={`${imgUrl}-${sIdx}`}
+                        className="w-10 h-10 rounded-lg overflow-hidden bg-black/50 border border-white/15 shrink-0 relative flex items-center justify-center"
+                        title={getImageFilename(imgUrl)}
+                      >
+                        <img
+                          src={getAdminThumbnailUrl(imgUrl, 120)}
+                          alt={`Selected ${sIdx + 1}`}
+                          className="w-full h-full object-cover"
+                          onError={() => handleImageError(getAdminThumbnailUrl(imgUrl, 120))}
+                        />
+                        <span
+                          className={`absolute top-0.5 left-0.5 px-1 rounded text-[8px] font-mono font-bold ${
+                            sIdx === 0 ? "bg-[#c5a880] text-black" : "bg-black/80 text-white"
+                          }`}
+                        >
+                          {sIdx === 0 ? "★1" : `#${sIdx + 1}`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedImages((prev) => prev.filter((_, i) => i !== sIdx))}
+                          className="absolute top-0.5 right-0.5 p-0.5 bg-black/80 hover:bg-red-600 text-gray-300 hover:text-white rounded cursor-pointer"
+                          title={`Remove photo #${sIdx + 1}`}
+                        >
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
 
-                  {/* Name and Change button */}
-                  <div className="min-w-0 flex-1">
-                    <span className="text-xs text-white truncate block font-mono">
-                      {getImageFilename(selectedImage)}
+                  {/* Summary + Add more trigger */}
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+                    <span className="text-[11px] text-emerald-400 font-medium">
+                      {selectedImages.length} photo{selectedImages.length === 1 ? "" : "s"} selected
                     </span>
                     <button
                       type="button"
-                      onClick={() =>
-                        setPhotoPickerTarget({
-                          targetType: "new",
-                          size: selectedSize,
-                          color: selectedColor,
-                          currentImage: selectedImage,
-                        })
-                      }
-                      className="text-[11px] text-[#c5a880] hover:underline cursor-pointer block text-left"
+                      onClick={openPhotoPickerForNew}
+                      className="text-[11px] text-[#c5a880] hover:underline cursor-pointer font-semibold"
                     >
-                      Change Photo
+                      + Select Photo
                     </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setSelectedImage("")}
-                    className="p-1 text-gray-400 hover:text-white rounded-lg cursor-pointer"
-                    title="Remove selected photo"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
                 </div>
               ) : (
                 <button
                   type="button"
-                  onClick={() =>
-                    setPhotoPickerTarget({
-                      targetType: "new",
-                      size: selectedSize,
-                      color: selectedColor,
-                      currentImage: "",
-                    })
-                  }
+                  onClick={openPhotoPickerForNew}
                   className="w-full bg-[#111827] hover:bg-white/5 border border-white/15 hover:border-[#c5a880] rounded-xl px-3 py-2 text-xs text-gray-200 hover:text-[#c5a880] transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   <Camera className="w-4 h-4 text-[#c5a880]" />
-                  <span>Choose Product Photo</span>
+                  <span>Select Photo</span>
                 </button>
               )}
             </div>
@@ -641,65 +723,61 @@ export function CombinationProductMappingManager({
       {/* PHOTO SELECTION MODAL */}
       {photoPickerTarget && (
         <div className="fixed inset-0 z-[115] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0e1628] border border-white/15 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-[#0e1628] border border-white/15 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150 overflow-hidden">
             {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
               <div>
                 <span className="text-[10px] font-bold text-[#c5a880] uppercase tracking-wider block">
-                  Select Combination Photo
+                  Multi-Photo Selection
                 </span>
                 <h3 className="font-serif text-lg font-bold text-white">
                   {photoPickerTarget.size || photoPickerTarget.color
-                    ? `Assign Photo: ${photoPickerTarget.size || "Any Size"} + ${photoPickerTarget.color || "Any Colour"}`
-                    : "Select Product Photo"}
+                    ? `Assign Photos: ${photoPickerTarget.size || "Any Size"} + ${photoPickerTarget.color || "Any Colour"}`
+                    : "Select Combination Photos"}
                 </h3>
+                <p className="text-xs text-gray-400 mt-1">
+                  Select 2 or more photos from the product gallery or media library. Previously selected photos stay preserved.
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setPhotoPickerTarget(null)}
                 className="p-1.5 text-gray-400 hover:text-white rounded-lg cursor-pointer"
+                aria-label="Close photo selection modal"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Gallery Images Grid */}
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-gray-300 block">
-                Choose from Product Gallery ({productGalleryImages.length} images)
-              </label>
-
-              {productGalleryImages.length === 0 ? (
-                <div className="p-4 bg-[#070b14] rounded-xl border border-white/5 text-center text-xs text-gray-400">
-                  <ImageOff className="w-6 h-6 text-gray-500 mx-auto mb-1.5 opacity-50" />
-                  <p>No photos added to this product yet.</p>
-                  <p className="text-[11px] text-gray-500 mt-0.5">
-                    Click &quot;Browse Full Media Library&quot; below to choose any photo from your uploaded media.
-                  </p>
+            <div className="flex-1 overflow-y-auto space-y-5 pr-1">
+              {/* Currently Selected Photos Strip */}
+              <div className="space-y-2 p-3 bg-[#070b14] rounded-xl border border-white/10">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-gray-200">
+                    Selected Photos ({photoPickerTarget.selectedImages.length})
+                  </span>
+                  {photoPickerTarget.selectedImages.length > 0 && (
+                    <span className="text-[11px] font-semibold text-[#c5a880]">
+                      First photo (★1) is primary
+                    </span>
+                  )}
                 </div>
-              ) : (
-                <div className="grid grid-cols-4 sm:grid-cols-5 gap-2.5 max-h-56 overflow-y-auto p-2.5 bg-[#070b14] rounded-xl border border-white/5">
-                  {productGalleryImages.map((imgUrl, i) => {
-                    const isSelected = photoPickerTarget.currentImage === imgUrl;
-                    const thumb = getAdminThumbnailUrl(imgUrl, 160);
 
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => handleApplySelectedImage(imgUrl)}
-                        className={`relative aspect-square rounded-xl overflow-hidden border transition-all cursor-pointer group ${
-                          isSelected
-                            ? "border-[#c5a880] ring-2 ring-[#c5a880] shadow-md shadow-[#c5a880]/30 scale-[1.02]"
-                            : "border-white/10 hover:border-[#c5a880] hover:scale-105"
-                        }`}
+                {photoPickerTarget.selectedImages.length === 0 ? (
+                  <p className="text-xs text-gray-500 italic py-1">
+                    No photos selected yet. Click images below or browse the Media Library.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {photoPickerTarget.selectedImages.map((imgUrl, sIdx) => (
+                      <div
+                        key={`${imgUrl}-${sIdx}`}
+                        className="relative w-14 h-14 rounded-xl overflow-hidden bg-black/50 border border-[#c5a880]/50 shrink-0"
                         title={getImageFilename(imgUrl)}
                       >
                         <img
-                          src={thumb}
-                          alt={`Gallery ${i + 1}`}
-                          loading="lazy"
-                          decoding="async"
+                          src={getAdminThumbnailUrl(imgUrl, 140)}
+                          alt={`Selected ${sIdx + 1}`}
                           className="w-full h-full object-cover"
                           onError={(e) => {
                             if (e.currentTarget.src !== imgUrl) {
@@ -707,62 +785,158 @@ export function CombinationProductMappingManager({
                             }
                           }}
                         />
-                        <div
-                          className={`absolute inset-0 bg-black/40 flex items-center justify-center transition-opacity ${
-                            isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                        <span
+                          className={`absolute top-0.5 left-0.5 px-1 py-0.2 rounded text-[8px] font-mono font-bold ${
+                            sIdx === 0 ? "bg-[#c5a880] text-black" : "bg-black/80 text-white"
                           }`}
                         >
-                          <Check
-                            className={`w-5 h-5 ${
-                              isSelected ? "text-[#c5a880] stroke-[3]" : "text-white"
-                            }`}
-                          />
-                        </div>
-                      </button>
-                    );
-                  })}
+                          {sIdx === 0 ? "★1" : `#${sIdx + 1}`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePickerImageAt(sIdx)}
+                          className="absolute top-0.5 right-0.5 p-0.5 rounded bg-black/80 hover:bg-red-600 text-gray-300 hover:text-white transition-colors cursor-pointer"
+                          title={`Remove photo #${sIdx + 1}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Gallery Images Grid */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-gray-300 block">
+                    Choose from Product Gallery ({productGalleryImages.length} images)
+                  </label>
+                  <span className="text-[11px] font-bold text-[#c5a880]">
+                    Click photos to add or remove
+                  </span>
                 </div>
-              )}
+
+                {productGalleryImages.length === 0 ? (
+                  <div className="p-4 bg-[#070b14] rounded-xl border border-white/5 text-center text-xs text-gray-400">
+                    <ImageOff className="w-6 h-6 text-gray-500 mx-auto mb-1.5 opacity-50" />
+                    <p>No photos added to this product yet.</p>
+                    <p className="text-[11px] text-gray-500 mt-0.5">
+                      Click &quot;Browse Full Media Library&quot; below to select multiple photos from your uploaded media.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-4 sm:grid-cols-5 gap-2.5 max-h-56 overflow-y-auto p-2.5 bg-[#070b14] rounded-xl border border-white/5">
+                    {productGalleryImages.map((imgUrl, i) => {
+                      const selectedIdx = photoPickerTarget.selectedImages.indexOf(imgUrl);
+                      const isSelected = selectedIdx !== -1;
+                      const thumb = getAdminThumbnailUrl(imgUrl, 160);
+
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => handleTogglePickerImage(imgUrl)}
+                          className={`relative aspect-square rounded-xl overflow-hidden border transition-all cursor-pointer group ${
+                            isSelected
+                              ? "border-[#c5a880] ring-2 ring-[#c5a880] shadow-md shadow-[#c5a880]/30 scale-[1.02]"
+                              : "border-white/10 hover:border-[#c5a880] hover:scale-105"
+                          }`}
+                          title={getImageFilename(imgUrl)}
+                        >
+                          <img
+                            src={thumb}
+                            alt={`Gallery ${i + 1}`}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              if (e.currentTarget.src !== imgUrl) {
+                                e.currentTarget.src = imgUrl;
+                              }
+                            }}
+                          />
+                          <div
+                            className={`absolute inset-0 bg-black/40 flex items-center justify-center transition-opacity ${
+                              isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                            }`}
+                          >
+                            <Check
+                              className={`w-5 h-5 ${
+                                isSelected ? "text-[#c5a880] stroke-[3]" : "text-white"
+                              }`}
+                            />
+                          </div>
+                          {isSelected && (
+                            <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/85 text-[9px] font-mono font-bold text-[#c5a880] border border-[#c5a880]/40">
+                              {selectedIdx === 0 ? "★1" : `#${selectedIdx + 1}`}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Footer with Media Library button */}
-            <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+            {/* Footer with Media Library & Confirm Buttons */}
+            <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setMediaLibraryOpen(true)}
-                className="inline-flex items-center space-x-2 px-4 py-2 bg-[#c5a880] hover:bg-[#b0936d] text-black text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-sm"
+                className="inline-flex items-center space-x-2 px-4 py-2 bg-white/10 hover:bg-white/15 text-[#c5a880] border border-[#c5a880]/40 text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-sm"
               >
                 <ImageIcon className="w-4 h-4" />
                 <span>Browse Full Media Library</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setPhotoPickerTarget(null)}
-                className="px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-semibold rounded-xl cursor-pointer"
-              >
-                Cancel
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPhotoPickerTarget(null)}
+                  className="px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-semibold rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApplySelectedImages}
+                  className="px-4 py-2 bg-[#c5a880] hover:bg-[#b0936d] text-black text-xs font-extrabold rounded-xl cursor-pointer shadow-md shadow-[#c5a880]/20"
+                >
+                  {`Done (${photoPickerTarget.selectedImages.length} Selected)`}
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
       {/* FULL MEDIA LIBRARY PICKER MODAL */}
-      {mediaLibraryOpen && (
+      {mediaLibraryOpen && photoPickerTarget && (
         <div className="fixed inset-0 z-[125] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#0e1628] border border-white/15 rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="p-4 border-b border-white/10 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <ImageIcon className="w-5 h-5 text-[#c5a880]" />
-                <h3 className="font-serif text-lg font-bold text-white">
-                  Choose Photo from Media Library
-                </h3>
+                <div>
+                  <h3 className="font-serif text-lg font-bold text-white">
+                    Select Multiple Photos from Media Library
+                  </h3>
+                  <p className="text-[11px] text-gray-400">
+                    Click multiple images to assign them to{" "}
+                    <strong className="text-gray-200">
+                      {photoPickerTarget.size || "Any Size"} + {photoPickerTarget.color || "Any Colour"}
+                    </strong>
+                    . Existing selections remain preserved.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setMediaLibraryOpen(false)}
                 className="p-1.5 text-gray-400 hover:text-white rounded-lg cursor-pointer"
+                aria-label="Close media library picker"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -771,12 +945,61 @@ export function CombinationProductMappingManager({
             <div className="flex-1 overflow-y-auto p-4">
               <MediaManagerClient
                 isPickerMode
+                multiSelect
+                selectedUrls={photoPickerTarget.selectedImages}
                 onSelectMedia={(media) => {
                   if (media && media.url) {
-                    handleApplySelectedImage(media.url);
+                    handleTogglePickerImage(media.url);
                   }
                 }}
               />
+            </div>
+
+            {/* Bottom Multi-Select Summary & Apply Bar */}
+            <div className="p-3.5 border-t border-white/10 bg-[#090d16] flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2 overflow-x-auto max-w-full py-0.5">
+                <span className="text-xs font-bold text-[#c5a880] shrink-0">
+                  {photoPickerTarget.selectedImages.length} photo{photoPickerTarget.selectedImages.length === 1 ? "" : "s"} selected:
+                </span>
+                {photoPickerTarget.selectedImages.map((u, idx) => (
+                  <div
+                    key={`${u}-${idx}`}
+                    className="relative w-10 h-10 rounded-lg overflow-hidden border border-[#c5a880]/60 shrink-0 bg-black/50"
+                    title={getImageFilename(u)}
+                  >
+                    <img
+                      src={getAdminThumbnailUrl(u, 100)}
+                      alt={`Picked ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePickerImageAt(idx)}
+                      className="absolute top-0 right-0 p-0.5 bg-black/80 hover:bg-red-600 text-white rounded-bl cursor-pointer"
+                      title={`Remove ${getImageFilename(u)}`}
+                    >
+                      <X className="w-2.5 h-2.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => setMediaLibraryOpen(false)}
+                  className="px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-semibold rounded-xl cursor-pointer"
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApplySelectedImages}
+                  className="px-4 py-2 bg-[#c5a880] hover:bg-[#b0936d] text-black text-xs font-extrabold rounded-xl cursor-pointer shadow-md shadow-[#c5a880]/20"
+                >
+                  {`Apply ${photoPickerTarget.selectedImages.length} Photo${photoPickerTarget.selectedImages.length === 1 ? "" : "s"}`}
+                </button>
+              </div>
             </div>
           </div>
         </div>

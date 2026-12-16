@@ -81,7 +81,7 @@ export interface Product {
   availableSizes?: string[];
   availableColors?: string[];
   colorImages?: Record<string, string | string[]>;
-  combinationImages?: Record<string, string>;
+  combinationImages?: Record<string, string | string[]>;
   combinationProductMappings?: any[];
   combination_product_mappings?: any[];
   application?: string;

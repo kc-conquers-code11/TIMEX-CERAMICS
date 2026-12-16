@@ -465,35 +465,74 @@ function normalizeProduct(raw = {}, existing = {}, isNew = false) {
       }
     });
   }
-  const combinationImages = raw.combinationImages || existing.combinationImages || {};
   const rawMappings = raw.combinationProductMappings !== undefined
     ? raw.combinationProductMappings
     : (raw.combination_product_mappings !== undefined
         ? raw.combination_product_mappings
         : (existing.combinationProductMappings || existing.combination_product_mappings || []));
 
+  const normalizeComboMappingImages = (m) => {
+    const urls = [];
+    const seen = new Set();
+    const pushUrl = (u) => {
+      if (typeof u !== "string") return;
+      const trimmed = u.trim();
+      if (!trimmed || seen.has(trimmed)) return;
+      seen.add(trimmed);
+      urls.push(trimmed);
+    };
+    if (Array.isArray(m.images) && m.images.length > 0) {
+      m.images.forEach(pushUrl);
+    } else if (Array.isArray(m.assignedProductImages) && m.assignedProductImages.length > 0) {
+      m.assignedProductImages.forEach(pushUrl);
+    } else {
+      pushUrl(m.image);
+      pushUrl(m.imageUrl);
+      pushUrl(m.assignedProductImage);
+      pushUrl(m.assigned_product_image);
+    }
+    return urls;
+  };
+
   const combinationProductMappings = Array.isArray(rawMappings)
     ? rawMappings.map((m) => {
         if (!m || typeof m !== "object") return null;
         const size = cleanSpecValue(m.size);
         const color = cleanSpecValue(m.color);
-        const image = String(m.image || m.imageUrl || m.assignedProductImage || m.assigned_product_image || "").trim();
+        const images = normalizeComboMappingImages(m);
+        const primaryImage = images[0] || "";
         const productId = String(m.productId || m.product_id || m.assignedProductId || existing.id || "").trim();
         if (!size || !color) return null;
         return {
           productId,
+          ...(m.assignedProductId ? { assignedProductId: String(m.assignedProductId).trim() } : {}),
+          ...(m.assignedProductSlug ? { assignedProductSlug: String(m.assignedProductSlug).trim() } : {}),
+          ...(m.assignedProductCode ? { assignedProductCode: String(m.assignedProductCode).trim() } : {}),
+          ...(m.assignedProductName ? { assignedProductName: String(m.assignedProductName).trim() } : {}),
           size,
           color,
-          image,
-          assignedProductImage: image,
+          image: primaryImage,
+          images,
+          assignedProductImage: primaryImage,
         };
       }).filter(Boolean)
     : [];
 
+  const combinationImages =
+    raw.combinationImages !== undefined && typeof raw.combinationImages === "object" && raw.combinationImages !== null
+      ? { ...raw.combinationImages }
+      : (raw.combinationProductMappings !== undefined || raw.combination_product_mappings !== undefined)
+        ? {}
+        : { ...(existing.combinationImages && typeof existing.combinationImages === "object" ? existing.combinationImages : {}) };
+
   if (Array.isArray(combinationProductMappings)) {
     combinationProductMappings.forEach((m) => {
-      if (m.size && m.color && m.image) {
-        combinationImages[`${m.size}_${m.color}`] = m.image;
+      if (!m.size || !m.color) return;
+      const key = `${m.size}_${m.color}`;
+      if (Array.isArray(m.images) && m.images.length > 0) {
+        combinationImages[key] = m.images.length === 1 ? m.images[0] : m.images;
+      } else {
+        delete combinationImages[key];
       }
     });
   }
@@ -771,6 +810,7 @@ function expandMysqlProductRow(r) {
     tiles_by_size_list_json: "tilesBySizeList",
     combination_images_json: "combinationImages",
     combination_mappings_json: "combinationProductMappings",
+    combination_product_mappings_json: "combinationProductMappings",
   };
   const out = { ...r };
   for (const [col, key] of Object.entries(jsonColumnMap)) {

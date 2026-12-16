@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { useWishlist } from "@/store/useWishlist";
+import { useWishlist, buildWishlistVariantKey, buildWishlistProductUrl } from "@/store/useWishlist";
 import { useEnquiryCart } from "@/store/useEnquiryCart";
 import { createInquiry } from "@/actions/inquiry";
 import {
@@ -61,8 +61,8 @@ import {
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
-import { resolveProductImage, isAmbienceImage } from "@/utils/productImages";
-import { isValidSpec } from "@/utils/productSpecs";
+import { resolveProductImage, resolveProductCatalogImage, isAmbienceImage, extractCombinationMappingImages } from "@/utils/productImages";
+import { isValidSpec, buildCompleteProductSpecifications } from "@/utils/productSpecs";
 import { resolveProductCollection, getCleanCollectionName } from "@/utils/productCollection";
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl, getYouTubeEmbedUrl } from "@/utils/youtube";
 import { TileOfSpainBadge } from "./TileOfSpainBadge";
@@ -71,8 +71,11 @@ interface CombinationMappingItem {
   size?: string;
   color?: string;
   image?: string;
+  images?: string[];
   imageUrl?: string;
   assignedProductImage?: string;
+  assigned_product_image?: string;
+  assignedProductImages?: string[];
 }
 
 function normalizeSizeKey(val?: string): string {
@@ -593,33 +596,6 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     return extractYouTubeVideoId(url);
   }, [product?.videoEnabled, product?.video_enabled, product?.videoUrl, product?.video_url]);
 
-  const galleryItems = useMemo<GalleryItem[]>(() => {
-    const items: GalleryItem[] = productImages.map((img: string, idx: number) => ({
-      type: "image",
-      id: `img-${idx}-${img}`,
-      url: img,
-      originalIndex: idx,
-    }));
-
-    if (youtubeVideoId) {
-      const rawPos = product?.videoPosition !== undefined ? product.videoPosition : product?.video_position;
-      const targetPos = Math.max(1, parseInt(String(rawPos), 10) || 1);
-      const insertIndex = Math.min(Math.max(0, targetPos - 1), items.length);
-
-      const videoItem: GalleryItem = {
-        type: "video",
-        id: `video-${youtubeVideoId}`,
-        videoId: youtubeVideoId,
-        thumbnail: getYouTubeThumbnailUrl(youtubeVideoId),
-        embedUrl: getYouTubeEmbedUrl(youtubeVideoId, true),
-      };
-
-      items.splice(insertIndex, 0, videoItem);
-    }
-
-    return items;
-  }, [productImages, youtubeVideoId, product?.videoPosition, product?.video_position]);
-
   const [isPlayingVideo, setIsPlayingVideo] = useState(false);
   const [zoomModalOpen, setZoomModalOpen] = useState(false);
   const thumbnailScrollRef = useRef<HTMLDivElement>(null);
@@ -658,7 +634,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
 
   const combinationImages = useMemo(
     () =>
-      parseVariantRecord<Record<string, string>>(
+      parseVariantRecord<Record<string, string | string[]>>(
         [
           product.combinationImages,
           product.combination_images,
@@ -701,6 +677,197 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     return Boolean(resA && resB && resA === resB);
   }, [product.categoryId]);
 
+  // Helper to find ALL assigned photos for a specific (size, colour) combination
+  const findCombinationImages = useCallback((sizeVal: string, colorVal: string): string[] => {
+    if (!sizeVal || !colorVal) return [];
+
+    const targetS = normalizeSizeKey(sizeVal);
+    const targetC = normalizeColorAlias(colorVal);
+    const targetMatchedColor = matchAvailableColor(colorVal, availableColors);
+
+    const resolveDeduped = (rawUrls: string[]): string[] => {
+      const resolved: string[] = [];
+      for (let i = 0; i < rawUrls.length; i++) {
+        const res = resolveProductImage(rawUrls[i], product.categoryId, i);
+        if (res && !resolved.some((existing) => urlsMatch(existing, res))) {
+          resolved.push(res);
+        }
+      }
+      return resolved;
+    };
+
+    // 1. Check array mappings (combinationProductMappings) - exact alias first, then base-color match
+    const exactMapping = combinationMappings.find(
+      (m) =>
+        m &&
+        m.size &&
+        m.color &&
+        normalizeSizeKey(m.size) === targetS &&
+        normalizeColorAlias(m.color) === targetC &&
+        extractCombinationMappingImages(m).length > 0
+    );
+    if (exactMapping) {
+      return resolveDeduped(extractCombinationMappingImages(exactMapping));
+    }
+
+    const baseMapping = combinationMappings.find(
+      (m) =>
+        m &&
+        m.size &&
+        m.color &&
+        normalizeSizeKey(m.size) === targetS &&
+        Boolean(targetMatchedColor && matchAvailableColor(m.color, availableColors) === targetMatchedColor) &&
+        extractCombinationMappingImages(m).length > 0
+    );
+    if (baseMapping) {
+      return resolveDeduped(extractCombinationMappingImages(baseMapping));
+    }
+
+    // 2. Check combinationImages dictionary (direct key, normalized exact, then base-color match)
+    const directKey = `${sizeVal}_${colorVal}`;
+    const directUrls = extractImageUrlList(combinationImages[directKey]);
+    if (directUrls.length > 0) {
+      return resolveDeduped(directUrls);
+    }
+
+    for (const [k, rawVal] of Object.entries(combinationImages)) {
+      const parts = k.split("_");
+      const list = extractImageUrlList(rawVal);
+      if (parts.length >= 2 && list.length > 0) {
+        const kSize = normalizeSizeKey(parts.slice(0, parts.length - 1).join("_"));
+        const kColor = normalizeColorAlias(parts[parts.length - 1]);
+        if (kSize === targetS && kColor === targetC) {
+          return resolveDeduped(list);
+        }
+      }
+    }
+
+    for (const [k, rawVal] of Object.entries(combinationImages)) {
+      const parts = k.split("_");
+      const list = extractImageUrlList(rawVal);
+      if (parts.length >= 2 && list.length > 0) {
+        const kSize = normalizeSizeKey(parts.slice(0, parts.length - 1).join("_"));
+        const kColor = matchAvailableColor(parts[parts.length - 1], availableColors);
+        if (kSize === targetS && kColor && kColor === targetMatchedColor) {
+          return resolveDeduped(list);
+        }
+      }
+    }
+
+    return [];
+  }, [combinationMappings, combinationImages, availableColors, product.categoryId, urlsMatch]);
+
+  // All image keys assigned across ANY Size + Colour combination (used to keep combinations isolated)
+  const allCombinationImageKeys = useMemo(() => {
+    const keys = new Set<string>();
+    const addUrl = (u: string) => {
+      const rawKey = normalizeImageUrlKey(u);
+      if (rawKey) keys.add(rawKey);
+      const resKey = normalizeImageUrlKey(resolveProductImage(u, product.categoryId, 0));
+      if (resKey) keys.add(resKey);
+    };
+
+    for (const m of combinationMappings) {
+      extractCombinationMappingImages(m).forEach(addUrl);
+    }
+    for (const val of Object.values(combinationImages)) {
+      extractImageUrlList(val).forEach(addUrl);
+    }
+    return keys;
+  }, [combinationMappings, combinationImages, product.categoryId]);
+
+  const hasAnyCombinationPhotoMappings = allCombinationImageKeys.size > 0;
+
+  // Resolve the gallery image list to display for a given (size, color) selection
+  const computeDisplayGallery = useCallback(
+    (sizeVal: string, colorVal: string): { images: string[]; isComboActive: boolean } => {
+      if (!hasAnyCombinationPhotoMappings) {
+        return { images: productImages, isComboActive: false };
+      }
+
+      const comboImgs = findCombinationImages(sizeVal, colorVal);
+      if (comboImgs.length > 0) {
+        return { images: comboImgs, isComboActive: true };
+      }
+
+      // Check non-combination color/size images when the selected combination has no combo photos yet
+      const fallbackVariantImgs: string[] = [];
+      const pushFallback = (raw: string) => {
+        const res = resolveProductImage(raw, product.categoryId, 0);
+        const key = normalizeImageUrlKey(res);
+        if (key && !allCombinationImageKeys.has(key) && !fallbackVariantImgs.some((x) => urlsMatch(x, res))) {
+          fallbackVariantImgs.push(res);
+        }
+      };
+      if (colorVal) {
+        const alias = normalizeColorAlias(colorVal);
+        const entry =
+          colorImages[colorVal] ??
+          Object.entries(colorImages).find(([k]) => normalizeColorAlias(k) === alias)?.[1];
+        extractImageUrlList(entry).forEach(pushFallback);
+      }
+      if (sizeVal) {
+        const entry =
+          sizeImages[sizeVal] ??
+          Object.entries(sizeImages).find(([k]) => normalizeSizeKey(k) === normalizeSizeKey(sizeVal))?.[1];
+        extractImageUrlList(entry).forEach(pushFallback);
+      }
+
+      // Filter out photos mapped to other Size + Colour combinations so they don't mix in
+      const unmappedProductImgs = productImages.filter(
+        (img: string) => !allCombinationImageKeys.has(normalizeImageUrlKey(img))
+      );
+
+      const combinedFallback = [...fallbackVariantImgs];
+      for (const img of unmappedProductImgs) {
+        if (!combinedFallback.some((x) => urlsMatch(x, img))) {
+          combinedFallback.push(img);
+        }
+      }
+
+      if (combinedFallback.length > 0) {
+        return { images: combinedFallback, isComboActive: false };
+      }
+
+      return { images: [resolveProductImage("", product.categoryId, 0)], isComboActive: false };
+    },
+    [hasAnyCombinationPhotoMappings, productImages, findCombinationImages, allCombinationImageKeys, product.categoryId, colorImages, sizeImages, urlsMatch]
+  );
+
+  const rawVideoPos = product?.videoPosition !== undefined ? product.videoPosition : product?.video_position;
+
+  const buildItemsWithVideo = useCallback(
+    (imgs: string[], isComboActive: boolean): GalleryItem[] => {
+      const items: GalleryItem[] = imgs.map((img: string, idx: number) => ({
+        type: "image",
+        id: `img-${idx}-${img}`,
+        url: img,
+        originalIndex: idx,
+      }));
+
+      if (youtubeVideoId) {
+        const videoItem: GalleryItem = {
+          type: "video",
+          id: `video-${youtubeVideoId}`,
+          videoId: youtubeVideoId,
+          thumbnail: getYouTubeThumbnailUrl(youtubeVideoId),
+          embedUrl: getYouTubeEmbedUrl(youtubeVideoId, true),
+        };
+
+        if (isComboActive) {
+          items.push(videoItem);
+        } else {
+          const targetPos = Math.max(1, parseInt(String(rawVideoPos), 10) || 1);
+          const insertIndex = Math.min(Math.max(0, targetPos - 1), items.length);
+          items.splice(insertIndex, 0, videoItem);
+        }
+      }
+
+      return items;
+    },
+    [youtubeVideoId, rawVideoPos]
+  );
+
   // Resolve the canonical (size, color) variant associated with any gallery image URL
   const findVariantForImage = useCallback((
     imgUrl: string,
@@ -715,8 +882,8 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     // 1. Check explicit Size + Colour mappings (combinationProductMappings)
     const mappingHits: Array<{ size: string | null; color: string | null }> = [];
     for (const m of combinationMappings) {
-      const mUrl = m?.image || m?.imageUrl || m?.assignedProductImage;
-      if (!mUrl || !urlsMatch(mUrl, imgUrl)) continue;
+      const mUrls = extractCombinationMappingImages(m);
+      if (mUrls.length === 0 || !mUrls.some((u) => urlsMatch(u, imgUrl))) continue;
       const ms = matchAvailableSize(m.size, availableSizes);
       const mc = matchAvailableColor(m.color, availableColors);
       if (ms || mc) {
@@ -737,8 +904,9 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     // 2. Check combinationImages dictionary ("${size}_${color}")
     if (!matchedSize && !matchedColor) {
       const dictHits: Array<{ size: string | null; color: string | null }> = [];
-      for (const [k, mappedUrl] of Object.entries(combinationImages)) {
-        if (!mappedUrl || !urlsMatch(mappedUrl, imgUrl)) continue;
+      for (const [k, mappedVal] of Object.entries(combinationImages)) {
+        const mappedList = extractImageUrlList(mappedVal);
+        if (mappedList.length === 0 || !mappedList.some((u) => urlsMatch(u, imgUrl))) continue;
         const parts = k.split("_");
         if (parts.length >= 2) {
           const rawS = parts.slice(0, parts.length - 1).join("_");
@@ -815,68 +983,11 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     return { size: matchedSize, color: matchedColor };
   }, [availableSizes, availableColors, combinationMappings, combinationImages, sizeImages, colorImages, urlsMatch]);
 
-  // Helper to find exact photo mapped for a (size, colour) combination
-  const findCombinationImage = useCallback((sizeVal: string, colorVal: string): string | null => {
-    if (!sizeVal || !colorVal) return null;
-
-    const targetS = normalizeSizeKey(sizeVal);
-    const targetC = normalizeColorAlias(colorVal);
-
-    // 1. Check array mappings (combinationProductMappings) - exact alias first, then base-color match
-    const exactMapping = combinationMappings.find(
-      (m) =>
-        m &&
-        m.size &&
-        m.color &&
-        normalizeSizeKey(m.size) === targetS &&
-        normalizeColorAlias(m.color) === targetC &&
-        (m.image || m.imageUrl || m.assignedProductImage)
-    );
-    if (exactMapping) {
-      return (exactMapping.image || exactMapping.imageUrl || exactMapping.assignedProductImage || "").trim() || null;
-    }
-
-    const baseMapping = combinationMappings.find(
-      (m) =>
-        m &&
-        m.size &&
-        m.color &&
-        normalizeSizeKey(m.size) === targetS &&
-        matchAvailableColor(m.color, availableColors) === matchAvailableColor(colorVal, availableColors) &&
-        (m.image || m.imageUrl || m.assignedProductImage)
-    );
-    if (baseMapping) {
-      return (baseMapping.image || baseMapping.imageUrl || baseMapping.assignedProductImage || "").trim() || null;
-    }
-
-    // 2. Check combinationImages dictionary (direct key, normalized exact, then base-color match)
-    const directKey = `${sizeVal}_${colorVal}`;
-    if (combinationImages[directKey]) {
-      return String(combinationImages[directKey]);
-    }
-    for (const [k, imgUrl] of Object.entries(combinationImages)) {
-      const parts = k.split("_");
-      if (parts.length >= 2 && imgUrl) {
-        const kSize = normalizeSizeKey(parts.slice(0, parts.length - 1).join("_"));
-        const kColor = normalizeColorAlias(parts[parts.length - 1]);
-        if (kSize === targetS && kColor === targetC) {
-          return String(imgUrl);
-        }
-      }
-    }
-    for (const [k, imgUrl] of Object.entries(combinationImages)) {
-      const parts = k.split("_");
-      if (parts.length >= 2 && imgUrl) {
-        const kSize = normalizeSizeKey(parts.slice(0, parts.length - 1).join("_"));
-        const kColor = matchAvailableColor(parts[parts.length - 1], availableColors);
-        if (kSize === targetS && kColor && kColor === matchAvailableColor(colorVal, availableColors)) {
-          return String(imgUrl);
-        }
-      }
-    }
-
-    return null;
-  }, [combinationMappings, combinationImages, availableColors]);
+  // Helper to find primary photo mapped for a (size, colour) combination
+  const findCombinationImage = useCallback(
+    (sizeVal: string, colorVal: string): string | null => findCombinationImages(sizeVal, colorVal)[0] || null,
+    [findCombinationImages]
+  );
 
   const resolveActiveProductImage = useCallback((
     size: string,
@@ -956,15 +1067,18 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
       if (targetImg) return resolveProductImage(targetImg, product.categoryId, 0);
     }
 
-    // 6. Default primary gallery image
+    // 6. Default primary gallery image (prefer unmapped general photo when combinations exist)
+    if (hasAnyCombinationPhotoMappings) {
+      const unmapped = productImages.find((img: string) => !allCombinationImageKeys.has(normalizeImageUrlKey(img)));
+      return unmapped || resolveProductImage("", product.categoryId, 0);
+    }
     return productImages[0] || resolveProductImage("", product.categoryId, 0);
-  }, [findCombinationImage, product.categoryId, product.images, availableColors, availableSizes, colorImages, sizeImages, productImages]);
+  }, [findCombinationImage, product.categoryId, product.images, availableColors, availableSizes, colorImages, sizeImages, productImages, hasAnyCombinationPhotoMappings, allCombinationImageKeys]);
 
   const searchParams = useSearchParams();
   const initialSizeParam = searchParams?.get("size");
   const initialColorParam = searchParams?.get("color");
-  const initialHeroImage =
-    galleryItems[0]?.type === "image" ? galleryItems[0].url : productImages[0] || "";
+  const initialHeroImage = productImages[0] || "";
   const initialImageVariant = findVariantForImage(initialHeroImage);
 
   const initialMatchedSize = initialSizeParam
@@ -977,15 +1091,20 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
 
   const initialComputedSize = initialMatchedSize || initialImageVariant.size || availableSizes[0] || "";
   const initialComputedColor = initialMatchedColor || initialImageVariant.color || availableColors[0] || "";
-  const initialTargetUrl = hasInitialUrlVariant
-    ? resolveActiveProductImage(
-        initialComputedSize,
-        initialComputedColor,
-        initialMatchedSize && !initialMatchedColor ? "size" : "color"
-      )
-    : null;
+
+  const initialDisplay = computeDisplayGallery(initialComputedSize, initialComputedColor);
+  const initialGalleryItems = buildItemsWithVideo(initialDisplay.images, initialDisplay.isComboActive);
+  const initialTargetUrl = initialDisplay.isComboActive
+    ? initialDisplay.images[0]
+    : (hasInitialUrlVariant
+        ? resolveActiveProductImage(
+            initialComputedSize,
+            initialComputedColor,
+            initialMatchedSize && !initialMatchedColor ? "size" : "color"
+          )
+        : null);
   const initialGalleryIdx = initialTargetUrl
-    ? galleryItems.findIndex((it) => it.type === "image" && urlsMatch(it.url, initialTargetUrl))
+    ? initialGalleryItems.findIndex((it) => it.type === "image" && urlsMatch(it.url, initialTargetUrl))
     : -1;
 
   const [activeItemIndex, setActiveItemIndex] = useState<number>(() =>
@@ -997,34 +1116,68 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
   const [rawSelectedSize, setRawSelectedSize] = useState<string>(initialComputedSize);
   const [rawSelectedColor, setRawSelectedColor] = useState<string>(initialComputedColor);
 
+  // Single source of truth for selected Size & Colour (guarantees valid canonical values even if product data rehydrates)
+  const baseImageVariant = useMemo(
+    () => findVariantForImage(productImages[0] || ""),
+    [findVariantForImage, productImages]
+  );
+
+  const selectedSize = useMemo(() => {
+    if (availableSizes.length === 0) return "";
+    if (rawSelectedSize && availableSizes.includes(rawSelectedSize)) return rawSelectedSize;
+    return baseImageVariant.size || availableSizes[0];
+  }, [availableSizes, rawSelectedSize, baseImageVariant]);
+
+  const selectedColor = useMemo(() => {
+    if (availableColors.length === 0) return "";
+    if (rawSelectedColor && availableColors.includes(rawSelectedColor)) return rawSelectedColor;
+    return baseImageVariant.color || availableColors[0];
+  }, [availableColors, rawSelectedColor, baseImageVariant]);
+
+  const activeDisplay = useMemo(
+    () => computeDisplayGallery(selectedSize, selectedColor),
+    [computeDisplayGallery, selectedSize, selectedColor]
+  );
+
+  const isCombinationGalleryActive = activeDisplay.isComboActive;
+
+  const galleryItems = useMemo<GalleryItem[]>(
+    () => buildItemsWithVideo(activeDisplay.images, activeDisplay.isComboActive),
+    [buildItemsWithVideo, activeDisplay]
+  );
+
   const safeActiveItemIndex = activeItemIndex < galleryItems.length ? activeItemIndex : 0;
 
   const activeItem: GalleryItem = galleryItems[safeActiveItemIndex] || galleryItems[0] || {
     type: "image",
     id: "default",
-    url: productImages[0] || "",
+    url: activeDisplay.images[0] || productImages[0] || "",
     originalIndex: 0,
   };
 
   // Single source of truth for the currently displayed image URL
-  const activeImg = variantOverrideImg || (activeItem.type === "image" ? activeItem.url : (productImages[0] || ""));
+  const activeImg = variantOverrideImg || (activeItem.type === "image" ? activeItem.url : (activeDisplay.images[0] || productImages[0] || ""));
 
-  // Single source of truth for selected Size & Colour (guarantees valid canonical values even if product data rehydrates)
-  const selectedSize = useMemo(() => {
-    if (availableSizes.length === 0) return "";
-    if (rawSelectedSize && availableSizes.includes(rawSelectedSize)) return rawSelectedSize;
-    return findVariantForImage(activeImg).size || availableSizes[0];
-  }, [availableSizes, rawSelectedSize, findVariantForImage, activeImg]);
+  const applyResolvedVariantImage = useCallback((targetUrl: string | null, nextSize?: string, nextColor?: string) => {
+    setIsPlayingVideo(false);
+    const s = nextSize !== undefined ? nextSize : selectedSize;
+    const c = nextColor !== undefined ? nextColor : selectedColor;
+    const nextDisplay = computeDisplayGallery(s, c);
 
-  const selectedColor = useMemo(() => {
-    if (availableColors.length === 0) return "";
-    if (rawSelectedColor && availableColors.includes(rawSelectedColor)) return rawSelectedColor;
-    return findVariantForImage(activeImg).color || availableColors[0];
-  }, [availableColors, rawSelectedColor, findVariantForImage, activeImg]);
+    if (nextDisplay.isComboActive) {
+      setActiveItemIndex(0);
+      setVariantOverrideImg(null);
+      return;
+    }
 
-  const applyResolvedVariantImage = useCallback((targetUrl: string | null) => {
-    if (!targetUrl) return;
-    const targetIdx = galleryItems.findIndex(
+    if (!targetUrl) {
+      setActiveItemIndex(0);
+      setVariantOverrideImg(null);
+      return;
+    }
+
+    const nextItems = buildItemsWithVideo(nextDisplay.images, false);
+    const targetIdx = nextItems.findIndex(
       (it) => it.type === "image" && urlsMatch(it.url, targetUrl)
     );
     if (targetIdx !== -1) {
@@ -1033,8 +1186,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     } else {
       setVariantOverrideImg(targetUrl);
     }
-    setIsPlayingVideo(false);
-  }, [galleryItems, urlsMatch]);
+  }, [selectedSize, selectedColor, computeDisplayGallery, buildItemsWithVideo, urlsMatch]);
 
   const appliedUrlQueryRef = useRef<string>(
     `${initialMatchedSize || ""}|${initialMatchedColor || ""}`
@@ -1062,7 +1214,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
       queueMicrotask(() => {
         setRawSelectedSize(nextSize);
         setRawSelectedColor(nextColor);
-        applyResolvedVariantImage(target);
+        applyResolvedVariantImage(target, nextSize, nextColor);
       });
     }
   }, [searchParams, availableSizes, availableColors, selectedSize, selectedColor, resolveActiveProductImage, applyResolvedVariantImage]);
@@ -1071,14 +1223,14 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     hasUserInteractedRef.current = true;
     setRawSelectedColor(color);
     const target = resolveActiveProductImage(selectedSize, color, "color");
-    applyResolvedVariantImage(target);
+    applyResolvedVariantImage(target, selectedSize, color);
   };
 
   const handleSizeSelect = (size: string) => {
     hasUserInteractedRef.current = true;
     setRawSelectedSize(size);
     const target = resolveActiveProductImage(size, selectedColor, "size");
-    applyResolvedVariantImage(target);
+    applyResolvedVariantImage(target, size, selectedColor);
   };
 
   const selectGalleryIndex = useCallback((idx: number) => {
@@ -1094,14 +1246,17 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     }
 
     setIsPlayingVideo(false);
-    const matched = findVariantForImage(item.url, selectedSize, selectedColor);
-    if (matched.size) {
-      setRawSelectedSize(matched.size);
+    // When browsing multiple photos of an active Size + Colour combination, stay on that combination
+    if (!isCombinationGalleryActive) {
+      const matched = findVariantForImage(item.url, selectedSize, selectedColor);
+      if (matched.size) {
+        setRawSelectedSize(matched.size);
+      }
+      if (matched.color) {
+        setRawSelectedColor(matched.color);
+      }
     }
-    if (matched.color) {
-      setRawSelectedColor(matched.color);
-    }
-  }, [galleryItems, findVariantForImage, selectedSize, selectedColor]);
+  }, [galleryItems, isCombinationGalleryActive, findVariantForImage, selectedSize, selectedColor]);
 
   const handleThumbnailClick = (item: GalleryItem, idx: number) => {
     if (item.type === "image" && !variantOverrideImg && safeActiveItemIndex === idx && activeItem.type === "image") {
@@ -1174,7 +1329,65 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
   }, []);
 
   const wishlist = useWishlist();
-  const inWishlist = mounted ? wishlist.hasItem(product.id, product.slug) : false;
+  const inWishlist = mounted
+    ? (!selectedSize && !selectedColor && !wishlist.hasVariant(product.id, product.slug, "", "")
+        ? wishlist.hasItem(product.id, product.slug)
+        : wishlist.hasVariant(product.id, product.slug, selectedSize, selectedColor))
+    : false;
+
+  const handleToggleWishlistVariant = useCallback(() => {
+    const productKey = product.id || product.slug;
+    const variantKey = buildWishlistVariantKey(productKey, selectedSize, selectedColor);
+
+    if (inWishlist) {
+      if (!selectedSize && !selectedColor && !wishlist.hasVariant(product.id, product.slug, "", "")) {
+        wishlist.removeItem(product.id, product.slug);
+      } else {
+        wishlist.removeVariant(variantKey);
+      }
+      return;
+    }
+
+    const colName = resolveProductCollection(product).name;
+    const matchedActiveColor = activeItem.type === "image" ? findVariantForImage(activeImg).color : null;
+    const activeImageMatchesSelectedColor = Boolean(
+      selectedColor &&
+        matchedActiveColor &&
+        normalizeColorAlias(matchedActiveColor) === normalizeColorAlias(selectedColor)
+    );
+
+    const resolvedVariantImage = activeImageMatchesSelectedColor
+      ? activeImg
+      : resolveProductCatalogImage(product, selectedColor, selectedSize);
+
+    const completeSpecs = buildCompleteProductSpecifications(product, {
+      selectedSize,
+      selectedColor,
+      collectionName: colName,
+    });
+
+    wishlist.addVariant({
+      productId: product.id,
+      slug: product.slug,
+      code: product.code || product.sku || "",
+      name: product.name,
+      collectionName: colName,
+      selectedSize,
+      selectedColor,
+      selectedImage: resolvedVariantImage,
+      productUrl: buildWishlistProductUrl(product.slug || product.id, selectedSize, selectedColor),
+      specifications: completeSpecs,
+    });
+  }, [
+    inWishlist,
+    wishlist,
+    product,
+    selectedSize,
+    selectedColor,
+    activeItem.type,
+    activeImg,
+    findVariantForImage,
+  ]);
 
   // Enquiry Cart Hooks & States
   const { addItem, openDrawer, getTotalItems } = useEnquiryCart();
@@ -1418,12 +1631,12 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     { label: "Product Name", value: product.name },
     { label: "Collection", value: collectionInfo.name },
     {
-      label: "Tiles by Space / Area",
+      label: "Space/Area",
       value: selectedApplicationCards.length > 0 ? selectedApplicationCards.map((c) => c.name).join(", ") : "",
     },
     { label: "Primary Dimension", value: selectedSize || product.size },
     {
-      label: "Tiles By Size",
+      label: "Type of Tile Size",
       value:
         product.tilesBySize ||
         product.tiles_by_size ||
@@ -1503,7 +1716,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    inWishlist ? wishlist.removeItem(product.id, product.slug) : wishlist.addItem(product.id);
+                    handleToggleWishlistVariant();
                   }}
                   className="absolute top-4 right-16 z-10 w-10 h-10 rounded-[2px] bg-[#FCFBF8]/90 hover:bg-[#FCFBF8] shadow-sm flex items-center justify-center text-[#333333] hover:text-[#C95745] transition-all duration-200 cursor-pointer border border-[#EDEAE4]"
                   aria-label={inWishlist ? "Remove from wishlist" : "Add to wishlist"}
@@ -1563,7 +1776,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    inWishlist ? wishlist.removeItem(product.id, product.slug) : wishlist.addItem(product.id);
+                    handleToggleWishlistVariant();
                   }}
                   className="absolute top-4 right-16 z-10 w-10 h-10 rounded-[2px] bg-[#FCFBF8]/90 hover:bg-[#FCFBF8] shadow-sm flex items-center justify-center text-[#333333] hover:text-[#C95745] transition-all duration-200 cursor-pointer border border-[#EDEAE4]"
                   aria-label={inWishlist ? "Remove from wishlist" : "Add to wishlist"}
@@ -1622,7 +1835,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  inWishlist ? wishlist.removeItem(product.id, product.slug) : wishlist.addItem(product.id);
+                  handleToggleWishlistVariant();
                 }}
                 className="absolute top-4 right-16 z-10 w-10 h-10 rounded-[2px] bg-[#FCFBF8]/90 hover:bg-[#FCFBF8] shadow-sm flex items-center justify-center text-[#333333] hover:text-[#C95745] transition-all duration-200 cursor-pointer border border-[#EDEAE4]"
                 aria-label={inWishlist ? "Remove from wishlist" : "Add to wishlist"}
@@ -1757,7 +1970,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
               <button
                 type="button"
                 onClick={() => {
-                  inWishlist ? wishlist.removeItem(product.id, product.slug) : wishlist.addItem(product.id);
+                  handleToggleWishlistVariant();
                 }}
                 className={`p-2.5 sm:px-4 sm:py-2.5 rounded-[2px] border transition-all cursor-pointer flex items-center space-x-2 shrink-0 ${
                   inWishlist

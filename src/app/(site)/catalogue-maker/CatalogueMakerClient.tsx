@@ -1,23 +1,33 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { normalizeImageUrl } from "@/utils/imageUrl";
 import {
   getProductAvailableColors,
+  getProductAvailableSizes,
   getProductColorHex,
+  getProductDefaultImage,
   mergeProductVariantMetadata,
   resolveProductCatalogImage,
 } from "@/utils/productImages";
+import {
+  buildCompleteProductSpecifications,
+  cleanSpecValue,
+  ProductSpecItem,
+} from "@/utils/productSpecs";
 import { resolveProductCollection } from "@/utils/productCollection";
 import {
+  CatalogueDraftItemRef,
   getCatalogProductKey,
   matchesCatalogProductIdentifier,
   readCatalogueDraftState,
   readWishlistCatalogueTransfer,
+  WishlistCatalogueItemTransfer,
   writeCatalogueDraftState,
 } from "@/utils/catalogueTransfer";
-import { useWishlist } from "@/store/useWishlist";
+import { useWishlist, WishlistVariantEntry } from "@/store/useWishlist";
 import {
   Download,
   Plus,
@@ -49,6 +59,22 @@ function extractProductsArray(data: any): any[] {
 }
 
 const FALLBACK_PRODUCT_IMAGE = "/images/collections/placeholder.webp";
+
+const DEFAULT_CATALOG_TITLE = "Curated Architectural Tile Lookbook";
+const DEFAULT_COVER_NOTE =
+  "A custom-curated selection of premium ceramic and porcelain tiles, sourced from leading European and international manufacturers, showcasing distinctive designs, refined textures and exceptional finishes.";
+const LEGACY_DEFAULT_COVER_NOTE =
+  "A custom-curated selection of premium vitrified slabs and luxury porcelain surfaces sourced from premier European and international manufacturers.";
+const CATALOGUE_WHATSAPP_URL =
+  "https://api.whatsapp.com/send/?phone=919022481760&text=Hello%21+I+found+Timex+Ceramic+through+your+website+and+I%27m+interested+in+your+premium+tile+collection.+Please+share+your+latest+catalogue%2C+pricing%2C+available+sizes%2C+finishes%2C+and+help+me+choose+the+right+tiles+for+my+project.+I+would+also+like+to+know+about+product+availability+and+delivery+timelines.&type=phone_number&app_absent=0";
+
+interface PdfLinkRect {
+  url: string;
+  relX: number;
+  relY: number;
+  relW: number;
+  relH: number;
+}
 
 interface PdfLoadedImage {
   dataUrl: string;
@@ -391,36 +417,65 @@ async function cropCoverImageDataUrl(
   return canvas.toDataURL("image/png");
 }
 
-// Helper to extract available real specifications for a product
-function getProductSpecs(product: any): { label: string; value: string }[] {
-  if (!product) return [];
-  const specs: { label: string; value: string }[] = [];
-
-  if (product.size) specs.push({ label: "Size", value: String(product.size).trim() });
-  if (product.thickness) specs.push({ label: "Thickness", value: String(product.thickness).trim() });
-
-  if (product.finish) {
-    const rawF = String(product.finish).trim();
-    const formattedF = rawF.toLowerCase() === "matte" ? "Matt" : rawF;
-    specs.push({ label: "Finish", value: formattedF });
+async function containImageDataUrl(
+  loaded: PdfLoadedImage,
+  boxWidth: number,
+  boxHeight: number
+): Promise<string> {
+  const targetRatio = boxWidth / boxHeight;
+  const sourceRatio = loaded.width / loaded.height;
+  if (!Number.isFinite(targetRatio) || !Number.isFinite(sourceRatio) || Math.abs(targetRatio - sourceRatio) <= 0.02) {
+    return loaded.dataUrl;
   }
 
-  if (product.look) specs.push({ label: "Look / Texture", value: String(product.look).trim() });
-  if (product.material) specs.push({ label: "Material", value: String(product.material).trim() });
+  const img = await loadImageElement(loaded.dataUrl);
+  const srcW = img.naturalWidth || loaded.width;
+  const srcH = img.naturalHeight || loaded.height;
 
-  const app = product.application || product.usage;
-  if (app) specs.push({ label: "Application", value: String(app).trim() });
+  const maxDim = 2000;
+  let targetOutW = Math.max(Math.round(boxWidth * 3), 1200);
+  let targetOutH = Math.max(1, Math.round(targetOutW / targetRatio));
+  if (targetOutH > maxDim) {
+    targetOutH = maxDim;
+    targetOutW = Math.max(1, Math.round(targetOutH * targetRatio));
+  }
 
-  const edge = product.edgeType || product.edge_type;
-  if (edge) specs.push({ label: "Edge Profile", value: String(edge).trim() });
+  let drawW = targetOutW;
+  let drawH = targetOutH;
+  if (sourceRatio > targetRatio) {
+    drawW = targetOutW;
+    drawH = Math.max(1, Math.round(targetOutW / sourceRatio));
+  } else {
+    drawH = targetOutH;
+    drawW = Math.max(1, Math.round(targetOutH * sourceRatio));
+  }
 
-  const cat = product.category_name || product.category;
-  if (cat) specs.push({ label: "Category", value: String(cat).trim() });
+  const dx = Math.round((targetOutW - drawW) / 2);
+  const dy = Math.round((targetOutH - drawH) / 2);
 
-  const colName = resolveProductCollection(product).name;
-  if (colName) specs.push({ label: "Collection", value: colName });
+  const canvas = document.createElement("canvas");
+  canvas.width = targetOutW;
+  canvas.height = targetOutH;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return loaded.dataUrl;
 
-  return specs;
+  ctx.clearRect(0, 0, targetOutW, targetOutH);
+  ctx.drawImage(img, 0, 0, srcW, srcH, dx, dy, drawW, drawH);
+  return canvas.toDataURL("image/png");
+}
+
+interface CatalogueSelectedEntry {
+  entryKey: string;
+  product: any;
+  initialSize?: string;
+  initialColor?: string;
+  initialImage?: string;
+  savedSpecifications?: ProductSpecItem[];
+}
+
+function findMatchedCatalogProduct(identifier: string, catalogPool: any[]): any | null {
+  if (!identifier) return null;
+  return catalogPool.find((p) => matchesCatalogProductIdentifier(p, identifier)) || null;
 }
 
 function resolveMatchedProducts(identifiers: string[], catalogPool: any[]): any[] {
@@ -429,7 +484,7 @@ function resolveMatchedProducts(identifiers: string[], catalogPool: any[]): any[
 
   for (const id of identifiers) {
     if (!id) continue;
-    const found = catalogPool.find((p) => matchesCatalogProductIdentifier(p, id));
+    const found = findMatchedCatalogProduct(id, catalogPool);
     if (found) {
       const key = getCatalogProductKey(found);
       if (key && !seen.has(key)) {
@@ -441,6 +496,91 @@ function resolveMatchedProducts(identifiers: string[], catalogPool: any[]): any[
   return matched;
 }
 
+function normalizeColorValueForCompare(val?: string): string {
+  return String(val || "").trim().toLowerCase();
+}
+
+function normalizeSizeValueForCompare(val?: string): string {
+  return String(val || "").replace(/\s+/g, "").toLowerCase().trim();
+}
+
+function createEntryFromCatalogProduct(p: any, entryKeyOverride?: string): CatalogueSelectedEntry {
+  const entryKey = entryKeyOverride || getCatalogProductKey(p);
+  const availSizes = getProductAvailableSizes(p);
+  const defaultSize = cleanSpecValue(p?.size) || availSizes[0] || "";
+  const defaultColor = cleanSpecValue(p?.color) || "";
+  return {
+    entryKey,
+    product: p,
+    initialSize: defaultSize,
+    initialColor: defaultColor,
+  };
+}
+
+function buildEntriesFromWishlistTransferItems(
+  items: WishlistCatalogueItemTransfer[],
+  lookupPool: any[]
+): { entries: CatalogueSelectedEntry[]; colors: Record<string, string>; sizes: Record<string, string> } {
+  const entries: CatalogueSelectedEntry[] = [];
+  const colors: Record<string, string> = {};
+  const sizes: Record<string, string> = {};
+  const seenEntryKeys = new Set<string>();
+
+  for (const item of items) {
+    if (!item || !item.entryKey || seenEntryKeys.has(item.entryKey)) continue;
+    seenEntryKeys.add(item.entryKey);
+    const matched =
+      findMatchedCatalogProduct(item.productId, lookupPool) ||
+      (item.slug ? findMatchedCatalogProduct(item.slug, lookupPool) : null);
+    const product = matched || {
+      id: item.productId,
+      slug: item.slug || item.productId,
+      code: item.code || "",
+      name: item.name || "Tile Surface",
+      collection: item.collectionName || "",
+      collection_name: item.collectionName || "",
+      size: item.selectedSize || "",
+      color: item.selectedColor || "",
+      images: item.selectedImage ? [item.selectedImage] : [],
+    };
+    const sizeVal = cleanSpecValue(item.selectedSize || product.size || getProductAvailableSizes(product)[0]);
+    const colorVal = cleanSpecValue(item.selectedColor || "");
+
+    entries.push({
+      entryKey: item.entryKey,
+      product,
+      initialSize: sizeVal,
+      initialColor: colorVal,
+      initialImage: item.selectedImage || "",
+      savedSpecifications: Array.isArray(item.specifications) ? item.specifications : undefined,
+    });
+    colors[item.entryKey] = colorVal;
+    if (sizeVal) sizes[item.entryKey] = sizeVal;
+  }
+
+  return { entries, colors, sizes };
+}
+
+function buildEntriesFromWishlistStore(
+  storeEntries: WishlistVariantEntry[],
+  lookupPool: any[]
+): { entries: CatalogueSelectedEntry[]; colors: Record<string, string>; sizes: Record<string, string> } {
+  const mapped: WishlistCatalogueItemTransfer[] = storeEntries.map((e) => ({
+    entryKey: e.variantKey,
+    productId: e.productId,
+    slug: e.slug,
+    code: e.code,
+    name: e.name,
+    collectionName: e.collectionName,
+    selectedSize: e.selectedSize,
+    selectedColor: e.selectedColor,
+    selectedImage: e.selectedImage,
+    productUrl: e.productUrl,
+    specifications: e.specifications,
+  }));
+  return buildEntriesFromWishlistTransferItems(mapped, lookupPool);
+}
+
 export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerClientProps) {
   const searchParams = useSearchParams();
   const sourceParam = searchParams.get("source");
@@ -449,6 +589,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
   const isFromWishlist = sourceParam === "wishlist";
 
   const wishlistItems = useWishlist((s) => s.items);
+  const wishlistEntries = useWishlist((s) => s.entries);
 
   // Normalize initial products
   const safeInitial = useMemo(() => {
@@ -466,7 +607,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
   }, [initialProducts]);
 
   const [products, setProducts] = useState<any[]>(safeInitial);
-  const [selectedProducts, setSelectedProducts] = useState<any[]>(() => {
+  const [selectedEntries, setSelectedEntries] = useState<CatalogueSelectedEntry[]>(() => {
     if (isFromWishlist && itemsParam) {
       const ids = itemsParam
         .split(",")
@@ -478,11 +619,22 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
           }
         })
         .filter(Boolean);
-      return resolveMatchedProducts(ids, safeInitial);
+      return resolveMatchedProducts(ids, safeInitial).map((p) => createEntryFromCatalogProduct(p));
     }
-    return isFromWishlist ? [] : safeInitial.slice(0, 2);
+    return isFromWishlist ? [] : safeInitial.slice(0, 2).map((p) => createEntryFromCatalogProduct(p));
   });
   const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
+  const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>(() => {
+    const initialMap: Record<string, string> = {};
+    if (!isFromWishlist) {
+      safeInitial.slice(0, 2).forEach((p) => {
+        const key = getCatalogProductKey(p);
+        const defSize = cleanSpecValue(p?.size) || getProductAvailableSizes(p)[0] || "";
+        if (key && defSize) initialMap[key] = defSize;
+      });
+    }
+    return initialMap;
+  });
 
   // Track client hydration & whether user explicitly modified selections
   const [clientReady, setClientReady] = useState(false);
@@ -499,12 +651,10 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
   const [selectedFinish, setSelectedFinish] = useState("ALL");
 
   // Catalogue Branding Settings
-  const [catalogTitle, setCatalogTitle] = useState("Curated Architectural Tile Lookbook");
+  const [catalogTitle, setCatalogTitle] = useState(DEFAULT_CATALOG_TITLE);
   const [clientName, setClientName] = useState("Prestige Residential Project");
   const [catalogTheme, setCatalogTheme] = useState<"minimal" | "royal" | "dark">("minimal");
-  const [coverNote, setCoverNote] = useState(
-    "A custom-curated selection of premium vitrified slabs and luxury porcelain surfaces sourced from premier European and international manufacturers."
-  );
+  const [coverNote, setCoverNote] = useState(DEFAULT_COVER_NOTE);
   const [productNotes, setProductNotes] = useState<Record<string, string>>({});
   const [showWatermark, setShowWatermark] = useState(true);
 
@@ -514,6 +664,27 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
   const [compiling, setCompiling] = useState(false);
   const [compileProgress, setCompileProgress] = useState("");
   const [activeTab, setActiveTab] = useState<"builder" | "preview">("builder");
+  const [isQuickExportOpen, setIsQuickExportOpen] = useState(false);
+
+  // Lock body scroll and close Quick Export popup on Escape
+  useEffect(() => {
+    if (!isQuickExportOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !compiling) {
+        setIsQuickExportOpen(false);
+      }
+    };
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isQuickExportOpen, compiling]);
 
   // Digital Signature Canvas
   const sigCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -541,30 +712,100 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
       setProducts(lookupPool);
     }
 
+    const restoreFromDraft = (): boolean => {
+      if (!draft) return false;
+      if (Array.isArray(draft.selectedItems) && draft.selectedItems.length > 0) {
+        const restoredEntries: CatalogueSelectedEntry[] = [];
+        for (const ref of draft.selectedItems) {
+          const found = findMatchedCatalogProduct(ref.productKey, lookupPool);
+          if (!found) continue;
+          restoredEntries.push({
+            entryKey: ref.entryKey,
+            product: found,
+            initialSize: ref.selectedSize,
+            initialColor: ref.selectedColor,
+            initialImage: ref.initialImage,
+            savedSpecifications: ref.savedSpecifications,
+          });
+        }
+        if (restoredEntries.length > 0 || draft.selectedItems.length === 0) {
+          setSelectedEntries(restoredEntries);
+          setSelectedColors(draft.selectedColors || {});
+          setSelectedSizes(draft.selectedSizes || {});
+          if (draft.catalogTitle !== undefined) setCatalogTitle(draft.catalogTitle);
+          if (draft.clientName !== undefined) setClientName(draft.clientName);
+          if (draft.coverNote !== undefined) {
+            setCoverNote(draft.coverNote === LEGACY_DEFAULT_COVER_NOTE ? DEFAULT_COVER_NOTE : draft.coverNote);
+          }
+          if (draft.catalogTheme) setCatalogTheme(draft.catalogTheme);
+          if (draft.showWatermark !== undefined) setShowWatermark(draft.showWatermark);
+          if (draft.productNotes) setProductNotes(draft.productNotes);
+          hasUserModifiedSelectionRef.current = true;
+          return true;
+        }
+      }
+      if (Array.isArray(draft.selectedIds)) {
+        const restored = resolveMatchedProducts(draft.selectedIds, lookupPool).map((p) =>
+          createEntryFromCatalogProduct(p)
+        );
+        setSelectedEntries(restored);
+        setSelectedColors(draft.selectedColors || {});
+        setSelectedSizes(draft.selectedSizes || {});
+        if (draft.catalogTitle !== undefined) setCatalogTitle(draft.catalogTitle);
+        if (draft.clientName !== undefined) setClientName(draft.clientName);
+        if (draft.coverNote !== undefined) {
+          setCoverNote(draft.coverNote === LEGACY_DEFAULT_COVER_NOTE ? DEFAULT_COVER_NOTE : draft.coverNote);
+        }
+        if (draft.catalogTheme) setCatalogTheme(draft.catalogTheme);
+        if (draft.showWatermark !== undefined) setShowWatermark(draft.showWatermark);
+        if (draft.productNotes) setProductNotes(draft.productNotes);
+        hasUserModifiedSelectionRef.current = true;
+        return true;
+      }
+      return false;
+    };
+
     if (isFromWishlist) {
       const transferKey = `wl:${transferParam}:${itemsParam}`;
       if (appliedTransferKeyRef.current !== transferKey) {
         appliedTransferKeyRef.current = transferKey;
 
-        // Reloading / revisiting same active wishlist transfer preserves user's colour choices & edits
-        if (draft && transferParam && draft.transferId === transferParam) {
-          const restored = resolveMatchedProducts(draft.selectedIds || [], lookupPool);
-          if (restored.length > 0 || (draft.selectedIds || []).length === 0) {
-            setSelectedProducts(restored);
-            setSelectedColors(draft.selectedColors || {});
-            if (draft.catalogTitle !== undefined) setCatalogTitle(draft.catalogTitle);
-            if (draft.clientName !== undefined) setClientName(draft.clientName);
-            if (draft.coverNote !== undefined) setCoverNote(draft.coverNote);
-            if (draft.catalogTheme) setCatalogTheme(draft.catalogTheme);
-            if (draft.showWatermark !== undefined) setShowWatermark(draft.showWatermark);
-            if (draft.productNotes) setProductNotes(draft.productNotes);
+        // 1. Reloading / revisiting same active wishlist transfer preserves user's edits
+        if (draft && transferParam && draft.transferId === transferParam && restoreFromDraft()) {
+          setClientReady(true);
+          return;
+        }
+
+        // 2. Fresh wishlist -> catalogue transfer with rich variant data
+        if (
+          transfer &&
+          (!transferParam || transfer.transferId === transferParam) &&
+          Array.isArray(transfer.items) &&
+          transfer.items.length > 0
+        ) {
+          const built = buildEntriesFromWishlistTransferItems(transfer.items, lookupPool);
+          setSelectedEntries(built.entries);
+          setSelectedColors(built.colors);
+          setSelectedSizes(built.sizes);
+          hasUserModifiedSelectionRef.current = true;
+          setClientReady(true);
+          return;
+        }
+
+        // 3. Fallback to persisted Zustand wishlist variant entries (works across tabs/refreshes)
+        if (Array.isArray(wishlistEntries) && wishlistEntries.length > 0) {
+          const built = buildEntriesFromWishlistStore(wishlistEntries, lookupPool);
+          if (built.entries.length > 0) {
+            setSelectedEntries(built.entries);
+            setSelectedColors(built.colors);
+            setSelectedSizes(built.sizes);
             hasUserModifiedSelectionRef.current = true;
             setClientReady(true);
             return;
           }
         }
 
-        // Fresh wishlist -> catalogue transfer
+        // 4. Legacy ID fallback
         const urlIds = itemsParam
           ? itemsParam
               .split(",")
@@ -586,10 +827,17 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
             : [];
 
         const targetIds = transferIds.length > 0 ? transferIds : urlIds.length > 0 ? urlIds : wishlistItems;
-        const matched = resolveMatchedProducts(targetIds, lookupPool);
+        const matched = resolveMatchedProducts(targetIds, lookupPool).map((p) =>
+          createEntryFromCatalogProduct(p)
+        );
         if (matched.length > 0 || targetIds.length > 0) {
-          setSelectedProducts(matched);
+          setSelectedEntries(matched);
           setSelectedColors({});
+          const nextSizes: Record<string, string> = {};
+          matched.forEach((e) => {
+            if (e.initialSize) nextSizes[e.entryKey] = e.initialSize;
+          });
+          setSelectedSizes(nextSizes);
           hasUserModifiedSelectionRef.current = true;
         }
       }
@@ -600,40 +848,55 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
     // Standard non-wishlist navigation: restore active editing draft if present for direct session
     if (appliedTransferKeyRef.current === null) {
       appliedTransferKeyRef.current = "standard";
-      if (draft && !draft.transferId && Array.isArray(draft.selectedIds)) {
-        const restored = resolveMatchedProducts(draft.selectedIds, lookupPool);
-        setSelectedProducts(restored);
-        setSelectedColors(draft.selectedColors || {});
-        if (draft.catalogTitle !== undefined) setCatalogTitle(draft.catalogTitle);
-        if (draft.clientName !== undefined) setClientName(draft.clientName);
-        if (draft.coverNote !== undefined) setCoverNote(draft.coverNote);
-        if (draft.catalogTheme) setCatalogTheme(draft.catalogTheme);
-        if (draft.showWatermark !== undefined) setShowWatermark(draft.showWatermark);
-        if (draft.productNotes) setProductNotes(draft.productNotes);
-        hasUserModifiedSelectionRef.current = true;
+      if (draft && !draft.transferId) {
+        restoreFromDraft();
       }
     }
     setClientReady(true);
-  }, [isFromWishlist, transferParam, itemsParam, wishlistItems]);
+  }, [isFromWishlist, transferParam, itemsParam, wishlistItems, wishlistEntries]);
 
-  // If landed on /catalogue-maker?source=wishlist with no transfer/items URL param, sync when Zustand hydrates
+  // If landed on /catalogue-maker?source=wishlist with no URL param, sync when Zustand hydrates
   useEffect(() => {
     if (!clientReady || !isFromWishlist || transferParam || itemsParam) return;
-    if (hasUserModifiedSelectionRef.current || wishlistItems.length === 0) return;
-    const matched = resolveMatchedProducts(wishlistItems, productsRef.current);
-    if (matched.length > 0) {
-      setSelectedProducts(matched);
-      hasUserModifiedSelectionRef.current = true;
+    if (hasUserModifiedSelectionRef.current) return;
+    if (Array.isArray(wishlistEntries) && wishlistEntries.length > 0) {
+      const built = buildEntriesFromWishlistStore(wishlistEntries, productsRef.current);
+      if (built.entries.length > 0) {
+        setSelectedEntries(built.entries);
+        setSelectedColors(built.colors);
+        setSelectedSizes(built.sizes);
+        hasUserModifiedSelectionRef.current = true;
+      }
+      return;
     }
-  }, [clientReady, isFromWishlist, transferParam, itemsParam, wishlistItems]);
+    if (wishlistItems.length > 0) {
+      const matched = resolveMatchedProducts(wishlistItems, productsRef.current).map((p) =>
+        createEntryFromCatalogProduct(p)
+      );
+      if (matched.length > 0) {
+        setSelectedEntries(matched);
+        hasUserModifiedSelectionRef.current = true;
+      }
+    }
+  }, [clientReady, isFromWishlist, transferParam, itemsParam, wishlistItems, wishlistEntries]);
 
-  // Persist current selection, colour picks, and catalogue configuration in sessionStorage while editing
+  // Persist current selection, size/colour picks, and configuration in sessionStorage while editing
   useEffect(() => {
     if (!clientReady) return;
+    const selectedItemsRef: CatalogueDraftItemRef[] = selectedEntries.map((entry) => ({
+      entryKey: entry.entryKey,
+      productKey: getCatalogProductKey(entry.product),
+      selectedSize: selectedSizes[entry.entryKey] ?? entry.initialSize ?? "",
+      selectedColor: selectedColors[entry.entryKey] ?? entry.initialColor ?? "",
+      initialImage: entry.initialImage,
+      savedSpecifications: entry.savedSpecifications,
+    }));
     writeCatalogueDraftState({
       transferId: isFromWishlist ? transferParam || null : null,
-      selectedIds: selectedProducts.map(getCatalogProductKey).filter(Boolean),
+      selectedIds: Array.from(new Set(selectedEntries.map((e) => getCatalogProductKey(e.product)).filter(Boolean))),
+      selectedItems: selectedItemsRef,
       selectedColors,
+      selectedSizes,
       catalogTitle,
       clientName,
       coverNote,
@@ -645,8 +908,9 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
     clientReady,
     isFromWishlist,
     transferParam,
-    selectedProducts,
+    selectedEntries,
     selectedColors,
+    selectedSizes,
     catalogTitle,
     clientName,
     coverNote,
@@ -655,7 +919,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
     productNotes,
   ]);
 
-  // Client-side fetch to ensure fresh products from production API while preserving variant metadata
+  // Client-side fetch to ensure fresh products from production API while preserving variant metadata & user selections
   useEffect(() => {
     let isSubscribed = true;
 
@@ -688,18 +952,22 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
           setProducts(mergedList);
           setFetchError(null);
 
-          const mergedByKey = new Map<string, any>();
-          mergedList.forEach((p) => {
-            const k = getCatalogProductKey(p);
-            if (k) mergedByKey.set(k, p);
-          });
-
-          setSelectedProducts((prev) => {
+          setSelectedEntries((prev) => {
             if (prev.length > 0) {
-              return prev.map((sp) => mergedByKey.get(getCatalogProductKey(sp)) || sp);
+              return prev.map((entry) => {
+                const key = getCatalogProductKey(entry.product);
+                const freshMatch = mergedList.find(
+                  (m) =>
+                    getCatalogProductKey(m) === key ||
+                    matchesCatalogProductIdentifier(m, entry.product?.slug || key)
+                );
+                return freshMatch
+                  ? { ...entry, product: mergeProductVariantMetadata(entry.product, freshMatch) }
+                  : entry;
+              });
             }
             if (!isFromWishlist && !hasUserModifiedSelectionRef.current && mergedList.length > 0) {
-              return mergedList.slice(0, 2);
+              return mergedList.slice(0, 2).map((p) => createEntryFromCatalogProduct(p));
             }
             return prev;
           });
@@ -776,131 +1044,245 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
     });
   }, [safeProducts, searchQuery, selectedCategory, selectedFinish]);
 
-  // Selection toggle
+  // Toggle product from the catalog pool (adds default entry or removes matching product entries)
   const toggleProduct = useCallback((product: any) => {
     hasUserModifiedSelectionRef.current = true;
-    const key = getCatalogProductKey(product);
-    setSelectedProducts((prev) => {
-      const exists = prev.some((item) => getCatalogProductKey(item) === key);
+    const prodKey = getCatalogProductKey(product);
+    setSelectedEntries((prev) => {
+      const exists = prev.some((item) => getCatalogProductKey(item.product) === prodKey);
       if (exists) {
-        return prev.filter((item) => getCatalogProductKey(item) !== key);
+        return prev.filter((item) => getCatalogProductKey(item.product) !== prodKey);
       }
-      return [...prev, product];
+      const nextEntry = createEntryFromCatalogProduct(product, prodKey);
+      if (nextEntry.initialSize) {
+        setSelectedSizes((sPrev) => ({ ...sPrev, [prodKey]: nextEntry.initialSize! }));
+      }
+      if (nextEntry.initialColor) {
+        setSelectedColors((cPrev) => ({ ...cPrev, [prodKey]: nextEntry.initialColor! }));
+      }
+      return [...prev, nextEntry];
     });
   }, []);
 
-  // Select colour variant independently for a specific product
-  const handleSelectProductColor = useCallback((product: any, color: string) => {
-    const key = getCatalogProductKey(product);
-    if (!key) return;
+  // Remove one specific slide/variant entry cleanly
+  const removeSelectedEntry = useCallback((entryKey: string) => {
+    hasUserModifiedSelectionRef.current = true;
+    setSelectedEntries((prev) => prev.filter((item) => item.entryKey !== entryKey));
+  }, []);
+
+  // Select colour variant independently for a specific entry
+  const handleSelectProductColor = useCallback((entryKey: string, color: string) => {
+    if (!entryKey) return;
     hasUserModifiedSelectionRef.current = true;
     setSelectedColors((prev) => ({
       ...prev,
-      [key]: color,
+      [entryKey]: color,
+    }));
+  }, []);
+
+  // Select size variant independently for a specific entry
+  const handleSelectProductSize = useCallback((entryKey: string, size: string) => {
+    if (!entryKey) return;
+    hasUserModifiedSelectionRef.current = true;
+    setSelectedSizes((prev) => ({
+      ...prev,
+      [entryKey]: size,
     }));
   }, []);
 
   // Select all visible filtered products
   const handleSelectAllVisible = useCallback(() => {
     hasUserModifiedSelectionRef.current = true;
-    setSelectedProducts((prev) => {
-      const currentKeys = new Set(prev.map(getCatalogProductKey));
-      const newItems = filteredProducts.filter((p) => !currentKeys.has(getCatalogProductKey(p)));
-      return [...prev, ...newItems];
+    setSelectedEntries((prev) => {
+      const currentProductKeys = new Set(prev.map((item) => getCatalogProductKey(item.product)));
+      const newEntries = filteredProducts
+        .filter((p) => !currentProductKeys.has(getCatalogProductKey(p)))
+        .map((p) => createEntryFromCatalogProduct(p));
+      if (newEntries.length > 0) {
+        setSelectedSizes((sPrev) => {
+          const next = { ...sPrev };
+          newEntries.forEach((e) => {
+            if (e.initialSize && next[e.entryKey] === undefined) next[e.entryKey] = e.initialSize;
+          });
+          return next;
+        });
+      }
+      return [...prev, ...newEntries];
     });
   }, [filteredProducts]);
 
   // Clear all selections
   const handleClearAll = useCallback(() => {
     hasUserModifiedSelectionRef.current = true;
-    setSelectedProducts([]);
+    setSelectedEntries([]);
     setSelectedColors({});
+    setSelectedSizes({});
   }, []);
 
   // Move product up / down in order
   const moveProduct = useCallback(
     (index: number, direction: "up" | "down") => {
       hasUserModifiedSelectionRef.current = true;
-      const newItems = [...selectedProducts];
+      const newItems = [...selectedEntries];
       const targetIndex = direction === "up" ? index - 1 : index + 1;
       if (targetIndex < 0 || targetIndex >= newItems.length) return;
       const temp = newItems[index];
       newItems[index] = newItems[targetIndex];
       newItems[targetIndex] = temp;
-      setSelectedProducts(newItems);
+      setSelectedEntries(newItems);
     },
-    [selectedProducts]
+    [selectedEntries]
   );
 
-  // Shared helper to render available colour selector swatches for any product
-  const renderProductColorSelector = useCallback(
-    (product: any, compact = false) => {
-      const availColors = getProductAvailableColors(product);
-      if (availColors.length === 0) {
-        return (
-          <p className="text-[10px] text-[#666666] italic">
-            Using default product image (no colour variants available)
-          </p>
-        );
+  // Resolve active image, colour, and size cleanly for an entry
+  const getEntryVariantState = useCallback(
+    (entry: CatalogueSelectedEntry) => {
+      const p = entry.product;
+      const entryKey = entry.entryKey;
+      const activeColor =
+        selectedColors[entryKey] !== undefined
+          ? selectedColors[entryKey]
+          : cleanSpecValue(entry.initialColor || p?.color);
+      const availSizes = getProductAvailableSizes(p);
+      const activeSize =
+        selectedSizes[entryKey] !== undefined
+          ? selectedSizes[entryKey]
+          : cleanSpecValue(entry.initialSize || p?.size || availSizes[0]);
+
+      const matchesInitialCombo =
+        Boolean(entry.initialImage) &&
+        normalizeColorValueForCompare(activeColor) === normalizeColorValueForCompare(entry.initialColor) &&
+        normalizeSizeValueForCompare(activeSize) === normalizeSizeValueForCompare(entry.initialSize);
+
+      const resolvedByVariant = resolveProductCatalogImage(p, activeColor, activeSize);
+      const imgSrc =
+        matchesInitialCombo && entry.initialImage
+          ? entry.initialImage
+          : resolvedByVariant || getProductDefaultImage(p);
+
+      return { activeColor, activeSize, imgSrc, availSizes };
+    },
+    [selectedColors, selectedSizes]
+  );
+
+  // Shared helper to render size & colour variant controls independently for each entry
+  const renderProductVariantControls = useCallback(
+    (entry: CatalogueSelectedEntry, compact = false) => {
+      const p = entry.product;
+      const entryKey = entry.entryKey;
+      const { activeColor, activeSize, availSizes: baseSizes } = getEntryVariantState(entry);
+
+      const availSizes = [...baseSizes];
+      if (activeSize && !availSizes.some((s) => normalizeSizeValueForCompare(s) === normalizeSizeValueForCompare(activeSize))) {
+        availSizes.unshift(activeSize);
       }
 
-      const prodKey = getCatalogProductKey(product);
-      const activeColor = selectedColors[prodKey] || "";
+      const baseColors = getProductAvailableColors(p);
+      const availColors = [...baseColors];
+      if (activeColor && !availColors.some((c) => normalizeColorValueForCompare(c) === normalizeColorValueForCompare(activeColor))) {
+        availColors.unshift(activeColor);
+      }
 
       return (
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#333333]/80">
-              Select Colour:
-            </span>
-            <span className="text-[10px] font-semibold text-[#C95745]">
-              {activeColor || "Default Image"}
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => handleSelectProductColor(product, "")}
-              className={`${compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1 text-[10px]"} rounded-[2px] border font-medium transition-colors cursor-pointer ${
-                !activeColor
-                  ? "bg-[#101B38] text-[#FCFBF8] border-[#101B38]"
-                  : "bg-[#FCFBF8] text-[#333333] border-[#DED9D0] hover:border-[#101B38]"
-              }`}
-              title="Use default product image"
-            >
-              Default
-            </button>
+        <div className="space-y-2.5">
+          {/* Size Selection / Display */}
+          {(availSizes.length > 0 || activeSize) && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#333333]/80">
+                  {availSizes.length > 1 ? "Select Size:" : "Selected Size:"}
+                </span>
+                <span className="text-[10px] font-semibold text-[#101B38]">
+                  {activeSize || availSizes[0]}
+                </span>
+              </div>
+              {availSizes.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {availSizes.map((size) => {
+                    const isSizeActive =
+                      normalizeSizeValueForCompare(activeSize) === normalizeSizeValueForCompare(size);
+                    return (
+                      <button
+                        type="button"
+                        key={size}
+                        onClick={() => handleSelectProductSize(entryKey, size)}
+                        className={`${compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1 text-[10px]"} rounded-[2px] border font-medium transition-colors cursor-pointer ${
+                          isSizeActive
+                            ? "bg-[#101B38] text-[#FCFBF8] border-[#101B38]"
+                            : "bg-white text-[#333333] border-[#DED9D0] hover:border-[#101B38]"
+                        }`}
+                        aria-pressed={isSizeActive}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
-            {availColors.map((color) => {
-              const isColorActive = activeColor.toLowerCase() === color.toLowerCase();
-              const swatchHex = getProductColorHex(product, color);
-
-              return (
+          {/* Colour Variant Selection */}
+          {availColors.length === 0 ? (
+            <p className="text-[10px] text-[#666666] italic">
+              Using default product image (no colour variants available)
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#333333]/80">
+                  Select Colour:
+                </span>
+                <span className="text-[10px] font-semibold text-[#C95745]">
+                  {activeColor || "Default Image"}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
-                  key={color}
-                  onClick={() => handleSelectProductColor(product, color)}
-                  className={`${compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1 text-[10px]"} rounded-[2px] border font-medium transition-colors cursor-pointer inline-flex items-center space-x-1.5 ${
-                    isColorActive
-                      ? "bg-[#101B38] text-[#FCFBF8] border-[#101B38] ring-1 ring-[#101B38]/30"
-                      : "bg-white text-[#333333] border-[#DED9D0] hover:border-[#101B38]"
+                  onClick={() => handleSelectProductColor(entryKey, "")}
+                  className={`${compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1 text-[10px]"} rounded-[2px] border font-medium transition-colors cursor-pointer ${
+                    !activeColor
+                      ? "bg-[#101B38] text-[#FCFBF8] border-[#101B38]"
+                      : "bg-[#FCFBF8] text-[#333333] border-[#DED9D0] hover:border-[#101B38]"
                   }`}
-                  title={`Select ${color} colour variant`}
-                  aria-pressed={isColorActive}
+                  title="Use default product image"
                 >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                    style={{ backgroundColor: swatchHex }}
-                  />
-                  <span>{color}</span>
+                  Default
                 </button>
-              );
-            })}
-          </div>
+
+                {availColors.map((color) => {
+                  const isColorActive = normalizeColorValueForCompare(activeColor) === normalizeColorValueForCompare(color);
+                  const swatchHex = getProductColorHex(p, color);
+
+                  return (
+                    <button
+                      type="button"
+                      key={color}
+                      onClick={() => handleSelectProductColor(entryKey, color)}
+                      className={`${compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1 text-[10px]"} rounded-[2px] border font-medium transition-colors cursor-pointer inline-flex items-center space-x-1.5 ${
+                        isColorActive
+                          ? "bg-[#101B38] text-[#FCFBF8] border-[#101B38] ring-1 ring-[#101B38]/30"
+                          : "bg-white text-[#333333] border-[#DED9D0] hover:border-[#101B38]"
+                      }`}
+                      title={`Select ${color} colour variant`}
+                      aria-pressed={isColorActive}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                        style={{ backgroundColor: swatchHex }}
+                      />
+                      <span>{color}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       );
     },
-    [selectedColors, handleSelectProductColor]
+    [getEntryVariantState, handleSelectProductColor, handleSelectProductSize]
   );
 
   // Digital Signature Canvas Helpers
@@ -975,7 +1357,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
 
   // Compile Canvas Slides to High-Resolution A4 PDF
   const handleCompilePdf = async () => {
-    if (selectedProducts.length === 0) {
+    if (selectedEntries.length === 0) {
       alert("Please select at least one product before exporting the catalogue.");
       return;
     }
@@ -1057,6 +1439,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
       for (let i = 0; i < totalPages; i++) {
         setCompileProgress(`Rendering high-resolution page ${i + 1} of ${totalPages}...`);
         const page = pages[i];
+        let capturedLinks: PdfLinkRect[] = [];
 
         const canvas = await html2canvas(page, {
           scale: 2, // 300 DPI high resolution
@@ -1104,7 +1487,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
               }
             });
 
-            // Swap every slide image to its preloaded CORS-safe data URL and preserve object-cover framing
+            // Swap every slide image to its preloaded CORS-safe data URL and preserve object-cover/object-contain framing
             const clonedImgs = Array.from(clonedSlide.querySelectorAll("img"));
             await Promise.all(
               clonedImgs.map(async (clonedImg) => {
@@ -1116,13 +1499,21 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                 const fit = clonedWin.getComputedStyle(clonedImg).objectFit;
                 const rect = clonedImg.getBoundingClientRect();
                 if (fit === "cover" && rect.width > 0 && rect.height > 0) {
-                  const cacheKey = `${attrSrc}|${Math.round(rect.width)}x${Math.round(rect.height)}`;
+                  const cacheKey = `${fit}|${attrSrc}|${Math.round(rect.width)}x${Math.round(rect.height)}`;
                   let cropped = croppedCoverCache.get(cacheKey);
                   if (!cropped) {
                     cropped = await cropCoverImageDataUrl(loaded, rect.width, rect.height);
                     croppedCoverCache.set(cacheKey, cropped);
                   }
                   finalDataUrl = cropped;
+                } else if (fit === "contain" && rect.width > 0 && rect.height > 0) {
+                  const cacheKey = `${fit}|${attrSrc}|${Math.round(rect.width)}x${Math.round(rect.height)}`;
+                  let contained = croppedCoverCache.get(cacheKey);
+                  if (!contained) {
+                    contained = await containImageDataUrl(loaded, rect.width, rect.height);
+                    croppedCoverCache.set(cacheKey, contained);
+                  }
+                  finalDataUrl = contained;
                 }
 
                 clonedImg.removeAttribute("crossOrigin");
@@ -1153,6 +1544,31 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                 }
               })
             );
+
+            // Capture normalized clickable link hitboxes inside the locked 794px A4 clone
+            const slideRect = clonedSlide.getBoundingClientRect();
+            if (slideRect.width > 0 && slideRect.height > 0) {
+              const linkEls = Array.from(clonedSlide.querySelectorAll("a[href]")) as HTMLAnchorElement[];
+              capturedLinks = linkEls
+                .map((el) => {
+                  const href = (el.getAttribute("href") || "").trim();
+                  if (!href || href.startsWith("#")) return null;
+                  const resolvedUrl =
+                    /^https?:\/\//i.test(href) || /^mailto:/i.test(href) || /^tel:/i.test(href)
+                      ? href
+                      : new URL(href, window.location.origin).href;
+                  const r = el.getBoundingClientRect();
+                  if (r.width <= 0 || r.height <= 0) return null;
+                  return {
+                    url: resolvedUrl,
+                    relX: Math.max(0, (r.left - slideRect.left) / slideRect.width),
+                    relY: Math.max(0, (r.top - slideRect.top) / slideRect.height),
+                    relW: Math.min(1, r.width / slideRect.width),
+                    relH: Math.min(1, r.height / slideRect.height),
+                  };
+                })
+                .filter((x): x is PdfLinkRect => x !== null);
+            }
           },
         });
 
@@ -1166,16 +1582,31 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
         const a4Ratio = pageWidth / pageHeight;
         const canvasRatio = canvas.width / canvas.height;
 
+        let imgX = 0;
+        let imgY = 0;
+        let imgW = pageWidth;
+        let imgH = pageHeight;
+
         if (i > 0) doc.addPage("a4", "p");
         if (Math.abs(canvasRatio - a4Ratio) <= 0.02) {
           doc.addImage(imgData, "JPEG", 0, 0, pageWidth, pageHeight, undefined, "FAST");
         } else if (canvasRatio < a4Ratio) {
-          const renderWidth = pageHeight * canvasRatio;
-          const offsetX = (pageWidth - renderWidth) / 2;
-          doc.addImage(imgData, "JPEG", offsetX, 0, renderWidth, pageHeight, undefined, "FAST");
+          imgW = pageHeight * canvasRatio;
+          imgX = (pageWidth - imgW) / 2;
+          doc.addImage(imgData, "JPEG", imgX, 0, imgW, pageHeight, undefined, "FAST");
         } else {
-          const renderHeight = pageWidth / canvasRatio;
-          doc.addImage(imgData, "JPEG", 0, 0, pageWidth, renderHeight, undefined, "FAST");
+          imgH = pageWidth / canvasRatio;
+          doc.addImage(imgData, "JPEG", 0, 0, pageWidth, imgH, undefined, "FAST");
+        }
+
+        for (const lnk of capturedLinks) {
+          doc.link(
+            imgX + lnk.relX * imgW,
+            imgY + lnk.relY * imgH,
+            lnk.relW * imgW,
+            lnk.relH * imgH,
+            { url: lnk.url }
+          );
         }
       }
 
@@ -1226,7 +1657,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
   }[catalogTheme];
 
   return (
-    <div className="bg-[#F7F5F0] min-h-screen py-10 md:py-16">
+    <div className="bg-[#F7F5F0] min-h-screen pt-10 pb-24 md:pt-16 md:pb-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         {/* Header Bar */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 border-b border-[#EDEAE4] pb-6">
@@ -1263,30 +1694,19 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                   activeTab === "preview" ? "bg-[#101B38] text-white" : "text-[#333333]"
                 }`}
               >
-                PDF Preview ({selectedProducts.length + 3} Pages)
+                PDF Preview ({selectedEntries.length + 3} Pages)
               </button>
             </div>
 
             <button
               type="button"
               onClick={handleCompilePdf}
-              disabled={compiling || selectedProducts.length === 0}
-              className="bg-[#C95745] text-[#FCFBF8] hover:bg-[#101B38] disabled:opacity-50 disabled:cursor-not-allowed px-4 sm:px-5 py-3 rounded-[2px] text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center space-x-2 shadow-xs"
-              title={selectedProducts.length === 0 ? "Select at least 1 product to export" : "Quick Export current catalogue preview to PDF"}
-            >
-              <Zap className="w-4 h-4" />
-              <span>{compiling ? (compileProgress || "Generating...") : "Quick Export"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCompilePdf}
-              disabled={compiling || selectedProducts.length === 0}
+              disabled={compiling || selectedEntries.length === 0}
               className="bg-[#101B38] text-[#FCFBF8] hover:bg-[#C95745] disabled:opacity-50 disabled:cursor-not-allowed px-5 sm:px-6 py-3 rounded-[2px] text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center space-x-2 shadow-xs ml-auto md:ml-0"
-              title={selectedProducts.length === 0 ? "Select at least 1 product to export" : "Export high-resolution PDF"}
+              title={selectedEntries.length === 0 ? "Select at least 1 product to export" : "Export high-resolution PDF"}
             >
               <Download className="w-4 h-4" />
-              <span>{compiling ? (compileProgress || "Generating...") : `Export PDF (${selectedProducts.length + 3} Pages)`}</span>
+              <span>{compiling ? (compileProgress || "Generating...") : `Export PDF (${selectedEntries.length + 3} Pages)`}</span>
             </button>
           </div>
         </div>
@@ -1301,7 +1721,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
 
         {/* Progress Modal Overlay during PDF export */}
         {compiling && (
-          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="bg-[#FCFBF8] rounded-[2px] p-6 max-w-sm w-full border border-[#EDEAE4] text-center space-y-4 shadow-2xl animate-fade-in">
               <div className="w-12 h-12 border-3 border-[#C95745] border-t-transparent rounded-full animate-spin mx-auto" />
               <div>
@@ -1326,7 +1746,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                 <div className="flex items-center space-x-2">
                   <ListOrdered className="w-4 h-4 text-[#C95745]" />
                   <h3 className="font-serif text-sm font-bold text-[#101B38] uppercase tracking-wider">
-                    Selected Products &amp; Colours ({selectedProducts.length})
+                    Selected Products &amp; Variants ({selectedEntries.length})
                   </h3>
                 </div>
                 {isFromWishlist && (
@@ -1336,21 +1756,21 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                 )}
               </div>
 
-              {selectedProducts.length === 0 ? (
+              {selectedEntries.length === 0 ? (
                 <div className="py-6 text-center text-xs text-[#777777]">
                   No products selected. Click any tile in the catalogue pool below to add it.
                 </div>
               ) : (
-                <div className="max-h-[460px] overflow-y-auto pr-1 space-y-3">
-                  {selectedProducts.map((p, idx) => {
-                    const prodKey = getCatalogProductKey(p);
-                    const activeColor = selectedColors[prodKey] || "";
-                    const thumbSrc = resolveProductCatalogImage(p, activeColor);
+                <div className="max-h-[480px] overflow-y-auto pr-1 space-y-3">
+                  {selectedEntries.map((entry, idx) => {
+                    const p = entry.product;
+                    const entryKey = entry.entryKey;
+                    const { activeColor, activeSize, imgSrc } = getEntryVariantState(entry);
                     const collectionName = resolveProductCollection(p).name;
 
                     return (
                       <div
-                        key={prodKey}
+                        key={entryKey}
                         className="p-3 rounded-[2px] bg-white border border-[#EDEAE4] text-xs hover:border-[#101B38]/40 transition-colors space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -1358,12 +1778,14 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                             <span className="text-[10px] font-mono text-[#999999] w-4 text-center shrink-0">
                               {idx + 1}
                             </span>
-                            <img
-                              src={thumbSrc}
-                              alt={activeColor ? `${p.name} - ${activeColor}` : p.name}
-                              crossOrigin="anonymous"
-                              className="w-11 h-11 object-cover rounded-[2px] border border-[#EDEAE4] shrink-0 bg-[#F7F5F0]"
-                            />
+                            <div className="w-11 h-11 rounded-[2px] border border-[#EDEAE4] shrink-0 bg-[#F7F5F0] flex items-center justify-center p-0.5 overflow-hidden">
+                              <img
+                                src={imgSrc}
+                                alt={activeColor ? `${p.name} - ${activeColor}` : p.name}
+                                crossOrigin="anonymous"
+                                className="w-full h-full object-contain object-center"
+                              />
+                            </div>
                             <div className="min-w-0">
                               <span className="text-[9px] font-semibold uppercase tracking-widest text-[#C95745] block truncate">
                                 {collectionName}
@@ -1371,6 +1793,11 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                               <span className="font-serif font-bold text-sm text-[#101B38] block truncate">
                                 {p.name}
                               </span>
+                              {(activeSize || activeColor) && (
+                                <span className="text-[10px] text-[#555555] block truncate">
+                                  {[activeSize, activeColor].filter(Boolean).join(" • ")}
+                                </span>
+                              )}
                             </div>
                           </div>
 
@@ -1388,7 +1815,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                             <button
                               type="button"
                               onClick={() => moveProduct(idx, "down")}
-                              disabled={idx === selectedProducts.length - 1}
+                              disabled={idx === selectedEntries.length - 1}
                               className="p-1 text-[#666666] hover:text-[#101B38] disabled:opacity-20 cursor-pointer"
                               title="Move slide down"
                             >
@@ -1396,7 +1823,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                             </button>
                             <button
                               type="button"
-                              onClick={() => toggleProduct(p)}
+                              onClick={() => removeSelectedEntry(entryKey)}
                               className="p-1 text-red-500 hover:text-red-700 cursor-pointer"
                               title="Remove from catalogue"
                             >
@@ -1406,7 +1833,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                         </div>
 
                         <div className="border-t border-[#F0EDE6] pt-2">
-                          {renderProductColorSelector(p, false)}
+                          {renderProductVariantControls(entry, false)}
                         </div>
                       </div>
                     );
@@ -1414,23 +1841,14 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                 </div>
               )}
 
-              {selectedProducts.length > 0 && (
-                <div className="pt-2 border-t border-[#EDEAE4] flex flex-wrap items-center justify-between gap-2">
+              {selectedEntries.length > 0 && (
+                <div className="pt-2 border-t border-[#EDEAE4] flex lg:hidden items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setActiveTab("preview")}
-                    className="lg:hidden text-[11px] font-semibold uppercase tracking-wider text-[#101B38] hover:text-[#C95745] underline cursor-pointer"
+                    className="text-[11px] font-semibold uppercase tracking-wider text-[#101B38] hover:text-[#C95745] underline cursor-pointer"
                   >
                     View Live Preview
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCompilePdf}
-                    disabled={compiling || selectedProducts.length === 0}
-                    className="ml-auto bg-[#C95745] hover:bg-[#101B38] disabled:opacity-50 text-[#FCFBF8] px-4 py-2 rounded-[2px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center space-x-1.5"
-                  >
-                    <Zap className="w-3.5 h-3.5" />
-                    <span>{compiling ? "Exporting..." : "Quick Export"}</span>
                   </button>
                 </div>
               )}
@@ -1446,7 +1864,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                   </h3>
                 </div>
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-[#C95745]">
-                  {selectedProducts.length} Selected
+                  {selectedEntries.length} Selected
                 </span>
               </div>
 
@@ -1483,41 +1901,6 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                     className="w-full bg-white border border-[#DED9D0] rounded-[2px] px-3 py-2 outline-none focus:border-[#101B38] text-[#101B38] resize-none leading-relaxed"
                   />
                 </div>
-
-                <div className="grid grid-cols-2 gap-3 pt-1">
-                  <div>
-                    <label className="text-[#101B38] font-semibold block mb-1">Visual Theme</label>
-                    <div className="grid grid-cols-3 gap-1">
-                      {(["minimal", "royal", "dark"] as const).map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setCatalogTheme(t)}
-                          className={`py-1.5 text-[10px] uppercase font-semibold tracking-wider rounded-[2px] border transition-colors cursor-pointer ${
-                            catalogTheme === t
-                              ? "bg-[#101B38] text-white border-[#101B38]"
-                              : "bg-white text-[#333333] border-[#EDEAE4] hover:border-[#101B38]"
-                          }`}
-                        >
-                          {t}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="text-[#101B38] font-semibold block mb-1">Watermark</label>
-                    <label className="flex items-center space-x-2 bg-white border border-[#DED9D0] rounded-[2px] px-2.5 py-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={showWatermark}
-                        onChange={(e) => setShowWatermark(e.target.checked)}
-                        className="accent-[#C95745]"
-                      />
-                      <span className="text-[11px] text-[#333333]">Brand Stamp</span>
-                    </label>
-                  </div>
-                </div>
               </div>
             </div>
 
@@ -1545,7 +1928,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                   <button
                     type="button"
                     onClick={handleClearAll}
-                    disabled={selectedProducts.length === 0}
+                    disabled={selectedEntries.length === 0}
                     className="text-[11px] font-semibold text-red-600 hover:text-red-700 transition-colors cursor-pointer disabled:opacity-40"
                   >
                     Clear
@@ -1616,11 +1999,13 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                   <div className="grid grid-cols-2 sm:grid-cols-2 gap-2.5">
                     {filteredProducts.map((p) => {
                       const prodKey = getCatalogProductKey(p);
-                      const isSelected = selectedProducts.some((item) => getCatalogProductKey(item) === prodKey);
-                      const imgSrc = resolveProductCatalogImage(
-                        p,
-                        isSelected ? selectedColors[prodKey] : undefined
+                      const matchingEntry = selectedEntries.find(
+                        (item) => getCatalogProductKey(item.product) === prodKey
                       );
+                      const isSelected = Boolean(matchingEntry);
+                      const imgSrc = matchingEntry
+                        ? getEntryVariantState(matchingEntry).imgSrc
+                        : resolveProductCatalogImage(p);
 
                       return (
                         <div
@@ -1633,12 +2018,12 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                           }`}
                         >
                           <div>
-                            <div className="relative w-full aspect-square bg-[#F7F5F0] rounded-[2px] overflow-hidden mb-2">
+                            <div className="relative w-full aspect-square bg-[#F7F5F0] rounded-[2px] overflow-hidden mb-2 flex items-center justify-center p-2">
                               <img
                                 src={imgSrc}
                                 alt={p.name}
                                 crossOrigin="anonymous"
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                className="w-full h-full object-contain object-center"
                               />
                               <div
                                 className={`absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center transition-colors ${
@@ -1677,21 +2062,10 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
               <div className="flex items-center space-x-2">
                 <Eye className="w-4 h-4 text-[#C95745]" />
                 <span className="font-serif font-bold text-[#101B38] uppercase tracking-wider">
-                  Live A4 Lookbook Sheets ({selectedProducts.length + 3} Total Pages)
+                  Live A4 Lookbook Sheets ({selectedEntries.length + 3} Total Pages)
                 </span>
               </div>
-              <div className="flex items-center space-x-3 ml-auto">
-                <span className="text-[10px] text-[#666666] hidden sm:inline">Standard 210mm × 297mm PDF</span>
-                <button
-                  type="button"
-                  onClick={handleCompilePdf}
-                  disabled={compiling || selectedProducts.length === 0}
-                  className="bg-[#C95745] hover:bg-[#101B38] disabled:opacity-50 disabled:cursor-not-allowed text-[#FCFBF8] px-3.5 py-1.5 rounded-[2px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center space-x-1.5"
-                >
-                  <Zap className="w-3.5 h-3.5" />
-                  <span>{compiling ? "Exporting..." : "Quick Export"}</span>
-                </button>
-              </div>
+              <span className="text-[10px] text-[#666666] ml-auto">Standard 210mm × 297mm PDF</span>
             </div>
 
             {/* -------------------------------------------------------- */}
@@ -1732,11 +2106,11 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                   Exclusive Surface Presentation
                 </span>
                 <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight leading-tight">
-                  {catalogTitle || "Timex Ceramic Curated Portfolio"}
+                  {catalogTitle || DEFAULT_CATALOG_TITLE}
                 </h2>
                 <div className="w-20 h-1 bg-[#C95745]" />
                 <p className={`text-sm sm:text-base font-light leading-relaxed max-w-xl ${themeClasses.subText}`}>
-                  {coverNote}
+                  {coverNote || DEFAULT_COVER_NOTE}
                 </p>
               </div>
 
@@ -1786,14 +2160,16 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                     <span className="font-semibold">2. Table of Contents &amp; Index</span>
                     <span className="font-mono text-xs">Page 2</span>
                   </div>
-                  {selectedProducts.map((p, index) => {
-                    const prodKey = getCatalogProductKey(p);
-                    const activeColor = selectedColors[prodKey] || "";
+                  {selectedEntries.map((entry, index) => {
+                    const p = entry.product;
+                    const entryKey = entry.entryKey;
+                    const { activeColor, activeSize } = getEntryVariantState(entry);
+                    const variantMeta = [activeSize, activeColor].filter(Boolean).join(" • ");
                     return (
-                      <div key={prodKey} className={`flex justify-between border-b pb-2 ${themeClasses.specRow}`}>
+                      <div key={entryKey} className={`flex justify-between border-b pb-2 ${themeClasses.specRow}`}>
                         <span className="font-semibold truncate mr-4">
                           {index + 3}. {p.name}
-                          {activeColor ? ` — ${activeColor}` : ""}
+                          {variantMeta ? ` — ${variantMeta}` : ""}
                         </span>
                         <span className="font-mono text-xs shrink-0">Page {index + 3}</span>
                       </div>
@@ -1801,9 +2177,9 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                   })}
                   <div className={`flex justify-between border-b pb-2 ${themeClasses.specRow}`}>
                     <span className="font-semibold">
-                      {selectedProducts.length + 3}. Quality Endorsement &amp; Sign-off
+                      {selectedEntries.length + 3}. Quality Endorsement &amp; Sign-off
                     </span>
-                    <span className="font-mono text-xs">Page {selectedProducts.length + 3}</span>
+                    <span className="font-mono text-xs">Page {selectedEntries.length + 3}</span>
                   </div>
                 </div>
               </div>
@@ -1817,17 +2193,23 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
             {/* -------------------------------------------------------- */}
             {/* SHEET 3+: INDIVIDUAL PRODUCT SPECIFICATION PAGES         */}
             {/* -------------------------------------------------------- */}
-            {selectedProducts.map((p, index) => {
-              const prodKey = getCatalogProductKey(p);
-              const activeColor = selectedColors[prodKey] || "";
-              const imgSrc = resolveProductCatalogImage(p, activeColor);
-              const specs = getProductSpecs(p);
+            {selectedEntries.map((entry, index) => {
+              const p = entry.product;
+              const entryKey = entry.entryKey;
+              const { activeColor, activeSize, imgSrc } = getEntryVariantState(entry);
               const collectionName = resolveProductCollection(p).name;
+              const specs = buildCompleteProductSpecifications(p, {
+                selectedSize: activeSize,
+                selectedColor: activeColor,
+                collectionName,
+                savedSpecifications: entry.savedSpecifications,
+                includePattern: false,
+              });
               const activeSwatchHex = activeColor ? getProductColorHex(p, activeColor) : "";
 
               return (
-                <div key={prodKey} className="w-full max-w-[794px] space-y-2.5">
-                  {/* Interactive Quick Colour Switcher above Preview Slide (excluded from PDF capture) */}
+                <div key={entryKey} className="w-full max-w-[794px] space-y-2.5">
+                  {/* Interactive Quick Variant Switcher above Preview Slide (excluded from PDF capture) */}
                   <div className="bg-[#FCFBF8] border border-[#EDEAE4] rounded-[2px] px-4 py-2.5 shadow-2xs space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-serif font-bold text-[#101B38]">
@@ -1837,7 +2219,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                         {collectionName}
                       </span>
                     </div>
-                    {renderProductColorSelector(p, true)}
+                    {renderProductVariantControls(entry, true)}
                   </div>
 
                   <div
@@ -1854,21 +2236,21 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                         </span>
                       </div>
                       <span className="text-[9px] font-mono tracking-widest uppercase font-semibold text-[#C95745]">
-                        Slide {index + 3} of {selectedProducts.length + 3}
+                        Slide {index + 3} of {selectedEntries.length + 3}
                       </span>
                     </div>
 
                     {/* Main Product Layout: Image Top/Left, Specs Right */}
                     <div className="my-auto space-y-8">
-                      <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
                         {/* Product Visual */}
                         <div className="md:col-span-6 space-y-3">
-                          <div className="relative aspect-square w-full rounded-[2px] overflow-hidden bg-[#F5F5F5] border border-[#EDEAE4] shadow-xs">
+                          <div className="relative aspect-square w-full rounded-[2px] overflow-hidden bg-[#F7F5F0] border border-[#EDEAE4] shadow-xs flex items-center justify-center p-2.5 sm:p-3">
                             <img
                               src={imgSrc}
                               alt={activeColor ? `${p.name} (${activeColor})` : p.name}
                               crossOrigin="anonymous"
-                              className="w-full h-full object-cover"
+                              className="w-full h-full object-contain object-center"
                             />
                           </div>
                         </div>
@@ -1882,34 +2264,53 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                             <h3 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight mt-0.5">
                               {p.name}
                             </h3>
-                            {activeColor && (
-                              <div
-                                className={`inline-flex items-center space-x-2 mt-2 px-2.5 py-1 rounded-[2px] border text-[11px] font-medium ${
-                                  catalogTheme === "dark"
-                                    ? "bg-[#162345] border-[#3B4C73] text-[#FCFBF8]"
-                                    : "bg-[#FAF8F3] border-[#DED9D0] text-[#101B38]"
-                                }`}
-                              >
-                                <span
-                                  className="w-3 h-3 rounded-full border border-[#BBBBBB] shrink-0"
-                                  style={{ backgroundColor: activeSwatchHex }}
-                                />
-                                <span>
-                                  Colour: <strong className="font-semibold">{activeColor}</strong>
-                                </span>
+                            {(activeSize || activeColor) && (
+                              <div className="flex flex-wrap items-center gap-2 mt-2">
+                                {activeSize && (
+                                  <div
+                                    className={`inline-flex items-center px-2.5 py-1 rounded-[2px] border text-[11px] font-medium ${
+                                      catalogTheme === "dark"
+                                        ? "bg-[#162345] border-[#3B4C73] text-[#FCFBF8]"
+                                        : "bg-[#FAF8F3] border-[#DED9D0] text-[#101B38]"
+                                    }`}
+                                  >
+                                    <span>
+                                      Size: <strong className="font-semibold">{activeSize}</strong>
+                                    </span>
+                                  </div>
+                                )}
+                                {activeColor && (
+                                  <div
+                                    className={`inline-flex items-center space-x-2 px-2.5 py-1 rounded-[2px] border text-[11px] font-medium ${
+                                      catalogTheme === "dark"
+                                        ? "bg-[#162345] border-[#3B4C73] text-[#FCFBF8]"
+                                        : "bg-[#FAF8F3] border-[#DED9D0] text-[#101B38]"
+                                    }`}
+                                  >
+                                    <span
+                                      className="w-3 h-3 rounded-full border border-[#BBBBBB] shrink-0"
+                                      style={{ backgroundColor: activeSwatchHex }}
+                                    />
+                                    <span>
+                                      Colour: <strong className="font-semibold">{activeColor}</strong>
+                                    </span>
+                                  </div>
+                                )}
                               </div>
                             )}
                           </div>
 
-                          {/* Specs Table */}
-                          <div className="space-y-1.5 text-xs font-light">
-                            {specs.map((s) => (
-                              <div key={s.label} className={`flex justify-between border-b pb-1.5 ${themeClasses.specRow}`}>
-                                <span className={`font-semibold ${themeClasses.specLabel}`}>{s.label}:</span>
-                                <span className="font-medium text-right ml-4">{s.value}</span>
-                              </div>
-                            ))}
-                          </div>
+                          {/* Complete Dynamic Specifications Table */}
+                          {specs.length > 0 && (
+                            <div className="space-y-1 text-[11px] font-light leading-snug">
+                              {specs.map((s) => (
+                                <div key={s.label} className={`flex justify-between items-start gap-3 border-b pb-1 ${themeClasses.specRow}`}>
+                                  <span className={`font-semibold shrink-0 ${themeClasses.specLabel}`}>{s.label}:</span>
+                                  <span className="font-medium text-right break-words">{s.value}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
 
                           {/* Architect / Project Notes Input */}
                           <div className="pt-2">
@@ -1919,8 +2320,8 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                             <textarea
                               rows={3}
                               placeholder="Add notes for this product (e.g. Master bathroom accent wall, 2mm spacer recommended)..."
-                              value={productNotes[prodKey] || ""}
-                              onChange={(e) => setProductNotes({ ...productNotes, [prodKey]: e.target.value })}
+                              value={productNotes[entryKey] || ""}
+                              onChange={(e) => setProductNotes({ ...productNotes, [entryKey]: e.target.value })}
                               className="w-full bg-[#FFFFFF] border border-[#DED9D0] rounded-[2px] p-2 text-xs outline-none focus:border-[#101B38] text-[#101B38] resize-none font-sans"
                             />
                           </div>
@@ -1932,7 +2333,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                     <div className={`flex items-center justify-between border-t pt-4 text-[10px] ${themeClasses.headerBorder} ${themeClasses.subText}`}>
                       {showWatermark ? (
                         <span className="tracking-[0.2em] uppercase font-semibold text-[#C95745]">
-                          TIMEX CERAMIC PRO • FOR CLIENT PRESENTATION ONLY
+                          TIMEX CERAMIC • FOR CLIENT PRESENTATION ONLY
                         </span>
                       ) : (
                         <span>Timex Ceramic Architectural Portfolio</span>
@@ -1941,7 +2342,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                       <div className="flex items-center space-x-4">
                         <button
                           type="button"
-                          onClick={() => toggleProduct(p)}
+                          onClick={() => removeSelectedEntry(entryKey)}
                           className="text-red-500 hover:text-red-700 flex items-center space-x-1 cursor-pointer"
                           title="Remove slide"
                         >
@@ -1979,7 +2380,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                   </span>
                   <h3 className="font-serif text-2xl sm:text-3xl font-bold">Project Authorization &amp; Warranty</h3>
                   <p className={`text-xs sm:text-sm font-light leading-relaxed max-w-lg ${themeClasses.subText}`}>
-                    All vitrified slabs, porcelain surfaces, and designer tiles featured in this lookbook are authorized specifications supplied by Timex Ceramic. Natural shade and calibre variations are inherent to fired ceramics. Please verify batch numbers and dry-lay tiles prior to installation.
+                    All tile products and collections featured in this lookbook are curated and supplied by Timex Ceramic. Natural variations in shade, texture, finish and calibre are inherent to ceramic and porcelain manufacturing. Customers are advised to verify product details, batch numbers and quantities, and conduct a dry layout inspection before installation. Product warranties, where applicable, are subject to the respective manufacturer&apos;s terms and conditions.
                   </p>
                 </div>
 
@@ -2038,25 +2439,210 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                 {/* Corporate Address & Support */}
                 <div className={`border-t pt-6 grid grid-cols-2 gap-4 text-xs font-light ${themeClasses.headerBorder}`}>
                   <div>
-                    <p className="font-semibold text-[#101B38]">Headquarters</p>
-                    <p className="text-[11px] mt-0.5 text-[#555555]">402, Pratik Avenue, Nehru Road, Vile Parle (E), Mumbai - 400057</p>
+                    <p className={`font-semibold ${themeClasses.headingText}`}>Headquarters</p>
+                    <p className={`text-[11px] mt-0.5 ${themeClasses.subText}`}>402, Pratik Avenue, Nehru Road, Vile Parle (E), Mumbai - 400057</p>
                   </div>
                   <div>
-                    <p className="font-semibold text-[#101B38]">Direct Contact</p>
-                    <p className="text-[11px] mt-0.5 text-[#555555]">Phone: +91 22 2612 2960 | info@timexceramic.com</p>
+                    <p className={`font-semibold ${themeClasses.headingText}`}>Direct Contact</p>
+                    <p className={`text-[11px] mt-0.5 ${themeClasses.subText}`}>Phone: +91 22 2612 2960 | info@timexceramic.com</p>
+                    <p className={`text-[11px] mt-1 ${themeClasses.subText}`}>
+                      <a
+                        href={CATALOGUE_WHATSAPP_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-pdf-link="true"
+                        className={`inline-flex items-center hover:text-[#C95745] transition-colors ${themeClasses.subText}`}
+                      >
+                        <span className={`font-semibold ${themeClasses.headingText}`}>WhatsApp:</span>
+                        <span className="ml-1 font-medium text-[#C95745] underline underline-offset-2">+91 90224 81760</span>
+                      </a>
+                    </p>
                   </div>
                 </div>
               </div>
 
               <div className={`flex justify-between items-center text-[10px] border-t pt-4 ${themeClasses.headerBorder} ${themeClasses.subText}`}>
                 <span>Timex Ceramic Architectural Network</span>
-                <span>Page {selectedProducts.length + 3}</span>
+                <span>Page {selectedEntries.length + 3}</span>
               </div>
             </div>
 
           </div>
         </div>
       </div>
+
+      {/* Floating Quick Export Button (Catalogue Maker page only) */}
+      <button
+        type="button"
+        onClick={() => setIsQuickExportOpen(true)}
+        disabled={compiling}
+        aria-haspopup="dialog"
+        aria-expanded={isQuickExportOpen}
+        aria-label="Open Quick Export popup"
+        title="Open Quick Export"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-40 inline-flex items-center gap-2 bg-[#C95745] hover:bg-[#101B38] disabled:opacity-50 disabled:cursor-not-allowed text-[#FCFBF8] border border-[#FCFBF8]/20 px-4 py-3 sm:px-5 sm:py-3.5 min-h-[44px] rounded-[2px] font-sans text-xs font-semibold uppercase tracking-wider shadow-[0_10px_28px_-6px_rgba(16,27,56,0.35)] transition-all duration-200 cursor-pointer touch-manipulation select-none"
+      >
+        <Zap className="w-4 h-4 shrink-0" />
+        <span>{compiling ? "Exporting..." : "Quick Export"}</span>
+      </button>
+
+      {/* Quick Export Modal (Catalogue Maker page only) */}
+      {clientReady &&
+        isQuickExportOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="quick-export-modal-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !compiling) {
+                setIsQuickExportOpen(false);
+              }
+            }}
+            className="fixed inset-0 z-[9990] flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-xs overflow-y-auto overscroll-contain animate-fade-in"
+          >
+            <div className="relative w-full max-w-lg bg-[#FCFBF8] text-[#333333] rounded-[2px] border border-[#EDEAE4] shadow-2xl overflow-hidden max-h-[calc(100dvh-1.5rem)] sm:max-h-[min(90dvh,720px)] flex flex-col my-auto">
+              {/* Modal Header */}
+              <div className="shrink-0 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-[#EDEAE4] bg-[#F7F5F0]">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-semibold tracking-[0.2em] uppercase text-[#C95745] block">
+                    Architectural Lookbook
+                  </span>
+                  <h2
+                    id="quick-export-modal-title"
+                    className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] leading-tight mt-0.5"
+                  >
+                    Quick Export
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsQuickExportOpen(false)}
+                  disabled={compiling}
+                  aria-label="Close Quick Export popup"
+                  title="Close"
+                  className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-[2px] border border-[#DED9D0] bg-white text-[#101B38] hover:text-[#C95745] hover:border-[#C95745] disabled:opacity-50 transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4 sm:w-5 sm:h-5" />
+                </button>
+              </div>
+
+              {/* Scrollable Modal Body */}
+              <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4">
+                <p className="text-xs text-[#555555] leading-relaxed">
+                  Review your lookbook export summary and generate a high-resolution A4 PDF directly on this page.
+                </p>
+
+                {/* Export Summary */}
+                <div className="bg-white border border-[#EDEAE4] rounded-[2px] p-3.5 sm:p-4 space-y-2.5 text-xs">
+                  <div className="flex justify-between items-start gap-3 border-b border-[#F0EDE6] pb-2">
+                    <span className="font-semibold text-[#101B38] shrink-0">Catalogue Title:</span>
+                    <span className="text-right font-medium text-[#333333] min-w-0 break-words">
+                      {catalogTitle || DEFAULT_CATALOG_TITLE}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-start gap-3 border-b border-[#F0EDE6] pb-2">
+                    <span className="font-semibold text-[#101B38] shrink-0">Project:</span>
+                    <span className="text-right font-medium text-[#333333] min-w-0 break-words">
+                      {clientName || "Valued Client"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-start gap-3 border-b border-[#F0EDE6] pb-2">
+                    <span className="font-semibold text-[#101B38] shrink-0">PDF Format:</span>
+                    <span className="text-right font-medium text-[#333333]">
+                      Standard A4 (210mm × 297mm)
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-start gap-3">
+                    <span className="font-semibold text-[#101B38] shrink-0">Total Pages:</span>
+                    <span className="text-right font-semibold text-[#C95745]">
+                      {selectedEntries.length + 3} Pages ({selectedEntries.length}{" "}
+                      {selectedEntries.length === 1 ? "Product" : "Products"})
+                    </span>
+                  </div>
+                </div>
+
+                {/* Selected Products Summary */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#101B38]">
+                      Included Products ({selectedEntries.length})
+                    </span>
+                  </div>
+
+                  {selectedEntries.length === 0 ? (
+                    <div className="p-3 rounded-[2px] bg-[#FAF8F3] border border-[#DED9D0] text-xs text-[#666666]">
+                      Please select at least one product before exporting the catalogue.
+                    </div>
+                  ) : (
+                    <div className="max-h-44 overflow-y-auto overflow-x-hidden pr-1 space-y-2">
+                      {selectedEntries.map((entry, idx) => {
+                        const p = entry.product;
+                        const { activeColor, activeSize, imgSrc } = getEntryVariantState(entry);
+                        const variantText = [activeSize, activeColor].filter(Boolean).join(" • ");
+                        return (
+                          <div
+                            key={entry.entryKey}
+                            className="flex items-center gap-2.5 p-2 rounded-[2px] bg-white border border-[#EDEAE4] min-w-0"
+                          >
+                            <span className="text-[10px] font-mono text-[#888888] w-4 text-center shrink-0">
+                              {idx + 1}
+                            </span>
+                            <div className="w-9 h-9 rounded-[2px] border border-[#EDEAE4] shrink-0 bg-[#F7F5F0] flex items-center justify-center p-0.5 overflow-hidden">
+                              <img
+                                src={imgSrc}
+                                alt={activeColor ? `${p.name} - ${activeColor}` : p.name}
+                                className="w-full h-full object-contain object-center"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="font-serif text-xs font-bold text-[#101B38] truncate">
+                                {p.name}
+                              </p>
+                              <p className="text-[10px] text-[#666666] truncate">
+                                {variantText || resolveProductCollection(p).name}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Modal Footer Actions */}
+              <div className="shrink-0 px-4 py-3.5 sm:px-6 sm:py-4 border-t border-[#EDEAE4] bg-[#F7F5F0] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsQuickExportOpen(false)}
+                  disabled={compiling}
+                  className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-[2px] border border-[#DED9D0] bg-white hover:border-[#101B38] text-[#333333] text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsQuickExportOpen(false);
+                    void handleCompilePdf();
+                  }}
+                  disabled={compiling || selectedEntries.length === 0}
+                  className="w-full sm:w-auto bg-[#C95745] hover:bg-[#101B38] disabled:opacity-50 disabled:cursor-not-allowed text-[#FCFBF8] px-5 py-2.5 min-h-[44px] rounded-[2px] text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center justify-center space-x-2 shadow-xs"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>
+                    {compiling
+                      ? compileProgress || "Generating..."
+                      : `Export PDF (${selectedEntries.length + 3} Pages)`}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

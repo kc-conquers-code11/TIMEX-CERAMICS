@@ -11,6 +11,12 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { getSeoMetadata, buildPageMetadata } from "@/services/seo";
+import { getPublishedCategories } from "@/services/categories";
+import { getStoredSpaces } from "@/services/spaces";
+import { isPublicPageDraftOrTrashed } from "@/services/pagesServer";
+import { toTitleCaseHeading } from "@/utils/productCollection";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSeoMetadata("/sitemap");
@@ -38,94 +44,118 @@ interface SitemapSection {
   links: SitemapLink[];
 }
 
-const SITEMAP_SECTIONS: SitemapSection[] = [
-  {
-    id: "main-company",
-    title: "Company & Experience",
-    description: "Brand overview, showroom visits, and official company channels.",
-    icon: HomeIcon,
-    links: [
-      { title: "Home", href: "/", description: "Discover luxury wall & floor tiles" },
-      { title: "About Us", href: "/about", description: "Our heritage, philosophy & craftsmanship" },
-      { title: "World of Tiles", href: "/world-of-tiles", description: "Comprehensive tile category portfolio" },
-      { title: "Inspiration Gallery", href: "/inspiration", description: "Architectural & spatial tile ideas" },
-      { title: "Completed Projects", href: "/projects", description: "Residential & commercial showcase" },
-      { title: "Book a Showroom Visit", href: "/book-a-showroom-visit", description: "Schedule a Mumbai Experience Centre tour" },
-      { title: "Contact Us", href: "/contact", description: "Get in touch with our design team" },
-      { title: "Disclaimer", href: "/disclaimer", description: "Legal notice & website terms of use" },
-    ],
-  },
-  {
-    id: "tile-collections",
-    title: "Designer Collections",
-    description: "Curated surface designs, patterns, and international finishes.",
-    icon: Layers,
-    links: [
-      { title: "All Collections", href: "/collections", description: "Explore all curated collections" },
-      { title: "All Products", href: "/products", description: "Browse complete tile catalogue" },
-      { title: "Marble Look Tiles", href: "/collections/marble" },
-      { title: "Natural Stone Look", href: "/collections/stone" },
-      { title: "Wooden Look Tiles", href: "/collections/wooden" },
-      { title: "Brick Tiles", href: "/collections/brick" },
-      { title: "Hexagon Tiles", href: "/collections/hexagon" },
-      { title: "Subway Tiles", href: "/collections/subway" },
-      { title: "Moroccan & Decorative", href: "/collections/moroccan" },
-      { title: "Modular Tile Designs", href: "/collections/modular" },
-      { title: "Octagonal Tiles", href: "/collections/octagonal" },
-      { title: "Textured & 3D Surfaces", href: "/collections/texture" },
-      { title: "Colourful & Artistic Tiles", href: "/collections/colourful" },
-      { title: "Fabric Look Tiles", href: "/collections/fabric" },
-      { title: "Tropical Series", href: "/collections/tropical" },
-      { title: "Metallic & Contemporary", href: "/collections/metallic" },
-      { title: "Highlighter Tiles", href: "/collections/highlighter" },
-      { title: "Mosaic & Small Format", href: "/collections/mosaic" },
-      { title: "Boutique Collection", href: "/collections/boutique" },
-      { title: "French Frames", href: "/collections/french-frames" },
-    ],
-  },
-  {
-    id: "tiles-by-space",
-    title: "Tiles by Space & Application",
-    description: "Specialized tiles designed for specific residential and commercial environments.",
-    icon: Compass,
-    links: [
-      { title: "All Spaces Overview", href: "/spaces" },
-      { title: "Applications Overview", href: "/applications" },
-      { title: "Bathroom Tiles", href: "/bathroom-tiles" },
-      { title: "Kitchen Tiles", href: "/kitchen-tiles" },
-      { title: "Living & Dining Room Tiles", href: "/living-dining-room-tiles" },
-      { title: "Bedroom Tiles", href: "/bedroom-tiles" },
-      { title: "Balcony & Terrace Tiles", href: "/balcony-terrace-tiles" },
-      { title: "Elevation & Exterior Tiles", href: "/elevation-exterior-tiles" },
-      { title: "Hotel & Hospitality Tiles", href: "/hotel-hospitality-tiles" },
-      { title: "Café & Restaurant Tiles", href: "/cafe-restaurant-tiles" },
-      { title: "Commercial & Office Tiles", href: "/commercial-office-tiles" },
-      { title: "Spa & Wellness Tiles", href: "/spa-wellness-tiles" },
-      { title: "Swimming Pool Tiles", href: "/swimming-pool-tiles" },
-      { title: "Outdoor & Landscape Tiles", href: "/outdoor-landscape-tiles" },
-    ],
-  },
-  {
-    id: "tools-resources",
-    title: "Interactive Tools & Resources",
-    description: "Visualisation tools, specification portals, and architectural downloads.",
-    icon: Sparkles,
-    links: [
-      { title: "3D Tile Visualiser", href: "/visualiser", description: "Render tiles live in virtual rooms" },
-      { title: "Tile Area Calculator", href: "/calculator", description: "Calculate tile boxes & grout needs" },
-      { title: "Custom Catalogue Maker", href: "/catalogue-maker", description: "Generate customized product PDF brochures" },
-      { title: "Watch & Choose Video Reels", href: "/watch-and-choose", description: "Short-form tile inspiration videos" },
-      { title: "Saved Wishlist", href: "/wishlist", description: "Your shortlisted tile finishes" },
-      { title: "Product Comparison", href: "/compare", description: "Side-by-side technical specs compare" },
-      { title: "Brochures & PDF Downloads", href: "/downloads", description: "Official catalogues & technical sheets" },
-      { title: "Design Blog & Editorial", href: "/blog", description: "Trends, styling guides & architectural tips" },
-      { title: "Architect Portal", href: "/architect-portal", description: "Exclusive tools for trade professionals" },
-      { title: "Dealer Portal", href: "/dealer-portal", description: "Partner ordering & dealer support" },
-    ],
-  },
+const COMPANY_LINKS: SitemapLink[] = [
+  { title: "Home", href: "/", description: "Discover luxury wall & floor tiles" },
+  { title: "About Us", href: "/about", description: "Our heritage, philosophy & craftsmanship" },
+  { title: "World of Tiles", href: "/world-of-tiles", description: "Comprehensive tile category portfolio" },
+  { title: "Inspiration Gallery", href: "/inspiration", description: "Architectural & spatial tile ideas" },
+  { title: "Book a Showroom Visit", href: "/book-a-showroom-visit", description: "Schedule a Mumbai Experience Centre tour" },
+  { title: "Contact Us", href: "/contact", description: "Get in touch with our design team" },
+  { title: "Privacy Policy", href: "/privacy-policy", description: "How we collect, use & protect information" },
 ];
 
-export default function SitemapPage() {
+const TOOL_LINKS: SitemapLink[] = [
+  { title: "Tile Area Calculator", href: "/calculator", description: "Calculate tile boxes & grout needs" },
+  { title: "Custom Catalogue Maker", href: "/catalogue-maker", description: "Generate customized product PDF brochures" },
+  { title: "Watch & Choose Video Reels", href: "/watch-and-choose", description: "Short-form tile inspiration videos" },
+  { title: "Saved Wishlist", href: "/wishlist", description: "Your shortlisted tile finishes" },
+  { title: "Brochures & PDF Downloads", href: "/downloads", description: "Official catalogues & technical sheets" },
+  { title: "Design Blog & Editorial", href: "/blog", description: "Trends, styling guides & architectural tips" },
+];
+
+async function filterPublishedFrontendLinks(links: SitemapLink[]): Promise<SitemapLink[]> {
+  const seen = new Set<string>();
+  const checks = await Promise.all(
+    links.map(async (link) => {
+      const href = String(link.href || "").trim();
+      if (!href.startsWith("/") || href.startsWith("/admin") || href.startsWith("/api")) {
+        return null;
+      }
+      if (await isPublicPageDraftOrTrashed(href)) {
+        return null;
+      }
+      return { ...link, href };
+    })
+  );
+
+  return checks.filter((item): item is SitemapLink => {
+    if (!item) return false;
+    const key = item.href.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+async function buildSitemapSections(): Promise<SitemapSection[]> {
+  const publishedCategories = getPublishedCategories();
+  const categoryLinks: SitemapLink[] = [
+    { title: "All Collections", href: "/collections", description: "Explore all curated collections" },
+    ...publishedCategories.map((cat) => {
+      const href =
+        cat.url && cat.url.startsWith("/")
+          ? cat.url
+          : `/product-category/${cat.slug}`;
+      const cleanName = toTitleCaseHeading(cat.name);
+      return {
+        title: cleanName.toLowerCase().endsWith("tiles") ? cleanName : `${cleanName} Tiles`,
+        href,
+      };
+    }),
+  ];
+
+  const publishedSpaces = getStoredSpaces({ includeDrafts: false });
+  const spaceLinks: SitemapLink[] = [
+    { title: "All Spaces Overview", href: "/spaces" },
+    ...publishedSpaces.map((space) => ({
+      title: space.name,
+      href: `/${String(space.slug || "").replace(/^\/+/, "")}`,
+    })),
+  ];
+
+  const [company, collections, spaces, tools] = await Promise.all([
+    filterPublishedFrontendLinks(COMPANY_LINKS),
+    filterPublishedFrontendLinks(categoryLinks),
+    filterPublishedFrontendLinks(spaceLinks),
+    filterPublishedFrontendLinks(TOOL_LINKS),
+  ]);
+
+  const sections: SitemapSection[] = [
+    {
+      id: "main-company",
+      title: "Company & Experience",
+      description: "Brand overview, showroom visits, and official company channels.",
+      icon: HomeIcon,
+      links: company,
+    },
+    {
+      id: "tile-collections",
+      title: "Designer Collections",
+      description: "Curated surface designs, patterns, and international finishes.",
+      icon: Layers,
+      links: collections,
+    },
+    {
+      id: "tiles-by-space",
+      title: "Tiles by Space",
+      description: "Specialized tiles designed for specific residential and commercial environments.",
+      icon: Compass,
+      links: spaces,
+    },
+    {
+      id: "tools-resources",
+      title: "Interactive Tools & Resources",
+      description: "Visualisation tools, specification portals, and architectural downloads.",
+      icon: Sparkles,
+      links: tools,
+    },
+  ];
+
+  return sections.filter((section) => section.links.length > 0);
+}
+
+export default async function SitemapPage() {
+  const sitemapSections = await buildSitemapSections();
   return (
     <div className="min-h-screen bg-[#F7F5F0] text-[#333333] pt-28 pb-24 px-6 md:px-10 selection:bg-[#C95745] selection:text-white">
       <div className="max-w-6xl mx-auto space-y-10">
@@ -170,7 +200,7 @@ export default function SitemapPage() {
 
         {/* Sitemap Sections Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {SITEMAP_SECTIONS.map((section) => {
+          {sitemapSections.map((section) => {
             const Icon = section.icon;
             return (
               <div

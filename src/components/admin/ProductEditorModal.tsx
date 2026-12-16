@@ -41,7 +41,7 @@ import { TilesByShapeField } from "./TilesByShapeField";
 import { TilesBySizeField } from "./TilesBySizeField";
 import { CombinationProductMappingManager } from "./CombinationProductMappingManager";
 import { getAdminThumbnailUrl } from "@/utils/adminThumbnails";
-import { getProductSpaceImage } from "@/utils/productImages";
+import { getProductSpaceImage, normalizeCombinationMappings, buildCombinationImagesMap } from "@/utils/productImages";
 
 export const DEFAULT_COLLECTIONS = [
   { id: "coll-brick", name: "Brick Collection", slug: "brick" },
@@ -1238,17 +1238,32 @@ export function ProductEditorModal({
         space_images_json: JSON.stringify(initialSpaceImages),
         colorHexes: (editingProduct as any).colorHexes || (editingProduct as any).color_hexes || {},
         color_hexes: (editingProduct as any).colorHexes || (editingProduct as any).color_hexes || {},
-        combinationImages: (editingProduct as any).combinationImages || {},
-        combinationProductMappings: Array.isArray((editingProduct as any).combinationProductMappings)
-          ? (editingProduct as any).combinationProductMappings
-          : (Array.isArray((editingProduct as any).combination_product_mappings)
-              ? (editingProduct as any).combination_product_mappings
-              : []),
-        combination_product_mappings: Array.isArray((editingProduct as any).combinationProductMappings)
-          ? (editingProduct as any).combinationProductMappings
-          : (Array.isArray((editingProduct as any).combination_product_mappings)
-              ? (editingProduct as any).combination_product_mappings
-              : []),
+        combinationImages: (() => {
+          const rawMaps = Array.isArray((editingProduct as any).combinationProductMappings)
+            ? (editingProduct as any).combinationProductMappings
+            : (Array.isArray((editingProduct as any).combination_product_mappings)
+                ? (editingProduct as any).combination_product_mappings
+                : []);
+          const normMaps = normalizeCombinationMappings(rawMaps);
+          const rawCombo = (editingProduct as any).combinationImages && typeof (editingProduct as any).combinationImages === "object"
+            ? (editingProduct as any).combinationImages
+            : {};
+          return normMaps.length > 0 ? { ...rawCombo, ...buildCombinationImagesMap(normMaps) } : rawCombo;
+        })(),
+        combinationProductMappings: normalizeCombinationMappings(
+          Array.isArray((editingProduct as any).combinationProductMappings)
+            ? (editingProduct as any).combinationProductMappings
+            : (Array.isArray((editingProduct as any).combination_product_mappings)
+                ? (editingProduct as any).combination_product_mappings
+                : [])
+        ),
+        combination_product_mappings: normalizeCombinationMappings(
+          Array.isArray((editingProduct as any).combinationProductMappings)
+            ? (editingProduct as any).combinationProductMappings
+            : (Array.isArray((editingProduct as any).combination_product_mappings)
+                ? (editingProduct as any).combination_product_mappings
+                : [])
+        ),
         usage: isSpecUnspecified(editingProduct.usage || editingProduct.application) ? "" : (editingProduct.usage || editingProduct.application || ""),
         application: isSpecUnspecified(editingProduct.application || editingProduct.usage) ? "" : (editingProduct.application || editingProduct.usage || ""),
         tilePattern: isSpecUnspecified(editingProduct.tilePattern || editingProduct.pattern) ? "" : (editingProduct.tilePattern || editingProduct.pattern || ""),
@@ -1792,9 +1807,12 @@ export function ProductEditorModal({
       spaceImages: cleanSpaceImages,
       space_images: cleanSpaceImages,
       space_images_json: JSON.stringify(cleanSpaceImages),
-      combinationImages: form.combinationImages || {},
-      combinationProductMappings: form.combinationProductMappings || [],
-      combination_product_mappings: form.combinationProductMappings || [],
+      combinationImages: (() => {
+        const cleanMaps = normalizeCombinationMappings(form.combinationProductMappings || []);
+        return cleanMaps.length > 0 ? buildCombinationImagesMap(cleanMaps) : (form.combinationImages || {});
+      })(),
+      combinationProductMappings: normalizeCombinationMappings(form.combinationProductMappings || []),
+      combination_product_mappings: normalizeCombinationMappings(form.combinationProductMappings || []),
       secondaryCategories: selectedSecondaryCategories,
       secondary_categories: selectedSecondaryCategories,
       secondary_categories_json: JSON.stringify(selectedSecondaryCategories),
@@ -3386,16 +3404,12 @@ export function ProductEditorModal({
                   availableColors={form.availableColors || []}
                   mappings={form.combinationProductMappings || []}
                   onChange={(newMappings) => {
-                    const newComboImages: Record<string, string> = {};
-                    newMappings.forEach((m) => {
-                      if (m.size && m.color && m.image) {
-                        newComboImages[`${m.size}_${m.color}`] = m.image;
-                      }
-                    });
+                    const normalizedMappings = normalizeCombinationMappings(newMappings);
+                    const newComboImages = buildCombinationImagesMap(normalizedMappings);
                     setForm((prev) => ({
                       ...prev,
-                      combinationProductMappings: newMappings,
-                      combination_product_mappings: newMappings,
+                      combinationProductMappings: normalizedMappings,
+                      combination_product_mappings: normalizedMappings,
                       combinationImages: newComboImages,
                     }));
                   }}

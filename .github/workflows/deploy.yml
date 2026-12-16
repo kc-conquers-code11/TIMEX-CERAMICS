@@ -1,0 +1,72 @@
+name: Auto Build & Deploy to VPS
+
+on:
+  push:
+    branches:
+      - kc/dev-cicd2
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy Timex Ceramic
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to VPS over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          command_timeout: 15m
+          script: |
+            set -e
+            APP_DIR="/var/www/timex-ceramic-new"
+            BRANCH="${{ github.ref_name }}"
+            STORE_FILE="$APP_DIR/server/data/store.json"
+            STORE_BAK="/tmp/timex_store_backup.json"
+
+            cd "$APP_DIR"
+
+            # 1. Preserve live server/data/store.json before git reset
+            if [ -f "$STORE_FILE" ]; then
+              cp "$STORE_FILE" "$STORE_BAK"
+            fi
+
+            PREV_LOCK_HASH=""
+            if [ -f "package-lock.json" ]; then
+              PREV_LOCK_HASH="$(sha256sum package-lock.json | awk '{print $1}')"
+            fi
+
+            # 2. Pull latest code cleanly (untracked .env.production and uploads/ stay untouched)
+            git fetch origin "$BRANCH"
+            git checkout -B "$BRANCH" "origin/$BRANCH"
+            git reset --hard "origin/$BRANCH"
+
+            # 3. Restore live store.json
+            if [ -f "$STORE_BAK" ]; then
+              cp "$STORE_BAK" "$STORE_FILE"
+              rm -f "$STORE_BAK"
+            fi
+
+            # 4. Install dependencies only if package-lock.json changed or node_modules missing
+            NEW_LOCK_HASH=""
+            if [ -f "package-lock.json" ]; then
+              NEW_LOCK_HASH="$(sha256sum package-lock.json | awk '{print $1}')"
+            fi
+            if [ ! -d "node_modules" ] || [ "$PREV_LOCK_HASH" != "$NEW_LOCK_HASH" ]; then
+              npm ci --no-audit --no-fund
+            fi
+
+            # 5. Build Next.js production bundle directly (skip Netlify build-dist.js; aborts before PM2 restart if build fails)
+            npx next build --webpack
+
+            # 6. Restart only production PM2 processes
+            pm2 restart timex-backend timex-frontend --update-env
+            pm2 status
+

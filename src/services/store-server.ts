@@ -1,5 +1,6 @@
 import { MOCK_PRODUCTS } from "@/data/products";
 import { BLOG_POSTS } from "@/data/blogs";
+import { normalizeCombinationMappings, buildCombinationImagesMap } from "@/utils/productImages";
 
 function slugify(text: string): string {
   return text
@@ -191,13 +192,24 @@ export async function saveProduct(input: any): Promise<{ success: boolean; produ
       colorImages,
       colorHexes,
       color_hexes: colorHexes,
-      combinationImages: input.combinationImages || {},
-      combinationProductMappings: Array.isArray(input.combinationProductMappings)
-        ? input.combinationProductMappings
-        : (Array.isArray(input.combination_product_mappings) ? input.combination_product_mappings : []),
-      combination_product_mappings: Array.isArray(input.combinationProductMappings)
-        ? input.combinationProductMappings
-        : (Array.isArray(input.combination_product_mappings) ? input.combination_product_mappings : []),
+      combinationImages: (() => {
+        const rawMappings = Array.isArray(input.combinationProductMappings)
+          ? input.combinationProductMappings
+          : (Array.isArray(input.combination_product_mappings) ? input.combination_product_mappings : []);
+        const normMappings = normalizeCombinationMappings(rawMappings);
+        const rawCombo = input.combinationImages && typeof input.combinationImages === "object" ? input.combinationImages : {};
+        return normMappings.length > 0 ? { ...rawCombo, ...buildCombinationImagesMap(normMappings) } : rawCombo;
+      })(),
+      combinationProductMappings: normalizeCombinationMappings(
+        Array.isArray(input.combinationProductMappings)
+          ? input.combinationProductMappings
+          : (Array.isArray(input.combination_product_mappings) ? input.combination_product_mappings : [])
+      ),
+      combination_product_mappings: normalizeCombinationMappings(
+        Array.isArray(input.combinationProductMappings)
+          ? input.combinationProductMappings
+          : (Array.isArray(input.combination_product_mappings) ? input.combination_product_mappings : [])
+      ),
       usage: input.usage || input.application || "Wall & Floor",
       application: input.application || input.usage || "Wall & Floor",
       pattern: input.pattern || input.tilePattern || "Straight",
