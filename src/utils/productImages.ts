@@ -11,7 +11,8 @@
  */
 
 import { normalizeImageUrl } from "./imageUrl";
-import { isValidSpec } from "./productSpecs";
+import { cleanSpecValue, isValidSpec } from "./productSpecs";
+import type { SizeColorProductMapping } from "@/types/admin";
 
 export interface CategoryImageSet {
   ambience: string;
@@ -418,6 +419,99 @@ function getColorAliasSearchTokens(colorName: string): string[] {
   return Array.from(tokens).filter(Boolean);
 }
 
+/**
+ * Extract ordered, deduplicated image URLs from a Size + Colour combination mapping entry.
+ * Supports multi-photo `images` arrays as well as legacy single-photo fields.
+ */
+export function extractCombinationMappingImages(mapping: unknown): string[] {
+  if (!mapping || typeof mapping !== "object") return [];
+  const rec = mapping as Record<string, unknown>;
+  const urls: string[] = [];
+  const seen = new Set<string>();
+
+  const pushUrl = (raw: unknown) => {
+    if (typeof raw !== "string") return;
+    const trimmed = raw.trim();
+    if (!trimmed || seen.has(trimmed)) return;
+    seen.add(trimmed);
+    urls.push(trimmed);
+  };
+
+  if (Array.isArray(rec.images) && rec.images.length > 0) {
+    rec.images.forEach(pushUrl);
+  } else if (Array.isArray(rec.assignedProductImages) && rec.assignedProductImages.length > 0) {
+    rec.assignedProductImages.forEach(pushUrl);
+  } else {
+    pushUrl(rec.image);
+    pushUrl(rec.imageUrl);
+    pushUrl(rec.assignedProductImage);
+    pushUrl(rec.assigned_product_image);
+  }
+
+  return urls;
+}
+
+/**
+ * Normalize a single Size + Colour mapping object so `images`, `image`, and `assignedProductImage`
+ * stay synchronized and backward-compatible.
+ */
+export function normalizeCombinationMapping(mapping: unknown): SizeColorProductMapping | null {
+  if (!mapping || typeof mapping !== "object") return null;
+  const rec = mapping as Record<string, unknown>;
+  const size = String(rec.size || "").trim();
+  const color = String(rec.color || "").trim();
+  if (!size || !color) return null;
+
+  const images = extractCombinationMappingImages(rec);
+  const primaryImage = images[0] || "";
+
+  return {
+    ...(rec.productId ? { productId: String(rec.productId).trim() } : {}),
+    ...(rec.assignedProductId ? { assignedProductId: String(rec.assignedProductId).trim() } : {}),
+    ...(rec.assignedProductSlug ? { assignedProductSlug: String(rec.assignedProductSlug).trim() } : {}),
+    ...(rec.assignedProductCode ? { assignedProductCode: String(rec.assignedProductCode).trim() } : {}),
+    ...(rec.assignedProductName ? { assignedProductName: String(rec.assignedProductName).trim() } : {}),
+    size,
+    color,
+    image: primaryImage,
+    images,
+    assignedProductImage: primaryImage,
+  };
+}
+
+/**
+ * Normalize an array of Size + Colour combination mappings safely.
+ */
+export function normalizeCombinationMappings(rawMappings: unknown): SizeColorProductMapping[] {
+  if (!Array.isArray(rawMappings)) return [];
+  const normalized: SizeColorProductMapping[] = [];
+  for (const item of rawMappings) {
+    const entry = normalizeCombinationMapping(item);
+    if (entry) normalized.push(entry);
+  }
+  return normalized;
+}
+
+/**
+ * Build the `combinationImages` dictionary from normalized combination mappings.
+ * Single-photo combinations remain a string; multi-photo combinations store string[].
+ */
+export function buildCombinationImagesMap(
+  mappings: SizeColorProductMapping[]
+): Record<string, string | string[]> {
+  const map: Record<string, string | string[]> = {};
+  if (!Array.isArray(mappings)) return map;
+
+  for (const m of mappings) {
+    if (!m?.size || !m?.color) continue;
+    const imgs = extractCombinationMappingImages(m);
+    if (imgs.length === 0) continue;
+    map[`${m.size}_${m.color}`] = imgs.length === 1 ? imgs[0] : imgs;
+  }
+
+  return map;
+}
+
 function extractFirstImageUrl(val: unknown): string | null {
   if (typeof val === "string" && val.trim()) return val.trim();
   if (Array.isArray(val) && val.length > 0) {
@@ -473,12 +567,10 @@ export function getProductColorImage(product: any, colorName?: string, sizeName?
         m.color &&
         normalizeSizeToken(m.size) === preferredSize &&
         normalizeColorAlias(String(m.color)) === aliasTarget &&
-        extractFirstImageUrl(m.image || m.imageUrl || m.assignedProductImage || m.assigned_product_image)
+        extractCombinationMappingImages(m).length > 0
     );
     if (exactMapping) {
-      const url = extractFirstImageUrl(
-        exactMapping.image || exactMapping.imageUrl || exactMapping.assignedProductImage || exactMapping.assigned_product_image
-      );
+      const url = extractCombinationMappingImages(exactMapping)[0];
       if (url) return url;
     }
 
@@ -515,16 +607,14 @@ export function getProductColorImage(product: any, colorName?: string, sizeName?
       m &&
       m.color &&
       normalizeColorAlias(String(m.color)) === aliasTarget &&
-      extractFirstImageUrl(m.image || m.imageUrl || m.assignedProductImage || m.assigned_product_image)
+      extractCombinationMappingImages(m).length > 0
   );
   if (mappingHits.length > 0) {
     const sizeMatch = preferredSize
       ? mappingHits.find((m) => normalizeSizeToken(m.size) === preferredSize)
       : null;
     const picked = sizeMatch || mappingHits[0];
-    const url = extractFirstImageUrl(
-      picked.image || picked.imageUrl || picked.assignedProductImage || picked.assigned_product_image
-    );
+    const url = extractCombinationMappingImages(picked)[0];
     if (url) return url;
   }
 
@@ -793,6 +883,130 @@ export function resolveProductCatalogImage(product: any, selectedColor?: string,
     }
   }
   return getProductDefaultImage(product);
+}
+
+export interface ResolvedColorFilterVariant {
+  color: string;
+  size: string;
+  image: string;
+}
+
+/**
+ * Resolve canonical colour, matching size (prioritizing Size + Colour Combination Product Mapping),
+ * and exact variant image when filtering products by a selected colour in Catalogue Maker.
+ */
+export function resolveProductColorFilterVariant(
+  product: any,
+  filterColor: string
+): ResolvedColorFilterVariant {
+  const availColors = getProductAvailableColors(product);
+  const availSizes = getProductAvailableSizes(product);
+  const trimmedFilter = String(filterColor || "").trim();
+  const aliasTarget = normalizeColorAlias(trimmedFilter);
+
+  const canonicalColor =
+    availColors.find((c) => normalizeColorAlias(c) === aliasTarget) ||
+    cleanSpecValue(trimmedFilter);
+  const defaultSize = cleanSpecValue(product?.size) || availSizes[0] || "";
+
+  if (!product || !canonicalColor || !isValidSpec(canonicalColor)) {
+    return {
+      color: canonicalColor,
+      size: defaultSize,
+      image: getProductDefaultImage(product),
+    };
+  }
+
+  const mappings = parseVariantJson<any[]>(
+    [
+      product.combinationProductMappings,
+      product.combination_product_mappings,
+      product.combination_mappings_json,
+    ],
+    []
+  );
+
+  const comboMap = parseVariantJson<Record<string, unknown>>(
+    [product.combinationImages, product.combination_images, product.combination_images_json],
+    {}
+  );
+
+  const matchColorCandidate = (rawCandidate: string, exactOnly: boolean): boolean => {
+    const cleanCand = String(rawCandidate || "").trim();
+    if (!cleanCand) return false;
+    if (normalizeColorAlias(cleanCand) === aliasTarget) return true;
+    if (exactOnly) return false;
+    const base = cleanCand.replace(/\([^)]*\)/g, "").trim();
+    if (!base) return false;
+    if (normalizeColorAlias(base) === aliasTarget) return true;
+    const segments = base.split(/[/,&]+/).map((s) => s.trim()).filter(Boolean);
+    return segments.length > 0 && normalizeColorAlias(segments[0]) === aliasTarget;
+  };
+
+  const resolveMappedSize = (rawSize: string): string => {
+    const norm = normalizeSizeToken(rawSize);
+    return availSizes.find((s) => normalizeSizeToken(s) === norm) || cleanSpecValue(rawSize) || defaultSize;
+  };
+
+  const preferredSizeToken = normalizeSizeToken(defaultSize);
+
+  // 1. Prioritize explicit Size + Colour combination mappings (prefer defaultSize, else any mapped size for that colour)
+  for (const exactOnly of [true, false]) {
+    const matchingRows = mappings.filter(
+      (m) =>
+        m &&
+        m.size &&
+        m.color &&
+        matchColorCandidate(String(m.color), exactOnly) &&
+        extractCombinationMappingImages(m).length > 0
+    );
+    if (matchingRows.length > 0) {
+      const preferredRow = preferredSizeToken
+        ? matchingRows.find((m) => normalizeSizeToken(m.size) === preferredSizeToken)
+        : null;
+      const picked = preferredRow || matchingRows[0];
+      const url = extractCombinationMappingImages(picked)[0];
+      if (url) {
+        const resolved = resolveProductImage(url, product.categoryId || product.category_id, 0);
+        return {
+          color: canonicalColor,
+          size: resolveMappedSize(String(picked.size)),
+          image: normalizeImageUrl(resolved) || resolved,
+        };
+      }
+    }
+
+    const matchingDict: Array<{ size: string; url: string }> = [];
+    for (const [k, val] of Object.entries(comboMap)) {
+      const parts = k.split("_");
+      if (parts.length < 2) continue;
+      const kSize = parts.slice(0, -1).join("_");
+      const rawC = parts[parts.length - 1];
+      const url = extractFirstImageUrl(val);
+      if (url && matchColorCandidate(rawC, exactOnly)) {
+        matchingDict.push({ size: kSize, url });
+      }
+    }
+    if (matchingDict.length > 0) {
+      const preferredEntry = preferredSizeToken
+        ? matchingDict.find((e) => normalizeSizeToken(e.size) === preferredSizeToken)
+        : null;
+      const picked = preferredEntry || matchingDict[0];
+      const resolved = resolveProductImage(picked.url, product.categoryId || product.category_id, 0);
+      return {
+        color: canonicalColor,
+        size: resolveMappedSize(picked.size),
+        image: normalizeImageUrl(resolved) || resolved,
+      };
+    }
+  }
+
+  // 2. Fallback to existing colour-aware catalog image resolver
+  return {
+    color: canonicalColor,
+    size: defaultSize,
+    image: resolveProductCatalogImage(product, canonicalColor, defaultSize),
+  };
 }
 
 /**

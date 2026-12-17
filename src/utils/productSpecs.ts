@@ -103,6 +103,7 @@ export interface ProductSpecOptions {
   savedSpecifications?: ProductSpecItem[];
   includeCollection?: boolean;
   includeCodeAndSku?: boolean;
+  includePattern?: boolean;
 }
 
 function splitCleanList(raw: unknown): string[] {
@@ -220,6 +221,7 @@ export function buildCompleteProductSpecifications(
   options: ProductSpecOptions = {}
 ): ProductSpecItem[] {
   const allowCodeAndSku = Boolean(options.includeCodeAndSku);
+  const allowPattern = options.includePattern !== false;
 
   if (!product) {
     return Array.isArray(options.savedSpecifications)
@@ -229,7 +231,8 @@ export function buildCompleteProductSpecifications(
               s &&
               s.label &&
               isValidSpec(s.value) &&
-              (allowCodeAndSku || !CODE_AND_SKU_SPEC_KEYS.has(canonicalSpecKey(s.label)))
+              (allowCodeAndSku || !CODE_AND_SKU_SPEC_KEYS.has(canonicalSpecKey(s.label))) &&
+              (allowPattern || canonicalSpecKey(s.label) !== "pattern")
           )
           .map((s) => ({
             label: normalizeSpecDisplayLabel(s.label),
@@ -245,7 +248,14 @@ export function buildCompleteProductSpecifications(
     const val = cleanSpecValue(rawVal);
     if (!label || !val) return;
     const key = canonicalSpecKey(label);
-    if (!key || (!allowCodeAndSku && CODE_AND_SKU_SPEC_KEYS.has(key)) || seenKeys.has(key)) return;
+    if (
+      !key ||
+      (!allowCodeAndSku && CODE_AND_SKU_SPEC_KEYS.has(key)) ||
+      (!allowPattern && key === "pattern") ||
+      seenKeys.has(key)
+    ) {
+      return;
+    }
     seenKeys.add(key);
     specs.push({ label: normalizeSpecDisplayLabel(label), value: val });
   };
@@ -276,7 +286,9 @@ export function buildCompleteProductSpecifications(
 
   pushSpec("Application", product.application || product.usage);
   pushSpec("Look / Texture", product.look);
-  pushSpec("Pattern", product.pattern || product.tilePattern || product.tile_pattern);
+  if (allowPattern) {
+    pushSpec("Pattern", product.pattern || product.tilePattern || product.tile_pattern);
+  }
   pushSpec("Edge Profile", product.edgeType || product.edge_type);
   pushSpec("Origin", product.origin);
 

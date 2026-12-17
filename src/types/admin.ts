@@ -3,6 +3,7 @@ export interface SizeColorProductMapping {
   size: string;
   color: string;
   image?: string;
+  images?: string[];
   imageUrl?: string;
   assignedProductId?: string;
   assignedProductSlug?: string;
@@ -10,6 +11,7 @@ export interface SizeColorProductMapping {
   assignedProductName?: string;
   assignedProductImage?: string;
   assigned_product_image?: string;
+  assignedProductImages?: string[];
 }
 
 export interface ProductItem {
@@ -102,7 +104,7 @@ export interface ProductItem {
   spaceImages?: Record<string, string>;
   space_images?: Record<string, string>;
   space_images_json?: string;
-  combinationImages?: Record<string, string>;
+  combinationImages?: Record<string, string | string[]>;
   combinationProductMappings?: SizeColorProductMapping[];
   combination_product_mappings?: SizeColorProductMapping[];
   secondaryCategories?: string[];

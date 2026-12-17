@@ -1,6 +1,7 @@
 import { CATEGORIES, MOCK_PRODUCTS } from "@/data/products";
 import { cleanSpecValue, isSpecUnspecified } from "@/utils/productSpecs";
 import { matchesProductCategory } from "@/utils/productCategories";
+import { normalizeCombinationMappings, buildCombinationImagesMap } from "@/utils/productImages";
 
 export interface ProductFilterInput {
   search?: string;
@@ -327,13 +328,24 @@ export function getStoredProducts(): any[] {
               spaceImages: cleanSpaceImages,
               space_images: cleanSpaceImages,
               space_images_json: JSON.stringify(cleanSpaceImages),
-              combinationImages: p.combinationImages || {},
-              combinationProductMappings: Array.isArray(p.combinationProductMappings)
-                ? p.combinationProductMappings
-                : (Array.isArray(p.combination_product_mappings) ? p.combination_product_mappings : []),
-              combination_product_mappings: Array.isArray(p.combinationProductMappings)
-                ? p.combinationProductMappings
-                : (Array.isArray(p.combination_product_mappings) ? p.combination_product_mappings : []),
+              combinationImages: (() => {
+                const rawMappings = Array.isArray(p.combinationProductMappings)
+                  ? p.combinationProductMappings
+                  : (Array.isArray(p.combination_product_mappings) ? p.combination_product_mappings : []);
+                const normMappings = normalizeCombinationMappings(rawMappings);
+                const rawCombo = p.combinationImages && typeof p.combinationImages === "object" ? p.combinationImages : {};
+                return normMappings.length > 0 ? { ...rawCombo, ...buildCombinationImagesMap(normMappings) } : rawCombo;
+              })(),
+              combinationProductMappings: normalizeCombinationMappings(
+                Array.isArray(p.combinationProductMappings)
+                  ? p.combinationProductMappings
+                  : (Array.isArray(p.combination_product_mappings) ? p.combination_product_mappings : [])
+              ),
+              combination_product_mappings: normalizeCombinationMappings(
+                Array.isArray(p.combinationProductMappings)
+                  ? p.combinationProductMappings
+                  : (Array.isArray(p.combination_product_mappings) ? p.combination_product_mappings : [])
+              ),
               edgeType,
               edge_type: edgeType,
               usage: application,

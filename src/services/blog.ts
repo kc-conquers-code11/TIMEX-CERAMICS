@@ -1,4 +1,5 @@
 import { BLOG_POSTS, BlogPost } from "@/data/blogs";
+import { sortBlogsByPublishedDateDesc } from "@/utils/blogDates";
 
 export interface BlogFilterInput {
   search?: string;
@@ -76,7 +77,7 @@ export async function getBlogs(filters?: BlogFilterInput): Promise<any[]> {
     }
   }
 
-  return result;
+  return sortBlogsByPublishedDateDesc(result);
 }
 
 export async function getBlogBySlug(

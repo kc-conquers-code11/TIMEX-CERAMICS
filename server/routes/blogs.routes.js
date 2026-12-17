@@ -34,7 +34,7 @@ function parseMysqlBlog(r) {
   };
 }
 
-// Merge trash state + date from the store.json twin (MySQL has no such columns)
+// Merge trash state + published date fields from the store.json twin (MySQL has no such columns)
 function mergeStoreBlog(blog, store) {
   const twin = (store.blogs || []).find((b) => b.id === blog.id || b.slug === blog.slug);
   if (!twin) return blog;
@@ -43,7 +43,80 @@ function mergeStoreBlog(blog, store) {
     is_trashed: Boolean(twin.is_trashed),
     deleted_at: twin.deleted_at || null,
     date: twin.date || blog.date,
+    published_at: twin.published_at || twin.publishedAt || blog.published_at,
+    publishedAt: twin.publishedAt || twin.published_at || blog.publishedAt,
   };
+}
+
+const BLOG_MONTH_MAP = {
+  jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2,
+  apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6,
+  aug: 7, august: 7, sep: 8, sept: 8, september: 8, oct: 9, october: 9,
+  nov: 10, november: 10, dec: 11, december: 11,
+};
+
+function parseServerBlogDate(raw) {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    const d = new Date(raw);
+    return { ms: raw, ymd: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`, hasTime: true };
+  }
+  const str = String(raw).trim();
+  if (!str) return null;
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(str);
+  if (iso) {
+    const ms = Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+    return { ms, ymd: `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`, hasTime: false };
+  }
+  const named = /^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/.exec(str);
+  if (named && BLOG_MONTH_MAP[named[1].toLowerCase()] !== undefined) {
+    const y = Number(named[3]);
+    const m = BLOG_MONTH_MAP[named[1].toLowerCase()];
+    const day = Number(named[2]);
+    return { ms: Date.UTC(y, m, day), ymd: `${y}-${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`, hasTime: false };
+  }
+  if (/\d{1,2}:\d{2}/.test(str)) {
+    const ms = Date.parse(str);
+    if (!Number.isNaN(ms)) {
+      const d = new Date(ms);
+      return { ms, ymd: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`, hasTime: true };
+    }
+  }
+  const d = new Date(str);
+  if (!Number.isNaN(d.getTime())) {
+    const ms = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    return { ms, ymd: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, hasTime: false };
+  }
+  return null;
+}
+
+function getServerBlogPublishedMs(b) {
+  if (!b || typeof b !== "object") return 0;
+  let explicit = null;
+  for (const k of ["publishedAt", "published_at", "publishDate", "publish_date", "publishedDate", "published_date"]) {
+    const p = parseServerBlogDate(b[k]);
+    if (p) { explicit = p; break; }
+  }
+  let postDate = null;
+  for (const k of ["postDate", "post_date", "date"]) {
+    const p = parseServerBlogDate(b[k]);
+    if (p) { postDate = p; break; }
+  }
+  if (explicit && postDate) {
+    if (!postDate.hasTime && explicit.ymd === postDate.ymd) return explicit.ms;
+    return postDate.ms;
+  }
+  if (explicit) return explicit.ms;
+  if (postDate) return postDate.ms;
+  for (const k of ["createdAt", "created_at"]) {
+    const p = parseServerBlogDate(b[k]);
+    if (p) return p.ms;
+  }
+  return 0;
+}
+
+function sortServerBlogsDesc(list) {
+  return [...list].sort((a, b) => getServerBlogPublishedMs(b) - getServerBlogPublishedMs(a));
 }
 
 // GET /api/v1/blogs
@@ -63,6 +136,7 @@ router.get("/", async (req, res) => {
       if (activeOnly) {
         blogs = blogs.filter((b) => String(b.status || "Published").toLowerCase() !== "draft");
       }
+      blogs = sortServerBlogsDesc(blogs);
       return res.json({ success: true, count: blogs.length, blogs });
     }
 
@@ -74,6 +148,7 @@ router.get("/", async (req, res) => {
     if (activeOnly) {
       blogs = blogs.filter((b) => String(b.status || "Published").toLowerCase() !== "draft");
     }
+    blogs = sortServerBlogsDesc(blogs);
     return res.json({ success: true, count: blogs.length, blogs });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
