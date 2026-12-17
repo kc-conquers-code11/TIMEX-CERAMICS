@@ -10,7 +10,9 @@ import {
   getProductColorHex,
   getProductDefaultImage,
   mergeProductVariantMetadata,
+  normalizeColorAlias,
   resolveProductCatalogImage,
+  resolveProductColorFilterVariant,
 } from "@/utils/productImages";
 import {
   buildCompleteProductSpecifications,
@@ -504,9 +506,23 @@ function normalizeSizeValueForCompare(val?: string): string {
   return String(val || "").replace(/\s+/g, "").toLowerCase().trim();
 }
 
-function createEntryFromCatalogProduct(p: any, entryKeyOverride?: string): CatalogueSelectedEntry {
+function createEntryFromCatalogProduct(
+  p: any,
+  entryKeyOverride?: string,
+  preferredColorFilter?: string
+): CatalogueSelectedEntry {
   const entryKey = entryKeyOverride || getCatalogProductKey(p);
   const availSizes = getProductAvailableSizes(p);
+  if (preferredColorFilter && preferredColorFilter !== "ALL") {
+    const variant = resolveProductColorFilterVariant(p, preferredColorFilter);
+    return {
+      entryKey,
+      product: p,
+      initialSize: variant.size || cleanSpecValue(p?.size) || availSizes[0] || "",
+      initialColor: variant.color,
+      initialImage: variant.image,
+    };
+  }
   const defaultSize = cleanSpecValue(p?.size) || availSizes[0] || "";
   const defaultColor = cleanSpecValue(p?.color) || "";
   return {
@@ -648,7 +664,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
-  const [selectedFinish, setSelectedFinish] = useState("ALL");
+  const [selectedColorFilter, setSelectedColorFilter] = useState("ALL");
 
   // Catalogue Branding Settings
   const [catalogTitle, setCatalogTitle] = useState(DEFAULT_CATALOG_TITLE);
@@ -1001,15 +1017,27 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
     return Array.from(set).sort();
   }, [safeProducts]);
 
-  const finishOptions = useMemo(() => {
-    const set = new Set<string>();
+  const colorOptions = useMemo(() => {
+    const colorMap = new Map<string, string>();
     safeProducts.forEach((p) => {
-      if (p.finish && typeof p.finish === "string") {
-        const f = p.finish.trim().toLowerCase() === "matte" ? "Matt" : p.finish.trim();
-        set.add(f);
-      }
+      getProductAvailableColors(p).forEach((rawColor) => {
+        const trimmed = rawColor.trim();
+        if (!trimmed) return;
+        const aliasKey = normalizeColorAlias(trimmed);
+        if (!colorMap.has(aliasKey)) {
+          const canonicalLabel =
+            aliasKey === "colourful"
+              ? "Colourful"
+              : aliasKey === "grey"
+              ? "Grey"
+              : aliasKey === "beige"
+              ? "Beige"
+              : trimmed;
+          colorMap.set(aliasKey, canonicalLabel);
+        }
+      });
     });
-    return Array.from(set).sort();
+    return Array.from(colorMap.values()).sort((a, b) => a.localeCompare(b));
   }, [safeProducts]);
 
   // Filtered products list
@@ -1022,11 +1050,13 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
         if (!pCat.includes(selectedCategory.toLowerCase())) return false;
       }
 
-      // Finish filter
-      if (selectedFinish !== "ALL") {
-        const pFinish = (p.finish || "").toLowerCase();
-        const targetFinish = selectedFinish.toLowerCase();
-        if (!pFinish.includes(targetFinish) && !(targetFinish === "matt" && pFinish.includes("matte"))) {
+      // Colour filter
+      if (selectedColorFilter !== "ALL") {
+        const targetColorAlias = normalizeColorAlias(selectedColorFilter);
+        const matchesColor = getProductAvailableColors(p).some(
+          (c) => normalizeColorAlias(c) === targetColorAlias
+        );
+        if (!matchesColor) {
           return false;
         }
       }
@@ -1042,32 +1072,67 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
 
       return true;
     });
-  }, [safeProducts, searchQuery, selectedCategory, selectedFinish]);
+  }, [safeProducts, searchQuery, selectedCategory, selectedColorFilter]);
 
-  // Toggle product from the catalog pool (adds default entry or removes matching product entries)
-  const toggleProduct = useCallback((product: any) => {
-    hasUserModifiedSelectionRef.current = true;
-    const prodKey = getCatalogProductKey(product);
-    setSelectedEntries((prev) => {
-      const exists = prev.some((item) => getCatalogProductKey(item.product) === prodKey);
-      if (exists) {
-        return prev.filter((item) => getCatalogProductKey(item.product) !== prodKey);
+  // Toggle product from the catalog pool (adds active filter variant or removes matching product entries)
+  const toggleProduct = useCallback(
+    (product: any) => {
+      hasUserModifiedSelectionRef.current = true;
+      const prodKey = getCatalogProductKey(product);
+      const matchingKeys = selectedEntries
+        .filter((item) => getCatalogProductKey(item.product) === prodKey)
+        .map((item) => item.entryKey);
+
+      if (matchingKeys.length > 0) {
+        setSelectedEntries((prev) => prev.filter((item) => getCatalogProductKey(item.product) !== prodKey));
+        setSelectedSizes((sPrev) => {
+          const next = { ...sPrev };
+          matchingKeys.forEach((k) => delete next[k]);
+          return next;
+        });
+        setSelectedColors((cPrev) => {
+          const next = { ...cPrev };
+          matchingKeys.forEach((k) => delete next[k]);
+          return next;
+        });
+        return;
       }
-      const nextEntry = createEntryFromCatalogProduct(product, prodKey);
-      if (nextEntry.initialSize) {
-        setSelectedSizes((sPrev) => ({ ...sPrev, [prodKey]: nextEntry.initialSize! }));
-      }
-      if (nextEntry.initialColor) {
-        setSelectedColors((cPrev) => ({ ...cPrev, [prodKey]: nextEntry.initialColor! }));
-      }
-      return [...prev, nextEntry];
-    });
-  }, []);
+
+      const activeFilterColor = selectedColorFilter !== "ALL" ? selectedColorFilter : undefined;
+      const nextEntry = createEntryFromCatalogProduct(product, prodKey, activeFilterColor);
+      setSelectedEntries((prev) => [...prev, nextEntry]);
+      setSelectedSizes((sPrev) => {
+        const next = { ...sPrev };
+        if (nextEntry.initialSize) next[prodKey] = nextEntry.initialSize;
+        else delete next[prodKey];
+        return next;
+      });
+      setSelectedColors((cPrev) => {
+        const next = { ...cPrev };
+        if (nextEntry.initialColor) next[prodKey] = nextEntry.initialColor;
+        else delete next[prodKey];
+        return next;
+      });
+    },
+    [selectedEntries, selectedColorFilter]
+  );
 
   // Remove one specific slide/variant entry cleanly
   const removeSelectedEntry = useCallback((entryKey: string) => {
     hasUserModifiedSelectionRef.current = true;
     setSelectedEntries((prev) => prev.filter((item) => item.entryKey !== entryKey));
+    setSelectedSizes((sPrev) => {
+      if (sPrev[entryKey] === undefined) return sPrev;
+      const next = { ...sPrev };
+      delete next[entryKey];
+      return next;
+    });
+    setSelectedColors((cPrev) => {
+      if (cPrev[entryKey] === undefined) return cPrev;
+      const next = { ...cPrev };
+      delete next[entryKey];
+      return next;
+    });
   }, []);
 
   // Select colour variant independently for a specific entry
@@ -1093,23 +1158,30 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
   // Select all visible filtered products
   const handleSelectAllVisible = useCallback(() => {
     hasUserModifiedSelectionRef.current = true;
-    setSelectedEntries((prev) => {
-      const currentProductKeys = new Set(prev.map((item) => getCatalogProductKey(item.product)));
-      const newEntries = filteredProducts
-        .filter((p) => !currentProductKeys.has(getCatalogProductKey(p)))
-        .map((p) => createEntryFromCatalogProduct(p));
-      if (newEntries.length > 0) {
-        setSelectedSizes((sPrev) => {
-          const next = { ...sPrev };
-          newEntries.forEach((e) => {
-            if (e.initialSize && next[e.entryKey] === undefined) next[e.entryKey] = e.initialSize;
-          });
-          return next;
-        });
-      }
-      return [...prev, ...newEntries];
+    const currentProductKeys = new Set(selectedEntries.map((item) => getCatalogProductKey(item.product)));
+    const activeFilterColor = selectedColorFilter !== "ALL" ? selectedColorFilter : undefined;
+    const newEntries = filteredProducts
+      .filter((p) => !currentProductKeys.has(getCatalogProductKey(p)))
+      .map((p) => createEntryFromCatalogProduct(p, undefined, activeFilterColor));
+
+    if (newEntries.length === 0) return;
+
+    setSelectedEntries((prev) => [...prev, ...newEntries]);
+    setSelectedSizes((sPrev) => {
+      const next = { ...sPrev };
+      newEntries.forEach((e) => {
+        if (e.initialSize) next[e.entryKey] = e.initialSize;
+      });
+      return next;
     });
-  }, [filteredProducts]);
+    setSelectedColors((cPrev) => {
+      const next = { ...cPrev };
+      newEntries.forEach((e) => {
+        if (e.initialColor) next[e.entryKey] = e.initialColor;
+      });
+      return next;
+    });
+  }, [filteredProducts, selectedEntries, selectedColorFilter]);
 
   // Clear all selections
   const handleClearAll = useCallback(() => {
@@ -1973,14 +2045,15 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                   </select>
 
                   <select
-                    value={selectedFinish}
-                    onChange={(e) => setSelectedFinish(e.target.value)}
+                    aria-label="Filter by colour"
+                    value={selectedColorFilter}
+                    onChange={(e) => setSelectedColorFilter(e.target.value)}
                     className="bg-white border border-[#DED9D0] rounded-[2px] px-2 py-1.5 text-[11px] outline-none text-[#333333]"
                   >
-                    <option value="ALL">All Finishes</option>
-                    {finishOptions.map((f) => (
-                      <option key={f} value={f}>
-                        {f}
+                    <option value="ALL">All Colours</option>
+                    {colorOptions.map((col) => (
+                      <option key={col} value={col}>
+                        {col}
                       </option>
                     ))}
                   </select>
@@ -2003,9 +2076,12 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                         (item) => getCatalogProductKey(item.product) === prodKey
                       );
                       const isSelected = Boolean(matchingEntry);
-                      const imgSrc = matchingEntry
-                        ? getEntryVariantState(matchingEntry).imgSrc
-                        : resolveProductCatalogImage(p);
+                      const imgSrc =
+                        selectedColorFilter !== "ALL"
+                          ? resolveProductColorFilterVariant(p, selectedColorFilter).image
+                          : matchingEntry
+                          ? getEntryVariantState(matchingEntry).imgSrc
+                          : resolveProductCatalogImage(p);
 
                       return (
                         <div

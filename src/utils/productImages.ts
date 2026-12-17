@@ -11,7 +11,7 @@
  */
 
 import { normalizeImageUrl } from "./imageUrl";
-import { isValidSpec } from "./productSpecs";
+import { cleanSpecValue, isValidSpec } from "./productSpecs";
 import type { SizeColorProductMapping } from "@/types/admin";
 
 export interface CategoryImageSet {
@@ -883,6 +883,130 @@ export function resolveProductCatalogImage(product: any, selectedColor?: string,
     }
   }
   return getProductDefaultImage(product);
+}
+
+export interface ResolvedColorFilterVariant {
+  color: string;
+  size: string;
+  image: string;
+}
+
+/**
+ * Resolve canonical colour, matching size (prioritizing Size + Colour Combination Product Mapping),
+ * and exact variant image when filtering products by a selected colour in Catalogue Maker.
+ */
+export function resolveProductColorFilterVariant(
+  product: any,
+  filterColor: string
+): ResolvedColorFilterVariant {
+  const availColors = getProductAvailableColors(product);
+  const availSizes = getProductAvailableSizes(product);
+  const trimmedFilter = String(filterColor || "").trim();
+  const aliasTarget = normalizeColorAlias(trimmedFilter);
+
+  const canonicalColor =
+    availColors.find((c) => normalizeColorAlias(c) === aliasTarget) ||
+    cleanSpecValue(trimmedFilter);
+  const defaultSize = cleanSpecValue(product?.size) || availSizes[0] || "";
+
+  if (!product || !canonicalColor || !isValidSpec(canonicalColor)) {
+    return {
+      color: canonicalColor,
+      size: defaultSize,
+      image: getProductDefaultImage(product),
+    };
+  }
+
+  const mappings = parseVariantJson<any[]>(
+    [
+      product.combinationProductMappings,
+      product.combination_product_mappings,
+      product.combination_mappings_json,
+    ],
+    []
+  );
+
+  const comboMap = parseVariantJson<Record<string, unknown>>(
+    [product.combinationImages, product.combination_images, product.combination_images_json],
+    {}
+  );
+
+  const matchColorCandidate = (rawCandidate: string, exactOnly: boolean): boolean => {
+    const cleanCand = String(rawCandidate || "").trim();
+    if (!cleanCand) return false;
+    if (normalizeColorAlias(cleanCand) === aliasTarget) return true;
+    if (exactOnly) return false;
+    const base = cleanCand.replace(/\([^)]*\)/g, "").trim();
+    if (!base) return false;
+    if (normalizeColorAlias(base) === aliasTarget) return true;
+    const segments = base.split(/[/,&]+/).map((s) => s.trim()).filter(Boolean);
+    return segments.length > 0 && normalizeColorAlias(segments[0]) === aliasTarget;
+  };
+
+  const resolveMappedSize = (rawSize: string): string => {
+    const norm = normalizeSizeToken(rawSize);
+    return availSizes.find((s) => normalizeSizeToken(s) === norm) || cleanSpecValue(rawSize) || defaultSize;
+  };
+
+  const preferredSizeToken = normalizeSizeToken(defaultSize);
+
+  // 1. Prioritize explicit Size + Colour combination mappings (prefer defaultSize, else any mapped size for that colour)
+  for (const exactOnly of [true, false]) {
+    const matchingRows = mappings.filter(
+      (m) =>
+        m &&
+        m.size &&
+        m.color &&
+        matchColorCandidate(String(m.color), exactOnly) &&
+        extractCombinationMappingImages(m).length > 0
+    );
+    if (matchingRows.length > 0) {
+      const preferredRow = preferredSizeToken
+        ? matchingRows.find((m) => normalizeSizeToken(m.size) === preferredSizeToken)
+        : null;
+      const picked = preferredRow || matchingRows[0];
+      const url = extractCombinationMappingImages(picked)[0];
+      if (url) {
+        const resolved = resolveProductImage(url, product.categoryId || product.category_id, 0);
+        return {
+          color: canonicalColor,
+          size: resolveMappedSize(String(picked.size)),
+          image: normalizeImageUrl(resolved) || resolved,
+        };
+      }
+    }
+
+    const matchingDict: Array<{ size: string; url: string }> = [];
+    for (const [k, val] of Object.entries(comboMap)) {
+      const parts = k.split("_");
+      if (parts.length < 2) continue;
+      const kSize = parts.slice(0, -1).join("_");
+      const rawC = parts[parts.length - 1];
+      const url = extractFirstImageUrl(val);
+      if (url && matchColorCandidate(rawC, exactOnly)) {
+        matchingDict.push({ size: kSize, url });
+      }
+    }
+    if (matchingDict.length > 0) {
+      const preferredEntry = preferredSizeToken
+        ? matchingDict.find((e) => normalizeSizeToken(e.size) === preferredSizeToken)
+        : null;
+      const picked = preferredEntry || matchingDict[0];
+      const resolved = resolveProductImage(picked.url, product.categoryId || product.category_id, 0);
+      return {
+        color: canonicalColor,
+        size: resolveMappedSize(picked.size),
+        image: normalizeImageUrl(resolved) || resolved,
+      };
+    }
+  }
+
+  // 2. Fallback to existing colour-aware catalog image resolver
+  return {
+    color: canonicalColor,
+    size: defaultSize,
+    image: resolveProductCatalogImage(product, canonicalColor, defaultSize),
+  };
 }
 
 /**
