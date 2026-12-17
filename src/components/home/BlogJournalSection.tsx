@@ -6,6 +6,13 @@ import Image from "next/image";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { Reveal } from "@/components/animations/Reveal";
 import { BLOG_POSTS, BlogPost } from "@/data/blogs";
+import {
+  filterAndSortPublishedBlogs,
+  getBlogPublishedTimestamp,
+  sortBlogsByPublishedDateDesc,
+} from "@/utils/blogDates";
+
+export { getBlogPublishedTimestamp, sortBlogsByPublishedDateDesc };
 
 const CATEGORIES = [
   "ALL ARTICLES",
@@ -15,116 +22,6 @@ const CATEGORIES = [
   "TILE MATERIALS",
   "PROJECTS",
 ] as const;
-
-interface ParsedBlogDate {
-  ms: number;
-  ymd: string;
-  hasTime: boolean;
-}
-
-function formatUtcYmd(ms: number): string {
-  const d = new Date(ms);
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(d.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-function parseBlogDateValue(raw: unknown): ParsedBlogDate | null {
-  if (raw === null || raw === undefined) return null;
-  if (typeof raw === "number" && Number.isFinite(raw)) {
-    return { ms: raw, ymd: formatUtcYmd(raw), hasTime: true };
-  }
-  if (raw instanceof Date) {
-    const ms = raw.getTime();
-    if (Number.isNaN(ms)) return null;
-    return { ms, ymd: formatUtcYmd(ms), hasTime: true };
-  }
-
-  const str = String(raw).trim();
-  if (!str) return null;
-
-  // Date-only ISO strings (YYYY-MM-DD) normalized to UTC midnight
-  const isoDateMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(str);
-  if (isoDateMatch) {
-    const ms = Date.UTC(Number(isoDateMatch[1]), Number(isoDateMatch[2]) - 1, Number(isoDateMatch[3]));
-    if (!Number.isNaN(ms)) {
-      return { ms, ymd: formatUtcYmd(ms), hasTime: false };
-    }
-  }
-
-  // Slash or hyphen numeric dates (DD/MM/YYYY or MM/DD/YYYY)
-  const numericMatch = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/.exec(str);
-  if (numericMatch) {
-    const a = Number(numericMatch[1]);
-    const b = Number(numericMatch[2]);
-    const year = Number(numericMatch[3]);
-    const isDayFirst = a > 12;
-    const month = (isDayFirst ? b : a) - 1;
-    const day = isDayFirst ? a : b;
-    const ms = Date.UTC(year, month, day);
-    if (!Number.isNaN(ms)) {
-      return { ms, ymd: formatUtcYmd(ms), hasTime: false };
-    }
-  }
-
-  const hasTime = /\d{1,2}:\d{2}/.test(str);
-  if (hasTime) {
-    const ms = Date.parse(str);
-    if (!Number.isNaN(ms)) {
-      return { ms, ymd: formatUtcYmd(ms), hasTime: true };
-    }
-  }
-
-  // Human-readable date strings without clock time (e.g. "Sep 23, 2026", "April 28, 2024")
-  const parsed = new Date(str);
-  if (!Number.isNaN(parsed.getTime())) {
-    const ms = Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
-    return { ms, ymd: formatUtcYmd(ms), hasTime: false };
-  }
-
-  return null;
-}
-
-function getFirstParsedBlogDate(post: Record<string, unknown>, fields: string[]): ParsedBlogDate | null {
-  for (const field of fields) {
-    const parsed = parseBlogDateValue(post?.[field]);
-    if (parsed) return parsed;
-  }
-  return null;
-}
-
-export function getBlogPublishedTimestamp(post: unknown): number {
-  if (!post || typeof post !== "object") return 0;
-  const record = post as Record<string, unknown>;
-
-  const explicitPub = getFirstParsedBlogDate(record, [
-    "publishedAt",
-    "published_at",
-    "publishDate",
-    "publish_date",
-    "publishedDate",
-    "published_date",
-  ]);
-  const postDate = getFirstParsedBlogDate(record, ["postDate", "post_date", "date"]);
-
-  if (explicitPub && postDate) {
-    if (!postDate.hasTime && explicitPub.ymd === postDate.ymd) {
-      return explicitPub.ms;
-    }
-    return postDate.ms;
-  }
-
-  if (explicitPub) return explicitPub.ms;
-  if (postDate) return postDate.ms;
-
-  const createdFallback = getFirstParsedBlogDate(record, ["createdAt", "created_at"]);
-  return createdFallback ? createdFallback.ms : 0;
-}
-
-export function sortBlogsByPublishedDateDesc<T extends BlogPost>(items: T[]): T[] {
-  return [...items].sort((a, b) => getBlogPublishedTimestamp(b) - getBlogPublishedTimestamp(a));
-}
 
 interface BlogJournalSectionProps {
   initialPosts?: BlogPost[];
@@ -162,15 +59,7 @@ export function BlogJournalSection({ initialPosts = BLOG_POSTS }: BlogJournalSec
   }, []);
 
   // Filter and sort blog posts dynamically by published date descending (newest first)
-  const publishedPosts = sortBlogsByPublishedDateDesc(
-    posts.filter((p) => {
-      const st = String(p.status || "Published").toLowerCase().trim();
-      if (st === "draft" || st !== "published") return false;
-      if ((p as any).is_trashed || (p as any).isTrashed) return false;
-      if ((p as any).isActive === false || (p as any).is_active === false) return false;
-      return true;
-    })
-  );
+  const publishedPosts = filterAndSortPublishedBlogs(posts);
 
   const filteredPosts = (() => {
     if (activeCategory === "ALL ARTICLES") {
@@ -220,16 +109,16 @@ export function BlogJournalSection({ initialPosts = BLOG_POSTS }: BlogJournalSec
     });
   };
 
-  // Slice visible posts for the 4-card desktop display
+  // Slice visible posts for the 4-card desktop display (newest published first)
   const visiblePosts = filteredPosts.slice(startIndex, startIndex + 4);
 
-  // Top featured architectural post (from published posts only)
+  // Top featured architectural post (newest published post fallback)
   const featuredPost =
-    publishedPosts.find((p) => p.slug === "2026-tile-design-trends") || publishedPosts[3] || publishedPosts[0] || null;
+    publishedPosts.find((p) => p.slug === "2026-tile-design-trends") || publishedPosts[0] || null;
 
   // Secondary teaser post for bottom CTA area (from published posts only)
   const secondaryPost =
-    publishedPosts.find((p) => p.slug === "how-to-choose-bathroom-tiles") || publishedPosts[4] || publishedPosts[1] || null;
+    publishedPosts.find((p) => p.slug === "how-to-choose-bathroom-tiles") || publishedPosts[1] || publishedPosts[0] || null;
 
   return (
     <section className="py-20 md:py-24 lg:py-28 relative z-10 bg-[#F7F5F0] border-b border-[#EDEAE4] overflow-hidden">

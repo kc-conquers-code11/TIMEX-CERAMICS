@@ -6,15 +6,17 @@ import Link from "next/link";
 import { Reveal } from "@/components/animations/Reveal";
 import Card from "@/components/ui/Card";
 import { ArrowRight, Clock, Calendar, Search } from "lucide-react";
+import {
+  filterAndSortPublishedBlogs,
+  sortBlogsByPublishedDateDesc,
+} from "@/utils/blogDates";
 
 interface BlogsListClientProps {
   initialBlogs: any[];
 }
 
 export function BlogsListClient({ initialBlogs }: BlogsListClientProps) {
-  const [blogs, setBlogs] = useState(() =>
-    (initialBlogs || []).filter((b) => String(b?.status || "Published").toLowerCase() !== "draft")
-  );
+  const [blogs, setBlogs] = useState(() => filterAndSortPublishedBlogs(initialBlogs));
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -24,7 +26,7 @@ export function BlogsListClient({ initialBlogs }: BlogsListClientProps) {
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.blogs)) {
-          setBlogs(data.blogs.filter((b: any) => String(b?.status || "Published").toLowerCase() !== "draft"));
+          setBlogs(filterAndSortPublishedBlogs(data.blogs));
         }
       })
       .catch(() => {});
@@ -39,9 +41,9 @@ export function BlogsListClient({ initialBlogs }: BlogsListClientProps) {
     return ["ALL", ...Array.from(set)];
   }, [blogs]);
 
-  // Filtered blogs
+  // Filtered blogs sorted dynamically by latest published date first
   const filteredBlogs = useMemo(() => {
-    return blogs.filter((b) => {
+    const filtered = blogs.filter((b) => {
       const matchCat =
         selectedCategory === "ALL" ||
         (b.category && b.category.toUpperCase().trim() === selectedCategory);
@@ -53,10 +55,8 @@ export function BlogsListClient({ initialBlogs }: BlogsListClientProps) {
         b.category?.toLowerCase().includes(q);
       return matchCat && matchSearch;
     });
+    return sortBlogsByPublishedDateDesc(filtered);
   }, [blogs, selectedCategory, searchQuery]);
-
-  const featuredPost = selectedCategory === "ALL" && !searchQuery ? filteredBlogs[0] : null;
-  const regularPosts = featuredPost ? filteredBlogs.slice(1) : filteredBlogs;
 
   return (
     <>
@@ -100,135 +100,70 @@ export function BlogsListClient({ initialBlogs }: BlogsListClientProps) {
         </div>
       </div>
 
-      {/* Featured Post Card (Hero Highlight) */}
-      {featuredPost && (
-        <div className="mb-16">
-          <Reveal direction="up">
-            <Link href={`/blog/${featuredPost.slug}`} className="block group">
-              <Card className="grid grid-cols-1 lg:grid-cols-12 overflow-hidden border border-[#EDEAE4] shadow-xs hover:border-[#101B38]/30 transition-all duration-300 rounded-[2px] bg-[#FCFBF8]">
-                <div className="lg:col-span-7 relative h-72 lg:h-[420px] w-full overflow-hidden bg-[#EDEAE4]">
-                  <Image
-                    src={featuredPost.coverImage}
-                    alt={featuredPost.title}
-                    fill
-                    className="object-cover transition-transform duration-1000 group-hover:scale-105"
-                    sizes="(max-width: 1024px) 100vw, 60vw"
-                  />
-                  <span className="absolute top-4 left-4 z-10 text-[9px] bg-[#101B38] text-[#FCFBF8] font-medium uppercase tracking-widest px-3 py-1.5 rounded-[2px]">
-                    Featured Article
-                  </span>
-                </div>
-
-                <div className="lg:col-span-5 p-8 md:p-12 flex flex-col justify-between space-y-6">
-                  <div className="space-y-4">
-                    <div className="flex items-center space-x-3 text-[10px] text-[#C95745] font-semibold uppercase tracking-widest">
-                      <span>{featuredPost.category}</span>
-                      {featuredPost.readTime && String(featuredPost.readTime).trim() && (
-                        <>
-                          <span>•</span>
-                          <span>{featuredPost.readTime}</span>
-                        </>
-                      )}
-                    </div>
-
-                    <h2 className="font-serif text-2xl md:text-4xl font-bold text-[#101B38] group-hover:text-[#C95745] transition-colors duration-300 leading-snug">
-                      {featuredPost.title}
-                    </h2>
-
-                    <p className="text-xs md:text-sm text-[#333333]/70 font-light leading-relaxed line-clamp-3">
-                      {featuredPost.excerpt}
-                    </p>
-                  </div>
-
-                  <div className="pt-6 border-t border-[#EDEAE4] flex items-center justify-between">
-                    <div className="flex items-center space-x-3">
-                      <img
-                        src={featuredPost.author?.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80"}
-                        alt={featuredPost.author?.name || "Author"}
-                        className="w-9 h-9 rounded-full object-cover border border-[#EDEAE4]"
-                      />
-                      <div>
-                        <p className="text-xs font-medium text-[#101B38]">{featuredPost.author?.name || "Timex Editorial"}</p>
-                        <p className="text-[10px] text-[#333333]/50 font-light">{featuredPost.date}</p>
-                      </div>
-                    </div>
-
-                    <span className="text-xs font-semibold text-[#101B38] group-hover:text-[#C95745] transition-colors inline-flex items-center gap-1.5 uppercase tracking-wider font-sans pb-1.5 border-b border-[#EDEAE4] group-hover:border-[#C95745]">
-                      <span>Read</span>
-                      <ArrowRight className="w-3.5 h-3.5 transform group-hover:translate-x-1 transition-transform duration-300" />
+      {/* Continuous Side-by-Side Blog Grid (Latest Published First) */}
+      {filteredBlogs.length === 0 ? (
+        <div className="py-16 px-6 text-center bg-[#FCFBF8] border border-[#EDEAE4] rounded-[2px] text-xs text-[#333333]/70">
+          No articles found matching your current search or category filter.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {filteredBlogs.map((post, idx) => (
+            <Reveal key={post.slug || post.id || idx} direction="up" delay={idx * 0.08}>
+              <Link href={`/blog/${post.slug}`} className="block h-full group">
+                <Card className="flex flex-col h-full bg-[#FCFBF8] border border-[#EDEAE4] shadow-xs hover:border-[#101B38]/30 transition-all duration-300 rounded-[2px] overflow-hidden">
+                  <div className="relative h-60 w-full overflow-hidden bg-[#EDEAE4]">
+                    <Image
+                      src={post.coverImage}
+                      alt={post.title}
+                      fill
+                      className="object-cover transition-transform duration-700 group-hover:scale-105"
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                    />
+                    <span className="absolute top-4 left-4 z-10 text-[9px] bg-[#101B38] text-[#FCFBF8] font-medium uppercase tracking-widest px-3 py-1.5 rounded-[2px]">
+                      {post.category}
                     </span>
                   </div>
-                </div>
-              </Card>
-            </Link>
-          </Reveal>
+
+                  <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+                    <div className="space-y-3">
+                      <div className="flex items-center space-x-3 text-[10px] text-[#333333]/60 font-medium">
+                        <span className="flex items-center space-x-1">
+                          <Calendar className="w-3 h-3 text-[#C95745]" />
+                          <span>{post.date}</span>
+                        </span>
+                        {post.readTime && String(post.readTime).trim() && (
+                          <>
+                            <span>•</span>
+                            <span className="flex items-center space-x-1">
+                              <Clock className="w-3 h-3 text-[#C95745]" />
+                              <span>{post.readTime}</span>
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      <h3 className="font-serif text-xl font-bold text-[#101B38] group-hover:text-[#C95745] transition-colors duration-300 leading-snug line-clamp-2">
+                        {post.title}
+                      </h3>
+
+                      <p className="text-xs text-[#333333]/70 font-light leading-relaxed line-clamp-2">
+                        {post.excerpt}
+                      </p>
+                    </div>
+
+                    <div className="pt-4 border-t border-[#EDEAE4]">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#101B38] group-hover:text-[#C95745] pb-1.5 border-b border-[#EDEAE4] group-hover:border-[#C95745] transition-colors uppercase tracking-wider font-sans">
+                        <span>Read Article</span>
+                        <ArrowRight className="w-3.5 h-3.5 transform group-hover:translate-x-1 transition-transform duration-300" />
+                      </span>
+                    </div>
+                  </div>
+                </Card>
+              </Link>
+            </Reveal>
+          ))}
         </div>
       )}
-
-      {/* Regular Articles Grid */}
-      <div className="space-y-6 mb-10">
-        <h3 className="font-serif text-2xl font-bold text-[#101B38] border-b border-[#EDEAE4] pb-4">
-          Recent Editorial Articles
-        </h3>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {regularPosts.map((post, idx) => (
-          <Reveal key={post.slug || post.id || idx} direction="up" delay={idx * 0.1}>
-            <Link href={`/blog/${post.slug}`} className="block h-full group">
-              <Card className="flex flex-col h-full bg-[#FCFBF8] border border-[#EDEAE4] shadow-xs hover:border-[#101B38]/30 transition-all duration-300 rounded-[2px] overflow-hidden">
-                <div className="relative h-60 w-full overflow-hidden bg-[#EDEAE4]">
-                  <Image
-                    src={post.coverImage}
-                    alt={post.title}
-                    fill
-                    className="object-cover transition-transform duration-700 group-hover:scale-105"
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                  />
-                  <span className="absolute top-4 left-4 z-10 text-[9px] bg-[#101B38] text-[#FCFBF8] font-medium uppercase tracking-widest px-3 py-1.5 rounded-[2px]">
-                    {post.category}
-                  </span>
-                </div>
-
-                <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
-                  <div className="space-y-3">
-                    <div className="flex items-center space-x-3 text-[10px] text-[#333333]/60 font-medium">
-                      <span className="flex items-center space-x-1">
-                        <Calendar className="w-3 h-3 text-[#C95745]" />
-                        <span>{post.date}</span>
-                      </span>
-                      {post.readTime && String(post.readTime).trim() && (
-                        <>
-                          <span>•</span>
-                          <span className="flex items-center space-x-1">
-                            <Clock className="w-3 h-3 text-[#C95745]" />
-                            <span>{post.readTime}</span>
-                          </span>
-                        </>
-                      )}
-                    </div>
-
-                    <h3 className="font-serif text-xl font-bold text-[#101B38] group-hover:text-[#C95745] transition-colors duration-300 leading-snug line-clamp-2">
-                      {post.title}
-                    </h3>
-
-                    <p className="text-xs text-[#333333]/70 font-light leading-relaxed line-clamp-2">
-                      {post.excerpt}
-                    </p>
-                  </div>
-
-                  <div className="pt-4 border-t border-[#EDEAE4]">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#101B38] group-hover:text-[#C95745] pb-1.5 border-b border-[#EDEAE4] group-hover:border-[#C95745] transition-colors uppercase tracking-wider font-sans">
-                      <span>Read Article</span>
-                      <ArrowRight className="w-3.5 h-3.5 transform group-hover:translate-x-1 transition-transform duration-300" />
-                    </span>
-                  </div>
-                </div>
-              </Card>
-            </Link>
-          </Reveal>
-        ))}
-      </div>
     </>
   );
 }
