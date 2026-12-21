@@ -11,6 +11,62 @@ function slugify(text) {
     .replace(/^-+|-+$/g, "");
 }
 
+/**
+ * Remove any stale deletion markers for a color slug so re-adding a color in Admin
+ * immediately makes its public landing page accessible (no 404).
+ */
+async function clearDeletedColorMarkers(colorSlug) {
+  const base = slugify(colorSlug).replace(/-color(?:-tiles)?$/, "");
+  if (!base) return;
+  const variantsToClear = new Set([
+    base,
+    `${base}-color`,
+    `${base}-color-tiles`,
+    `/${base}-color`,
+    `/${base}-color-tiles`,
+    `/color/${base}`,
+  ]);
+
+  const store = loadFallbackStore();
+  if (store.deleted_taxonomy_pages && Array.isArray(store.deleted_taxonomy_pages.color)) {
+    const before = store.deleted_taxonomy_pages.color.length;
+    store.deleted_taxonomy_pages.color = store.deleted_taxonomy_pages.color.filter(
+      (entry) => !variantsToClear.has(String(entry).toLowerCase().trim())
+    );
+    if (store.deleted_taxonomy_pages.color.length !== before) {
+      saveFallbackStore(store);
+    }
+  }
+
+  if (isMysqlConnected()) {
+    try {
+      const pool = getPool();
+      const [rows] = await pool.query(
+        "SELECT setting_value FROM site_settings WHERE setting_key = 'taxonomy_deleted_pages' LIMIT 1"
+      );
+      if (rows && rows[0]?.setting_value) {
+        const parsed = typeof rows[0].setting_value === "string"
+          ? JSON.parse(rows[0].setting_value)
+          : rows[0].setting_value;
+        if (parsed && Array.isArray(parsed.color)) {
+          const filtered = parsed.color.filter(
+            (entry) => !variantsToClear.has(String(entry).toLowerCase().trim())
+          );
+          if (filtered.length !== parsed.color.length) {
+            parsed.color = filtered;
+            await pool.query(
+              "UPDATE site_settings SET setting_value = ?, updated_at = NOW() WHERE setting_key = 'taxonomy_deleted_pages'",
+              [JSON.stringify(parsed)]
+            );
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("clearDeletedColorMarkers MySQL warning:", e.message);
+    }
+  }
+}
+
 function countProductsForColor(colorName, colorSlug, products) {
   if (!Array.isArray(products) || !colorName) return 0;
   const nameLower = colorName.toLowerCase().trim();
@@ -233,6 +289,8 @@ router.post("/", async (req, res) => {
       store.colors.push(newColor);
       saveFallbackStore(store);
     }
+
+    await clearDeletedColorMarkers(finalSlug);
 
     return res.status(201).json({
       success: true,

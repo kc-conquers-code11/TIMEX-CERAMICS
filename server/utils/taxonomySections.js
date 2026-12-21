@@ -531,12 +531,28 @@ async function getSectionItems(sectionKey, store, calculateItemSeoScore) {
 
   const itemMap = new Map();
 
+  const isSectionDeleted = (slugLower, pathLower) => {
+    if (deletedSet.has(slugLower) || deletedSet.has(pathLower)) return true;
+    if (sectionKey === "color") {
+      const base = slugLower.replace(/-color(?:-tiles)?$/, "");
+      return (
+        deletedSet.has(base) ||
+        deletedSet.has(`${base}-color`) ||
+        deletedSet.has(`${base}-color-tiles`) ||
+        deletedSet.has(`/${base}-color`) ||
+        deletedSet.has(`/${base}-color-tiles`) ||
+        deletedSet.has(`/color/${base}`)
+      );
+    }
+    return false;
+  };
+
   // 1. Seed base items ONLY for this section
   const baseItems = buildBaseSeedForSection(sectionKey, store);
   for (const base of baseItems) {
     const slugLower = String(base.slug).toLowerCase();
     const pathLower = normalizePath(base.page_path);
-    if (deletedSet.has(slugLower) || deletedSet.has(pathLower)) continue;
+    if (isSectionDeleted(slugLower, pathLower)) continue;
     itemMap.set(slugLower, {
       ...base,
       sectionKey,
@@ -576,23 +592,29 @@ async function getSectionItems(sectionKey, store, calculateItemSeoScore) {
   for (const v of pageByKey.values()) combinedPages.push(v);
 
   for (const p of combinedPages) {
-    const slugLower = slugify(p.slug || (p.path || "").replace(/^\//, ""));
+    const rawSlugLower = slugify(p.slug || (p.path || "").replace(/^\//, ""));
+    const slugLower =
+      sectionKey === "color"
+        ? `${rawSlugLower.replace(/-color(?:-tiles)?$/, "")}-color-tiles`
+        : rawSlugLower;
     const pathLower = normalizePath(p.path || `/${slugLower}`);
-    if (p.is_trashed || deletedSet.has(slugLower) || deletedSet.has(pathLower)) {
+    if (p.is_trashed || isSectionDeleted(slugLower, pathLower)) {
       itemMap.delete(slugLower);
       continue;
     }
 
     const extra = parseContentJsonSafe(p.content_json || p.contentJson);
     const prev = itemMap.get(slugLower) || {};
+    const cleanColorTitle =
+      sectionKey === "color" && !extra.name && prev.name ? prev.name : null;
     itemMap.set(slugLower, {
       ...prev,
       id: p.id || prev.id || `tax-${sectionKey}-${slugLower}`,
       sectionKey,
-      name: extra.name || prev.name || p.title || slugLower,
+      name: cleanColorTitle || extra.name || prev.name || p.title || slugLower,
       title: extra.title || p.title || prev.title || extra.name || slugLower,
-      slug: p.slug || slugLower,
-      page_path: p.path || prev.page_path || `/${slugLower}`,
+      slug: sectionKey === "color" ? slugLower : (p.slug || slugLower),
+      page_path: sectionKey === "color" ? `/${slugLower}` : (p.path || prev.page_path || `/${slugLower}`),
       eyebrow: extra.eyebrow || prev.eyebrow || sectionDef.eyebrow,
       page_description:
         extra.description !== undefined

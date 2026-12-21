@@ -780,22 +780,28 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
 
   // Resolve the gallery image list to display for a given (size, color) selection
   const computeDisplayGallery = useCallback(
-    (sizeVal: string, colorVal: string): { images: string[]; isComboActive: boolean } => {
+    (sizeVal: string, colorVal: string): { images: string[]; isComboActive: boolean; comboCount: number } => {
       if (!hasAnyCombinationPhotoMappings) {
-        return { images: productImages, isComboActive: false };
+        return { images: productImages, isComboActive: false, comboCount: 0 };
       }
 
       const comboImgs = findCombinationImages(sizeVal, colorVal);
       if (comboImgs.length > 0) {
-        return { images: comboImgs, isComboActive: true };
+        // Put combo photos first so hero shows the exact variant, but keep remaining productImages visible in thumbnails
+        const merged = [...comboImgs];
+        for (const img of productImages) {
+          if (!merged.some((x) => urlsMatch(x, img))) {
+            merged.push(img);
+          }
+        }
+        return { images: merged, isComboActive: true, comboCount: comboImgs.length };
       }
 
       // Check non-combination color/size images when the selected combination has no combo photos yet
       const fallbackVariantImgs: string[] = [];
       const pushFallback = (raw: string) => {
         const res = resolveProductImage(raw, product.categoryId, 0);
-        const key = normalizeImageUrlKey(res);
-        if (key && !allCombinationImageKeys.has(key) && !fallbackVariantImgs.some((x) => urlsMatch(x, res))) {
+        if (res && !fallbackVariantImgs.some((x) => urlsMatch(x, res))) {
           fallbackVariantImgs.push(res);
         }
       };
@@ -813,25 +819,20 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
         extractImageUrlList(entry).forEach(pushFallback);
       }
 
-      // Filter out photos mapped to other Size + Colour combinations so they don't mix in
-      const unmappedProductImgs = productImages.filter(
-        (img: string) => !allCombinationImageKeys.has(normalizeImageUrlKey(img))
-      );
-
       const combinedFallback = [...fallbackVariantImgs];
-      for (const img of unmappedProductImgs) {
+      for (const img of productImages) {
         if (!combinedFallback.some((x) => urlsMatch(x, img))) {
           combinedFallback.push(img);
         }
       }
 
       if (combinedFallback.length > 0) {
-        return { images: combinedFallback, isComboActive: false };
+        return { images: combinedFallback, isComboActive: false, comboCount: 0 };
       }
 
-      return { images: [resolveProductImage("", product.categoryId, 0)], isComboActive: false };
+      return { images: [resolveProductImage("", product.categoryId, 0)], isComboActive: false, comboCount: 0 };
     },
-    [hasAnyCombinationPhotoMappings, productImages, findCombinationImages, allCombinationImageKeys, product.categoryId, colorImages, sizeImages, urlsMatch]
+    [hasAnyCombinationPhotoMappings, productImages, findCombinationImages, product.categoryId, colorImages, sizeImages, urlsMatch]
   );
 
   const rawVideoPos = product?.videoPosition !== undefined ? product.videoPosition : product?.video_position;
@@ -1246,8 +1247,9 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     }
 
     setIsPlayingVideo(false);
-    // When browsing multiple photos of an active Size + Colour combination, stay on that combination
-    if (!isCombinationGalleryActive) {
+    // Keep current combo selected only while browsing that combo's own photos; if user clicks another photo, sync its variant
+    const isWithinActiveCombo = isCombinationGalleryActive && idx < activeDisplay.comboCount;
+    if (!isWithinActiveCombo) {
       const matched = findVariantForImage(item.url, selectedSize, selectedColor);
       if (matched.size) {
         setRawSelectedSize(matched.size);
@@ -1256,7 +1258,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
         setRawSelectedColor(matched.color);
       }
     }
-  }, [galleryItems, isCombinationGalleryActive, findVariantForImage, selectedSize, selectedColor]);
+  }, [galleryItems, isCombinationGalleryActive, activeDisplay.comboCount, findVariantForImage, selectedSize, selectedColor]);
 
   const handleThumbnailClick = (item: GalleryItem, idx: number) => {
     if (item.type === "image" && !variantOverrideImg && safeActiveItemIndex === idx && activeItem.type === "image") {
