@@ -61,6 +61,32 @@ async function getDeletedMapAsync(store: any): Promise<Record<string, string[]>>
   return merged;
 }
 
+async function findActiveColorRecord(targetColorSlug: string, store: any) {
+  const cleanTarget = targetColorSlug.toLowerCase().trim();
+  if (!cleanTarget) return null;
+  const dbColors = await queryMysqlSafe(
+    `SELECT id, name, slug, hex, is_active
+     FROM colors
+     WHERE (is_active IS NULL OR is_active = TRUE)
+       AND (LOWER(slug) = ? OR LOWER(REPLACE(name, ' ', '-')) = ?)
+     LIMIT 1`,
+    [cleanTarget, cleanTarget]
+  );
+  const storeColors: any[] = Array.isArray(store?.colors) ? store.colors : [];
+  const matchedStoreColor = storeColors.find((c) => {
+    if (!c || c.isActive === false) return false;
+    const cSlug = String(c.slug || c.name || "")
+      .toLowerCase()
+      .trim()
+      .replace(/[^\w\s-]/g, "")
+      .replace(/[\s_-]+/g, "-")
+      .replace(/-color-tiles$/, "")
+      .replace(/-color$/, "");
+    return cSlug === cleanTarget;
+  });
+  return (dbColors && dbColors[0]) || matchedStoreColor || null;
+}
+
 export async function resolveTaxonomyPageServerAsync(
   slugOrPath: string
 ): Promise<ResolvedTaxonomyPage> {
@@ -70,11 +96,14 @@ export async function resolveTaxonomyPageServerAsync(
   const deletedMap = await getDeletedMapAsync(store);
 
   const isColorRoute = normPath.startsWith("/color/");
+  const isColorLikeRoute =
+    isColorRoute || cleanSlug.endsWith("-color-tiles") || cleanSlug.endsWith("-color");
   const strippedColorSlug = isColorRoute
     ? normPath.slice("/color/".length)
     : cleanSlug.replace(/-color-tiles$/, "").replace(/-color$/, "");
 
   // Check if explicitly deleted in any taxonomy section
+  let markedDeleted = false;
   for (const [secKey, list] of Object.entries(deletedMap)) {
     const set = new Set((list || []).map((v) => String(v).toLowerCase().trim()));
     if (
@@ -90,6 +119,17 @@ export async function resolveTaxonomyPageServerAsync(
           set.has(`/${strippedColorSlug}-color-tiles`) ||
           set.has(`/${strippedColorSlug}-color`)))
     ) {
+      markedDeleted = true;
+      break;
+    }
+  }
+
+  if (markedDeleted) {
+    // If Admin actively restored/added this color in Colors Manager, do not let a stale deletion marker 404 it
+    const activeColorOverride = isColorLikeRoute
+      ? await findActiveColorRecord(strippedColorSlug, store)
+      : null;
+    if (!activeColorOverride) {
       return { status: "deleted" };
     }
   }
@@ -197,23 +237,9 @@ export async function resolveTaxonomyPageServerAsync(
   }
 
   // Fallback check: dynamic colors added via Admin Colors Manager (MySQL colors table + store.colors)
-  if (isColorRoute || cleanSlug.endsWith("-color-tiles") || cleanSlug.endsWith("-color")) {
+  if (isColorLikeRoute) {
     const targetColorSlug = strippedColorSlug.toLowerCase().trim();
-    const dbColors = await queryMysqlSafe(
-      `SELECT id, name, slug, hex, is_active
-       FROM colors
-       WHERE (is_active IS NULL OR is_active = TRUE)
-         AND (LOWER(slug) = ? OR LOWER(REPLACE(name, ' ', '-')) = ?)
-       LIMIT 1`,
-      [targetColorSlug, targetColorSlug]
-    );
-    const storeColors: any[] = Array.isArray(store.colors) ? store.colors : [];
-    const matchedStoreColor = storeColors.find((c) => {
-      if (!c || c.isActive === false) return false;
-      const cSlug = String(c.slug || c.name || "").toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/-color-tiles$/, "").replace(/-color$/, "");
-      return cSlug === targetColorSlug;
-    });
-    const matchedColor = (dbColors && dbColors[0]) || matchedStoreColor || null;
+    const matchedColor = await findActiveColorRecord(targetColorSlug, store);
     if (matchedColor && matchedColor.name) {
       const cName = String(matchedColor.name).trim();
       return {
