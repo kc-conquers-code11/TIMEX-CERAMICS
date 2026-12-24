@@ -797,7 +797,7 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
         return { images: merged, isComboActive: true, comboCount: comboImgs.length };
       }
 
-      // Check non-combination color/size images when the selected combination has no combo photos yet
+      // Check non-combination color/size images (or any-size combination photo for this color) when exact combo has no photos
       const fallbackVariantImgs: string[] = [];
       const pushFallback = (raw: string) => {
         const res = resolveProductImage(raw, product.categoryId, 0);
@@ -807,10 +807,21 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
       };
       if (colorVal) {
         const alias = normalizeColorAlias(colorVal);
+        const matchedTargetColor = matchAvailableColor(colorVal, availableColors);
         const entry =
           colorImages[colorVal] ??
           Object.entries(colorImages).find(([k]) => normalizeColorAlias(k) === alias)?.[1];
         extractImageUrlList(entry).forEach(pushFallback);
+
+        // Also check combinationMappings for this color across any size
+        for (const m of combinationMappings) {
+          if (!m || !m.color) continue;
+          const mAlias = normalizeColorAlias(String(m.color));
+          const mCanon = matchedTargetColor ? matchAvailableColor(String(m.color), availableColors) : null;
+          if (mAlias === alias || (matchedTargetColor && mCanon === matchedTargetColor)) {
+            extractCombinationMappingImages(m).forEach(pushFallback);
+          }
+        }
       }
       if (sizeVal) {
         const entry =
@@ -1057,6 +1068,23 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
         );
         if (substrMatch) return resolveProductImage(substrMatch, product.categoryId, 0);
       }
+
+      // Any-size combination mapping fallback for this color (e.g. ?color=Beige without ?size=)
+      const targetAliasAny = normalizeColorAlias(color);
+      const targetCanonAny = matchAvailableColor(color, availableColors);
+      const anySizeCombo = combinationMappings.find((m: any) => {
+        if (!m || !m.color) return false;
+        const mAlias = normalizeColorAlias(String(m.color));
+        const mCanon = targetCanonAny ? matchAvailableColor(String(m.color), availableColors) : null;
+        return (
+          (mAlias === targetAliasAny || (targetCanonAny && mCanon === targetCanonAny)) &&
+          extractCombinationMappingImages(m).length > 0
+        );
+      });
+      if (anySizeCombo) {
+        const anyImg = extractCombinationMappingImages(anySizeCombo)[0];
+        if (anyImg) return resolveProductImage(anyImg, product.categoryId, 0);
+      }
     }
 
     // 5. Size image fallback
@@ -1090,8 +1118,26 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     : null;
   const hasInitialUrlVariant = Boolean(initialMatchedSize || initialMatchedColor);
 
-  const initialComputedSize = initialMatchedSize || initialImageVariant.size || availableSizes[0] || "";
   const initialComputedColor = initialMatchedColor || initialImageVariant.color || availableColors[0] || "";
+  const fallbackSizeForUrlColor = (() => {
+    if (initialMatchedSize || !initialMatchedColor) return "";
+    const defaultSize = initialImageVariant.size || availableSizes[0] || "";
+    if (defaultSize && findCombinationImages(defaultSize, initialMatchedColor).length > 0) {
+      return defaultSize;
+    }
+    const targetAlias = normalizeColorAlias(initialMatchedColor);
+    const hit = combinationMappings.find(
+      (m: any) =>
+        m &&
+        m.size &&
+        m.color &&
+        (normalizeColorAlias(String(m.color)) === targetAlias ||
+          matchAvailableColor(String(m.color), availableColors) === initialMatchedColor) &&
+        extractCombinationMappingImages(m).length > 0
+    );
+    return hit ? (matchAvailableSize(String(hit.size), availableSizes) || String(hit.size)) : "";
+  })();
+  const initialComputedSize = initialMatchedSize || fallbackSizeForUrlColor || initialImageVariant.size || availableSizes[0] || "";
 
   const initialDisplay = hasInitialUrlVariant
     ? computeDisplayGallery(initialComputedSize, initialComputedColor)
