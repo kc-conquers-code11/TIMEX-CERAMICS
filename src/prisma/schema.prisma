@@ -127,6 +127,7 @@ model Product {
   isNewArrival   Boolean     @default(false)
   isActive       Boolean     @default(true)
   showTileOfSpainBadge Boolean @default(false)
+  showMadeInItalyBadge Boolean @default(false)
   
   // Relations
   categoryId     String

@@ -753,6 +753,7 @@ async function initSchemaAndSeed(dbPool) {
         is_new_arrival BOOLEAN NOT NULL DEFAULT TRUE,
         is_bestseller BOOLEAN NOT NULL DEFAULT FALSE,
         show_tile_of_spain_badge BOOLEAN NOT NULL DEFAULT FALSE,
+        show_made_in_italy_badge BOOLEAN NOT NULL DEFAULT FALSE,
         meta_title VARCHAR(255) NULL,
         meta_description TEXT NULL,
         keywords TEXT NULL,
@@ -1179,6 +1180,9 @@ async function initSchemaAndSeed(dbPool) {
       await dbPool.query("ALTER TABLE products ADD COLUMN show_tile_of_spain_badge BOOLEAN NOT NULL DEFAULT FALSE");
     } catch (_) {}
     try {
+      await dbPool.query("ALTER TABLE products ADD COLUMN show_made_in_italy_badge BOOLEAN NOT NULL DEFAULT FALSE");
+    } catch (_) {}
+    try {
       await dbPool.query("ALTER TABLE products ADD COLUMN space_images_json LONGTEXT NULL");
     } catch (_) {}
     try {
@@ -1316,8 +1320,8 @@ async function initSchemaAndSeed(dbPool) {
               finish, look, material, origin, color, application, pattern, water_absorption,
               images_json, space_images_json, secondary_categories_json, subcategories_json,
               available_colors_json, color_hexes_json,
-              is_active, is_new_arrival, is_bestseller, show_tile_of_spain_badge, meta_title, meta_description, keywords
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              is_active, is_new_arrival, is_bestseller, show_tile_of_spain_badge, show_made_in_italy_badge, meta_title, meta_description, keywords
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               p.id, p.sku || `TMX-SKU-${p.code || p.id}`, p.slug, p.name, p.code || p.slug, p.barcode || null,
               p.description || "", p.price || 0, p.b2bPrice || p.b2b_price || 0, p.inventory || 0,
@@ -1337,6 +1341,7 @@ async function initSchemaAndSeed(dbPool) {
               Boolean(p.isNewArrival || p.is_new_arrival),
               Boolean(p.isBestseller || p.is_bestseller),
               Boolean(p.showTileOfSpainBadge || p.show_tile_of_spain_badge || false),
+              Boolean(p.showMadeInItalyBadge || p.show_made_in_italy_badge || false),
               p.metaTitle || p.meta_title || `${p.name} | Timex Ceramic`,
               p.metaDescription || p.meta_description || "",
               p.keywords || ""

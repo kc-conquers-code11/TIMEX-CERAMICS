@@ -159,6 +159,10 @@ export function toTransferProductSnapshot(p: CatalogProductRecord | null | undef
     thumbnail: p.thumbnail,
     image: p.image,
     imageUrl: p.imageUrl,
+    showTileOfSpainBadge: p.showTileOfSpainBadge,
+    show_tile_of_spain_badge: p.show_tile_of_spain_badge,
+    showMadeInItalyBadge: p.showMadeInItalyBadge,
+    show_made_in_italy_badge: p.show_made_in_italy_badge,
   };
 }
 

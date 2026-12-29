@@ -154,6 +154,18 @@ export function ProductsManagerClient() {
       const data = await res.json();
 
       if (data.success && data.product) {
+        const sentItalyFlag =
+          productData.showMadeInItalyBadge !== undefined ||
+          productData.show_made_in_italy_badge !== undefined;
+        const returnedItalyFlag =
+          data.product.showMadeInItalyBadge !== undefined ||
+          data.product.show_made_in_italy_badge !== undefined;
+        if (sentItalyFlag && !returnedItalyFlag) {
+          throw new Error(
+            "The backend API server (port 5001) is still running an older build. Please restart 'npm run dev' (Ctrl+C, then npm run dev) so Made in Italy updates persist."
+          );
+        }
+
         showToast(isEdit ? "Product updated successfully!" : "New product added successfully!");
         setEditingProduct(data.product);
 
@@ -245,6 +257,7 @@ export function ProductsManagerClient() {
         Material: p.material || "Porcelain",
         NewArrival: p.isNewArrival || p.is_new_arrival ? "YES" : "NO",
         TileOfSpain: (p.showTileOfSpainBadge || p.show_tile_of_spain_badge) ? "YES" : "NO",
+        MadeInItaly: (p.showMadeInItalyBadge || p.show_made_in_italy_badge) ? "YES" : "NO",
         Status: p.isActive !== false && p.is_active !== false ? "Active" : "Inactive",
       }));
 
@@ -290,13 +303,15 @@ export function ProductsManagerClient() {
 
       const isNew = Boolean(p.isNewArrival || p.is_new_arrival);
       const isSpain = Boolean(p.showTileOfSpainBadge || p.show_tile_of_spain_badge);
+      const isItaly = Boolean(p.showMadeInItalyBadge || p.show_made_in_italy_badge);
 
       const matchesTag =
         tagFilter === "ALL" ||
         (tagFilter === "NEW" && isNew) ||
         (tagFilter === "NEW_ARRIVAL" && isNew) ||
         (tagFilter === "TILE_OF_SPAIN" && isSpain) ||
-        (tagFilter === "REGULAR" && !isNew && !isSpain);
+        (tagFilter === "MADE_IN_ITALY" && isItaly) ||
+        (tagFilter === "REGULAR" && !isNew && !isSpain && !isItaly);
 
       return matchesCategory && matchesSearch && matchesTag;
     });
@@ -478,7 +493,15 @@ export function ProductsManagerClient() {
           </button>
 
           <button
-            onClick={() => handleOpenTagsModal(tagFilter === "TILE_OF_SPAIN" ? "TILE_OF_SPAIN" : "NEW_ARRIVAL")}
+            onClick={() =>
+              handleOpenTagsModal(
+                tagFilter === "TILE_OF_SPAIN"
+                  ? "TILE_OF_SPAIN"
+                  : tagFilter === "MADE_IN_ITALY"
+                  ? "MADE_IN_ITALY"
+                  : "NEW_ARRIVAL"
+              )
+            }
             title="Manage Product Tags (Bulk Assignment & Removal)"
             className="flex items-center gap-2 px-3 py-2.5 bg-white/5 hover:bg-white/10 text-amber-300 rounded-xl transition-colors cursor-pointer border border-amber-500/20 text-xs font-semibold"
           >
@@ -546,13 +569,28 @@ export function ProductsManagerClient() {
             <option value="ALL">All Product Tags</option>
             <option value="NEW">✨ New Arrival</option>
             <option value="TILE_OF_SPAIN">🇪🇸 Tile of Spain</option>
+            <option value="MADE_IN_ITALY">🇮🇹 Made in Italy</option>
             <option value="REGULAR">Regular (No Tags)</option>
           </select>
 
           {tagFilter !== "ALL" && tagFilter !== "REGULAR" && (
             <button
-              onClick={() => handleOpenTagsModal(tagFilter === "TILE_OF_SPAIN" ? "TILE_OF_SPAIN" : "NEW_ARRIVAL")}
-              title={`Manage products in ${tagFilter === "TILE_OF_SPAIN" ? "Tile of Spain" : "New Arrival"}`}
+              onClick={() =>
+                handleOpenTagsModal(
+                  tagFilter === "TILE_OF_SPAIN"
+                    ? "TILE_OF_SPAIN"
+                    : tagFilter === "MADE_IN_ITALY"
+                    ? "MADE_IN_ITALY"
+                    : "NEW_ARRIVAL"
+                )
+              }
+              title={`Manage products in ${
+                tagFilter === "TILE_OF_SPAIN"
+                  ? "Tile of Spain"
+                  : tagFilter === "MADE_IN_ITALY"
+                  ? "Made in Italy"
+                  : "New Arrival"
+              }`}
               className="px-2.5 py-1.5 bg-[#c5a880]/15 hover:bg-[#c5a880]/25 text-[#c5a880] border border-[#c5a880]/30 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
             >
               <Tag className="w-3.5 h-3.5" />
@@ -715,7 +753,14 @@ export function ProductsManagerClient() {
                               SPAIN
                             </span>
                           )}
-                          {!Boolean(p.isNewArrival || p.is_new_arrival) && !Boolean(p.showTileOfSpainBadge || p.show_tile_of_spain_badge) && (
+                          {Boolean(p.showMadeInItalyBadge || p.show_made_in_italy_badge) && (
+                            <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap shadow-2xs">
+                              ITALY
+                            </span>
+                          )}
+                          {!Boolean(p.isNewArrival || p.is_new_arrival) &&
+                            !Boolean(p.showTileOfSpainBadge || p.show_tile_of_spain_badge) &&
+                            !Boolean(p.showMadeInItalyBadge || p.show_made_in_italy_badge) && (
                             <span className="text-[11px] text-gray-500 font-medium">—</span>
                           )}
                         </div>

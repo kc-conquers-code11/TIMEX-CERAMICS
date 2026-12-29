@@ -95,6 +95,8 @@ export interface Product {
   subcategories?: string[];
   showTileOfSpainBadge?: boolean;
   show_tile_of_spain_badge?: boolean;
+  showMadeInItalyBadge?: boolean;
+  show_made_in_italy_badge?: boolean;
 }
 
 /**

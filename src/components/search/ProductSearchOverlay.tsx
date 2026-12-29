@@ -17,7 +17,7 @@ import {
 import { matchProductSearch } from "@/services/product";
 import { resolveProductImage } from "@/utils/productImages";
 import { resolveProductCollection } from "@/utils/productCollection";
-import { TileOfSpainBadge } from "@/components/product/TileOfSpainBadge";
+import { ProductOriginBadges } from "@/components/product/ProductOriginBadges";
 
 interface ProductSearchOverlayProps {
   isOpen: boolean;
@@ -298,9 +298,6 @@ export function ProductSearchOverlay({ isOpen, onClose }: ProductSearchOverlayPr
                     const categoryName =
                       product.category || product.category_name || "Vitrified Tiles";
                     const isNew = Boolean(product.isNewArrival || product.is_new_arrival);
-                    const showSpain = Boolean(
-                      product.showTileOfSpainBadge || product.show_tile_of_spain_badge
-                    );
 
                     return (
                       <div
@@ -321,12 +318,12 @@ export function ProductSearchOverlay({ isOpen, onClose }: ProductSearchOverlayPr
                           {/* Subtle hover gradient */}
                           <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 
-                          {/* Spain Badge */}
-                          {showSpain && (
-                            <div className="absolute top-2.5 left-2.5 z-10">
-                              <TileOfSpainBadge size="sm" />
-                            </div>
-                          )}
+                          {/* Origin Badges (Tile of Spain / Made in Italy) */}
+                          <ProductOriginBadges
+                            product={product}
+                            size="sm"
+                            positionClassName="bottom-2.5 left-2.5"
+                          />
 
                           {/* New Arrival Badge */}
                           {isNew && (

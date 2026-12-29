@@ -7,7 +7,7 @@ import { Heart } from "lucide-react";
 import { useWishlist } from "@/store/useWishlist";
 import { resolveProductImage, getProductSpaceImage, getProductColorImage, isAmbienceImage } from "@/utils/productImages";
 import { resolveProductCollection } from "@/utils/productCollection";
-import { TileOfSpainBadge } from "./TileOfSpainBadge";
+import { ProductOriginBadges } from "./ProductOriginBadges";
 
 interface ProductCardProps {
   product: {
@@ -28,6 +28,8 @@ interface ProductCardProps {
     is_new_arrival?: boolean;
     showTileOfSpainBadge?: boolean;
     show_tile_of_spain_badge?: boolean;
+    showMadeInItalyBadge?: boolean;
+    show_made_in_italy_badge?: boolean;
     spaceImages?: Record<string, string>;
     space_images?: Record<string, string>;
     colorImages?: Record<string, string | string[]>;
@@ -96,10 +98,8 @@ export function ProductCard({ product, priority = false, space, color }: Product
           </div>
         )}
 
-        {/* Tile of Spain Badge Overlay */}
-        {Boolean(product.showTileOfSpainBadge || product.show_tile_of_spain_badge) && (
-          <TileOfSpainBadge size="md" />
-        )}
+        {/* Tile of Spain & Made in Italy Badges Overlay */}
+        <ProductOriginBadges product={product} size="md" />
       </Link>
 
       {/* Wishlist Button */}

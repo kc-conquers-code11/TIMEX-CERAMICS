@@ -20,6 +20,7 @@ import {
   ProductSpecItem,
 } from "@/utils/productSpecs";
 import { resolveProductCollection } from "@/utils/productCollection";
+import { ProductOriginBadges } from "@/components/product/ProductOriginBadges";
 import {
   CatalogueDraftItemRef,
   getCatalogProductKey,
@@ -2327,6 +2328,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                               crossOrigin="anonymous"
                               className="w-full h-full object-contain object-center"
                             />
+                            <ProductOriginBadges product={p} size="md" usePlainImg />
                           </div>
                         </div>
 

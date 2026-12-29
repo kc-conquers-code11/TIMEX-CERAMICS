@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS `products` (
   `is_new_arrival` BOOLEAN NOT NULL DEFAULT TRUE,
   `is_bestseller` BOOLEAN NOT NULL DEFAULT FALSE,
   `show_tile_of_spain_badge` BOOLEAN NOT NULL DEFAULT FALSE,
+  `show_made_in_italy_badge` BOOLEAN NOT NULL DEFAULT FALSE,
   `meta_title` VARCHAR(255) NULL,
   `meta_description` TEXT NULL,
   `keywords` TEXT NULL,
@@ -70,6 +71,7 @@ CREATE TABLE IF NOT EXISTS `products` (
 -- 2.1 Products Table: Missing Columns (Idempotent Additions)
 -- Execute individual ALTER TABLE statements with safety wrappers in DB migration scripts
 ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `is_trashed` BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `show_made_in_italy_badge` BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `available_sizes_json` LONGTEXT NULL;
 ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `color_images_json` LONGTEXT NULL;
 ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `size_images_json` LONGTEXT NULL;

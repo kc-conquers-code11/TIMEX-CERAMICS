@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/animations/Reveal";
 import { STANDARD_PRODUCT_CATEGORIES, CategoryItem } from "@/services/categories";
-import { TileOfSpainBadge } from "@/components/product/TileOfSpainBadge";
+import { ProductOriginBadges } from "@/components/product/ProductOriginBadges";
 import { CollectionHoverOverlay, CollectionSpecs, resolveCollectionSpecs } from "./CollectionHoverOverlay";
 
 interface ProductLike {
@@ -31,6 +31,8 @@ interface ProductLike {
   is_new_arrival?: boolean;
   showTileOfSpainBadge?: boolean;
   show_tile_of_spain_badge?: boolean;
+  showMadeInItalyBadge?: boolean;
+  show_made_in_italy_badge?: boolean;
 }
 
 /**
@@ -41,6 +43,9 @@ function resolveShowcaseFlags(prod?: ProductLike) {
     isNewArrival: Boolean(prod?.isNewArrival || prod?.is_new_arrival),
     showTileOfSpainBadge: Boolean(
       prod?.showTileOfSpainBadge || prod?.show_tile_of_spain_badge
+    ),
+    showMadeInItalyBadge: Boolean(
+      prod?.showMadeInItalyBadge || prod?.show_made_in_italy_badge
     ),
   };
 }
@@ -133,6 +138,7 @@ interface FeaturedCard {
   specs?: any;
   isNewArrival?: boolean;
   showTileOfSpainBadge?: boolean;
+  showMadeInItalyBadge?: boolean;
 }
 
 const DEFAULT_CATEGORY_TAGLINES: Record<string, string> = {
@@ -226,10 +232,8 @@ function FeaturedCollectionCard({
           </div>
         )}
 
-        {/* Tile of Spain Badge */}
-        {Boolean(card.showTileOfSpainBadge) && (
-          <TileOfSpainBadge size="md" />
-        )}
+        {/* Origin Badges (Tile of Spain / Made in Italy) */}
+        <ProductOriginBadges product={card} size="md" />
 
         {/* Dark Blurred Image Overlay on Hover */}
         <CollectionHoverOverlay

@@ -854,6 +854,8 @@ export function ProductEditorModal({
     is_new_arrival: true,
     showTileOfSpainBadge: false,
     show_tile_of_spain_badge: false,
+    showMadeInItalyBadge: false,
+    show_made_in_italy_badge: false,
     status: "Active",
     metaTitle: "",
     metaDescription: "",
@@ -1384,6 +1386,14 @@ export function ProductEditorModal({
           editingProduct.showTileOfSpainBadge ?? editingProduct.show_tile_of_spain_badge,
           false
         ),
+        showMadeInItalyBadge: toBoolean(
+          editingProduct.showMadeInItalyBadge ?? editingProduct.show_made_in_italy_badge,
+          false
+        ),
+        show_made_in_italy_badge: toBoolean(
+          editingProduct.showMadeInItalyBadge ?? editingProduct.show_made_in_italy_badge,
+          false
+        ),
         metaTitle: editingProduct.metaTitle || editingProduct.meta_title || "",
         metaDescription:
           editingProduct.metaDescription || editingProduct.meta_description || "",
@@ -1459,6 +1469,8 @@ export function ProductEditorModal({
         is_new_arrival: true,
         showTileOfSpainBadge: false,
         show_tile_of_spain_badge: false,
+        showMadeInItalyBadge: false,
+        show_made_in_italy_badge: false,
         metaTitle: "",
         metaDescription: "",
         keywords: "",
@@ -1806,6 +1818,14 @@ export function ProductEditorModal({
       ),
       show_tile_of_spain_badge: toBoolean(
         form.showTileOfSpainBadge ?? form.show_tile_of_spain_badge,
+        false
+      ),
+      showMadeInItalyBadge: toBoolean(
+        form.showMadeInItalyBadge ?? form.show_made_in_italy_badge,
+        false
+      ),
+      show_made_in_italy_badge: toBoolean(
+        form.showMadeInItalyBadge ?? form.show_made_in_italy_badge,
         false
       ),
     };
@@ -2752,8 +2772,14 @@ export function ProductEditorModal({
                           TILE OF SPAIN
                         </span>
                       )}
+                      {Boolean(form.showMadeInItalyBadge || form.show_made_in_italy_badge) && (
+                        <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-md bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 shadow-xs flex items-center gap-1">
+                          MADE IN ITALY
+                        </span>
+                      )}
                       {!Boolean(form.isNewArrival || form.is_new_arrival) &&
-                        !Boolean(form.showTileOfSpainBadge || form.show_tile_of_spain_badge) && (
+                        !Boolean(form.showTileOfSpainBadge || form.show_tile_of_spain_badge) &&
+                        !Boolean(form.showMadeInItalyBadge || form.show_made_in_italy_badge) && (
                           <span className="text-[10px] text-gray-400 italic bg-white/5 px-2.5 py-1 rounded-md border border-white/5">
                             No active tag (Regular Product)
                           </span>
@@ -2833,90 +2859,121 @@ export function ProductEditorModal({
                       </div>
                     </div>
 
-                    <div
-                      className={`p-4 rounded-xl border transition-all mt-3 ${
-                        form.showTileOfSpainBadge || form.show_tile_of_spain_badge
-                          ? "bg-red-950/20 border-red-500/40 text-white shadow-xs"
-                          : "bg-[#0c1220] border-white/10 text-gray-400"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`text-xs font-bold ${
-                                form.showTileOfSpainBadge || form.show_tile_of_spain_badge
-                                  ? "text-red-400"
-                                  : "text-gray-300"
-                              }`}
-                            >
-                              Show Tile of Spain Badge
-                            </span>
-                            {form.showTileOfSpainBadge || form.show_tile_of_spain_badge ? (
-                              <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-red-600 text-white">
-                                ENABLED
-                              </span>
-                            ) : (
-                              <span className="text-[9px] text-gray-500 font-medium">DISABLED</span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-gray-400 leading-snug">
-                            When enabled, displays the official Tile of Spain logo at the bottom-left corner of this product&apos;s images on cards and detail page.
-                          </p>
-                          {Boolean(
-                            form.showTileOfSpainBadge || form.show_tile_of_spain_badge
-                          ) && (
-                            <div className="pt-2 flex items-center gap-2">
-                              <span className="text-[10px] text-gray-400">Badge Preview:</span>
-                              <div className="p-1.5 bg-black/50 rounded-md border border-white/10 inline-flex items-center">
-                                <img
-                                  src="/images/tile-of-spain.png"
-                                  alt="Tile of Spain Preview"
-                                  className="w-16 h-auto aspect-[2/1] object-contain"
-                                />
+                    {[
+                      {
+                        camelKey: "showTileOfSpainBadge" as const,
+                        snakeKey: "show_tile_of_spain_badge" as const,
+                        title: "Show Tile of Spain Badge",
+                        description:
+                          "When enabled, displays the official Tile of Spain logo at the bottom-left corner of this product's images on cards and detail page.",
+                        imgSrc: "/images/tile-of-spain.png",
+                        imgAlt: "Tile of Spain Preview",
+                        activeCardClass: "bg-red-950/20 border-red-500/40 text-white shadow-xs",
+                        activeTitleClass: "text-red-400",
+                        activePillClass: "bg-red-600 text-white",
+                        enableBtnClass: "bg-red-600 text-white shadow-md font-extrabold",
+                      },
+                      {
+                        camelKey: "showMadeInItalyBadge" as const,
+                        snakeKey: "show_made_in_italy_badge" as const,
+                        title: "Made in Italy",
+                        description:
+                          "When enabled, displays the Made in Italy logo at the bottom-left corner of this product's images on cards and detail page.",
+                        imgSrc: "/images/made-in-italy.png",
+                        imgAlt: "Made in Italy Preview",
+                        activeCardClass: "bg-emerald-950/20 border-emerald-500/40 text-white shadow-xs",
+                        activeTitleClass: "text-emerald-400",
+                        activePillClass: "bg-emerald-600 text-white",
+                        enableBtnClass: "bg-emerald-600 text-white shadow-md font-extrabold",
+                      },
+                    ].map((badgeCfg) => {
+                      const isEnabled = Boolean(form[badgeCfg.camelKey] || form[badgeCfg.snakeKey]);
+                      return (
+                        <div
+                          key={badgeCfg.camelKey}
+                          className={`p-4 rounded-xl border transition-all mt-3 ${
+                            isEnabled
+                              ? badgeCfg.activeCardClass
+                              : "bg-[#0c1220] border-white/10 text-gray-400"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`text-xs font-bold ${
+                                    isEnabled ? badgeCfg.activeTitleClass : "text-gray-300"
+                                  }`}
+                                >
+                                  {badgeCfg.title}
+                                </span>
+                                {isEnabled ? (
+                                  <span
+                                    className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded ${badgeCfg.activePillClass}`}
+                                  >
+                                    ENABLED
+                                  </span>
+                                ) : (
+                                  <span className="text-[9px] text-gray-500 font-medium">DISABLED</span>
+                                )}
                               </div>
+                              <p className="text-[11px] text-gray-400 leading-snug">
+                                {badgeCfg.description}
+                              </p>
+                              {isEnabled && (
+                                <div className="pt-2 flex items-center gap-2">
+                                  <span className="text-[10px] text-gray-400">Badge Preview:</span>
+                                  <div className="p-1.5 bg-black/50 rounded-md border border-white/10 inline-flex items-center">
+                                    <img
+                                      src={badgeCfg.imgSrc}
+                                      alt={badgeCfg.imgAlt}
+                                      className="w-16 h-auto aspect-[2/1] object-contain"
+                                    />
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
 
-                        <div className="flex items-center gap-1 bg-black/50 p-1 rounded-xl border border-white/10 shrink-0 mt-0.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setForm((f: any) => ({
-                                ...f,
-                                showTileOfSpainBadge: true,
-                                show_tile_of_spain_badge: true,
-                              }))
-                            }
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
-                              form.showTileOfSpainBadge || form.show_tile_of_spain_badge
-                                ? "bg-red-600 text-white shadow-md font-extrabold"
-                                : "text-gray-400 hover:text-white"
-                            }`}
-                          >
-                            Enable
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setForm((f: any) => ({
-                                ...f,
-                                showTileOfSpainBadge: false,
-                                show_tile_of_spain_badge: false,
-                              }))
-                            }
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
-                              !(form.showTileOfSpainBadge || form.show_tile_of_spain_badge)
-                                ? "bg-white/15 text-gray-200 border border-white/20 font-extrabold"
-                                : "text-gray-400 hover:text-white"
-                            }`}
-                          >
-                            Disable
-                          </button>
+                            <div className="flex items-center gap-1 bg-black/50 p-1 rounded-xl border border-white/10 shrink-0 mt-0.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setForm((f: any) => ({
+                                    ...f,
+                                    [badgeCfg.camelKey]: true,
+                                    [badgeCfg.snakeKey]: true,
+                                  }))
+                                }
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                                  isEnabled
+                                    ? badgeCfg.enableBtnClass
+                                    : "text-gray-400 hover:text-white"
+                                }`}
+                              >
+                                Enable
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setForm((f: any) => ({
+                                    ...f,
+                                    [badgeCfg.camelKey]: false,
+                                    [badgeCfg.snakeKey]: false,
+                                  }))
+                                }
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                                  !isEnabled
+                                    ? "bg-white/15 text-gray-200 border border-white/20 font-extrabold"
+                                    : "text-gray-400 hover:text-white"
+                                }`}
+                              >
+                                Disable
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

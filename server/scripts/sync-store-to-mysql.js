@@ -330,7 +330,7 @@ async function runSync() {
           finish, look, material, origin, color, application, pattern, water_absorption,
           images_json, space_images_json, secondary_categories_json, subcategories_json,
           available_colors_json, color_hexes_json, is_active, is_new_arrival, is_bestseller,
-          show_tile_of_spain_badge, meta_title, meta_description, keywords,
+          show_tile_of_spain_badge, show_made_in_italy_badge, meta_title, meta_description, keywords,
           is_trashed, available_sizes_json, color_images_json, size_images_json, spaces_json,
           tiles_by_space, combination_images_json, combination_product_mappings_json,
           edge_type, weight, kg_per_box, pcs_per_box, packing_details, sft_per_box,
@@ -340,7 +340,7 @@ async function runSync() {
         ) VALUES (
           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW()
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW()
         )
         ON DUPLICATE KEY UPDATE
           name = VALUES(name),
@@ -374,6 +374,7 @@ async function runSync() {
           is_new_arrival = VALUES(is_new_arrival),
           is_bestseller = VALUES(is_bestseller),
           show_tile_of_spain_badge = VALUES(show_tile_of_spain_badge),
+          show_made_in_italy_badge = VALUES(show_made_in_italy_badge),
           meta_title = VALUES(meta_title),
           meta_description = VALUES(meta_description),
           keywords = VALUES(keywords),
@@ -423,6 +424,7 @@ async function runSync() {
           Boolean(p.isNewArrival || p.is_new_arrival),
           Boolean(p.isBestseller || p.is_bestseller),
           Boolean(p.showTileOfSpainBadge || p.show_tile_of_spain_badge),
+          Boolean(p.showMadeInItalyBadge || p.show_made_in_italy_badge),
           p.metaTitle || p.meta_title || `${p.name} | Timex Ceramic`,
           p.metaDescription || p.meta_description || "",
           p.keywords || "",

@@ -19,7 +19,55 @@ import {
 import { ProductItem } from "@/types/admin";
 import { resolveProductImage } from "@/utils/productImages";
 
-export type TagType = "NEW_ARRIVAL" | "TILE_OF_SPAIN";
+export type TagType = "NEW_ARRIVAL" | "TILE_OF_SPAIN" | "MADE_IN_ITALY";
+
+interface TagUiConfig {
+  label: string;
+  activeTabClass: string;
+  countBadgeClass: string;
+  counterBadgeClass: string;
+  cardSelectedClass: string;
+  checkboxSelectedClass: string;
+  pillSelectedClass: string;
+  footerLabelClass: string;
+  saveBtnClass: string;
+}
+
+const TAG_UI_CONFIG: Record<TagType, TagUiConfig> = {
+  NEW_ARRIVAL: {
+    label: "New Arrival",
+    activeTabClass: "bg-[#C95745] text-white shadow-md shadow-[#C95745]/20 font-extrabold",
+    countBadgeClass: "bg-[#C95745] text-white",
+    counterBadgeClass: "bg-[#C95745]/20 text-[#C95745] border border-[#C95745]/30",
+    cardSelectedClass: "bg-[#C95745]/15 border-[#C95745]/50 shadow-md shadow-[#C95745]/20",
+    checkboxSelectedClass: "bg-[#C95745] text-white",
+    pillSelectedClass: "bg-[#C95745] text-white font-extrabold",
+    footerLabelClass: "text-[#C95745]",
+    saveBtnClass: "bg-[#c5a880] hover:bg-[#d4b993] text-black shadow-[#c5a880]/20 font-extrabold",
+  },
+  TILE_OF_SPAIN: {
+    label: "Tile of Spain",
+    activeTabClass: "bg-red-600 text-white shadow-md shadow-red-600/25 font-extrabold",
+    countBadgeClass: "bg-red-600 text-white",
+    counterBadgeClass: "bg-red-600/20 text-red-400 border border-red-500/30",
+    cardSelectedClass: "bg-red-950/25 border-red-500/50 shadow-md shadow-red-950/30",
+    checkboxSelectedClass: "bg-red-600 text-white",
+    pillSelectedClass: "bg-red-600 text-white font-extrabold",
+    footerLabelClass: "text-red-400",
+    saveBtnClass: "bg-red-600 hover:bg-red-500 text-white shadow-red-600/30 font-extrabold",
+  },
+  MADE_IN_ITALY: {
+    label: "Made in Italy",
+    activeTabClass: "bg-emerald-600 text-white shadow-md shadow-emerald-600/25 font-extrabold",
+    countBadgeClass: "bg-emerald-600 text-white",
+    counterBadgeClass: "bg-emerald-600/20 text-emerald-400 border border-emerald-500/30",
+    cardSelectedClass: "bg-emerald-950/25 border-emerald-500/50 shadow-md shadow-emerald-950/30",
+    checkboxSelectedClass: "bg-emerald-600 text-white",
+    pillSelectedClass: "bg-emerald-600 text-white font-extrabold",
+    footerLabelClass: "text-emerald-400",
+    saveBtnClass: "bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/30 font-extrabold",
+  },
+};
 
 interface ProductTagsManagerModalProps {
   isOpen: boolean;
@@ -60,6 +108,9 @@ function isProductTagged(p: ProductItem, tag: TagType): boolean {
   }
   if (tag === "TILE_OF_SPAIN") {
     return Boolean(p.showTileOfSpainBadge || p.show_tile_of_spain_badge);
+  }
+  if (tag === "MADE_IN_ITALY") {
+    return Boolean(p.showMadeInItalyBadge || p.show_made_in_italy_badge);
   }
   return false;
 }
@@ -174,6 +225,7 @@ export function ProductTagsManagerModal({
   });
 
   const isDirty = addedCount > 0 || removedCount > 0;
+  const tagUi = TAG_UI_CONFIG[activeTag];
 
   // Save Changes Handler
   const handleSave = async () => {
@@ -198,7 +250,7 @@ export function ProductTagsManagerModal({
       setInitialIds(new Set(selectedIds));
       setSaveFeedback({
         type: "success",
-        text: `Successfully updated ${activeTag === "TILE_OF_SPAIN" ? "Tile of Spain" : "New Arrival"} tag for ${selectedIds.size} product(s)!`,
+        text: `Successfully updated ${tagUi.label} tag for ${selectedIds.size} product(s)!`,
       });
 
       // Dispatch global update event
@@ -285,7 +337,7 @@ export function ProductTagsManagerModal({
               onClick={() => setActiveTag("TILE_OF_SPAIN")}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
                 activeTag === "TILE_OF_SPAIN"
-                  ? "bg-red-600 text-white shadow-md shadow-red-600/25 font-extrabold"
+                  ? TAG_UI_CONFIG.TILE_OF_SPAIN.activeTabClass
                   : "bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 border border-white/10"
               }`}
             >
@@ -297,18 +349,43 @@ export function ProductTagsManagerModal({
                 {products.filter((p) => Boolean(p.showTileOfSpainBadge || p.show_tile_of_spain_badge)).length}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTag("MADE_IN_ITALY")}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                activeTag === "MADE_IN_ITALY"
+                  ? TAG_UI_CONFIG.MADE_IN_ITALY.activeTabClass
+                  : "bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 border border-white/10"
+              }`}
+            >
+              <span className="text-sm">🇮🇹</span>
+              <span>Made in Italy</span>
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                activeTag === "MADE_IN_ITALY" ? "bg-white/20 text-white" : "bg-black/30 text-gray-400"
+              }`}>
+                {products.filter((p) => Boolean(p.showMadeInItalyBadge || p.show_made_in_italy_badge)).length}
+              </span>
+            </button>
           </div>
 
           {/* Active Tag Description */}
           <div className="text-[11px] text-gray-400 flex items-center gap-2">
-            {activeTag === "NEW_ARRIVAL" ? (
+            {activeTag === "NEW_ARRIVAL" && (
               <span className="bg-[#C95745]/15 text-[#C95745] px-2.5 py-1 rounded-lg border border-[#C95745]/30">
                 Displays <strong>NEW</strong> badge on product cards and features in Homepage Latest Collections.
               </span>
-            ) : (
+            )}
+            {activeTag === "TILE_OF_SPAIN" && (
               <span className="bg-red-950/30 text-red-400 px-2.5 py-1 rounded-lg border border-red-500/30 flex items-center gap-2">
-                <img src="/images/tile-of-spain.png" alt="Badge" className="w-8 h-auto aspect-[2/1] object-contain inline-block" />
+                <img src="/images/tile-of-spain.png" alt="Tile of Spain Badge" className="w-8 h-auto aspect-[2/1] object-contain inline-block" />
                 <span>Displays the official logo at the bottom-left corner of product images.</span>
+              </span>
+            )}
+            {activeTag === "MADE_IN_ITALY" && (
+              <span className="bg-emerald-950/30 text-emerald-400 px-2.5 py-1 rounded-lg border border-emerald-500/30 flex items-center gap-2">
+                <img src="/images/made-in-italy.png" alt="Made in Italy Badge" className="w-8 h-auto aspect-[2/1] object-contain inline-block" />
+                <span>Displays the Made in Italy logo at the bottom-left corner of product images.</span>
               </span>
             )}
           </div>
@@ -369,9 +446,7 @@ export function ProductTagsManagerModal({
                 onClick={() => setStatusFilter("ASSIGNED")}
                 className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold text-center transition-all cursor-pointer ${
                   statusFilter === "ASSIGNED"
-                    ? activeTag === "TILE_OF_SPAIN"
-                      ? "bg-red-600 text-white"
-                      : "bg-[#C95745] text-white"
+                    ? tagUi.countBadgeClass
                     : "text-gray-400 hover:text-white"
                 }`}
               >
@@ -422,11 +497,7 @@ export function ProductTagsManagerModal({
             {/* Selection Counter & Diff Badge */}
             <div className="flex items-center gap-2">
               <span className="text-gray-400 text-[11px]">Selected for tag:</span>
-              <span className={`px-2.5 py-0.5 rounded-md text-xs font-bold uppercase shadow-2xs ${
-                activeTag === "TILE_OF_SPAIN"
-                  ? "bg-red-600/20 text-red-400 border border-red-500/30"
-                  : "bg-[#C95745]/20 text-[#C95745] border border-[#C95745]/30"
-              }`}>
+              <span className={`px-2.5 py-0.5 rounded-md text-xs font-bold uppercase shadow-2xs ${tagUi.counterBadgeClass}`}>
                 {selectedIds.size} Products
               </span>
 
@@ -479,9 +550,7 @@ export function ProductTagsManagerModal({
                     onClick={() => handleToggle(p.id)}
                     className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 select-none ${
                       isSelected
-                        ? activeTag === "TILE_OF_SPAIN"
-                          ? "bg-red-950/25 border-red-500/50 shadow-md shadow-red-950/30"
-                          : "bg-[#C95745]/15 border-[#C95745]/50 shadow-md shadow-[#C95745]/20"
+                        ? tagUi.cardSelectedClass
                         : "bg-[#111827]/70 border-white/5 hover:border-white/20 hover:bg-[#111827]"
                     }`}
                   >
@@ -491,9 +560,7 @@ export function ProductTagsManagerModal({
                       <div
                         className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-colors ${
                           isSelected
-                            ? activeTag === "TILE_OF_SPAIN"
-                              ? "bg-red-600 text-white"
-                              : "bg-[#C95745] text-white"
+                            ? tagUi.checkboxSelectedClass
                             : "border border-white/20 bg-black/40 text-transparent"
                         }`}
                       >
@@ -513,6 +580,15 @@ export function ProductTagsManagerModal({
                             <img
                               src="/images/tile-of-spain.png"
                               alt="Spain Badge"
+                              className="w-full h-full object-contain"
+                            />
+                          </div>
+                        )}
+                        {isSelected && activeTag === "MADE_IN_ITALY" && (
+                          <div className="absolute bottom-0.5 left-0.5 z-10 w-6 h-auto aspect-[2/1] pointer-events-none drop-shadow">
+                            <img
+                              src="/images/made-in-italy.png"
+                              alt="Made in Italy Badge"
                               className="w-full h-full object-contain"
                             />
                           </div>
@@ -547,9 +623,7 @@ export function ProductTagsManagerModal({
                       <span
                         className={`text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase tracking-wider ${
                           isSelected
-                            ? activeTag === "TILE_OF_SPAIN"
-                              ? "bg-red-600 text-white font-extrabold"
-                              : "bg-[#C95745] text-white font-extrabold"
+                            ? tagUi.pillSelectedClass
                             : "bg-white/5 text-gray-500 border border-white/5"
                         }`}
                       >
@@ -568,8 +642,8 @@ export function ProductTagsManagerModal({
           <div className="text-xs text-gray-300">
             <span>
               Tagging <strong>{selectedIds.size}</strong> of {products.length} products with{" "}
-              <strong className={activeTag === "TILE_OF_SPAIN" ? "text-red-400" : "text-[#C95745]"}>
-                {activeTag === "TILE_OF_SPAIN" ? "Tile of Spain" : "New Arrival"}
+              <strong className={tagUi.footerLabelClass}>
+                {tagUi.label}
               </strong>.
             </span>
             {isDirty && (
@@ -595,9 +669,7 @@ export function ProductTagsManagerModal({
               disabled={saving || !isDirty}
               className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 shadow-lg cursor-pointer ${
                 isDirty
-                  ? activeTag === "TILE_OF_SPAIN"
-                    ? "bg-red-600 hover:bg-red-500 text-white shadow-red-600/30 font-extrabold"
-                    : "bg-[#c5a880] hover:bg-[#d4b993] text-black shadow-[#c5a880]/20 font-extrabold"
+                  ? tagUi.saveBtnClass
                   : "bg-white/10 text-gray-500 cursor-not-allowed border border-white/5"
               }`}
             >
