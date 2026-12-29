@@ -668,6 +668,33 @@ async function loadStoreWithMysqlOverlay() {
         }
       }
     } catch (_) {}
+
+    // 5. Overlay live MySQL seo_redirects table
+    try {
+      const [redirRows] = await pool.query(
+        "SELECT id, source_url, destination_url, redirect_type, is_active, hit_count, created_at, updated_at FROM seo_redirects ORDER BY updated_at DESC, created_at DESC"
+      );
+      if (Array.isArray(redirRows)) {
+        const [initRows] = await pool.query(
+          "SELECT setting_value FROM site_settings WHERE setting_key = 'seo_redirects_initialized' LIMIT 1"
+        );
+        const isInitialized = Array.isArray(initRows) && initRows.length > 0;
+        if (redirRows.length > 0 || isInitialized) {
+          store.seo_redirects = redirRows.map((r) => ({
+            id: r.id,
+            source_url: r.source_url,
+            destination_url: r.destination_url,
+            redirect_type: parseInt(r.redirect_type, 10) === 302 ? 302 : 301,
+            is_active: Boolean(Number(r.is_active) !== 0 && r.is_active !== false),
+            hit_count: Number(r.hit_count) || 0,
+            created_at: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
+            updated_at: r.updated_at ? new Date(r.updated_at).toISOString() : new Date().toISOString(),
+          }));
+        }
+      }
+    } catch (e) {
+      console.warn("MySQL seo_redirects overlay warning:", e.message);
+    }
   } catch (err) {
     console.warn("loadStoreWithMysqlOverlay error:", err.message);
   }
@@ -1159,74 +1186,527 @@ router.post("/settings", (req, res) => {
   }
 });
 
-// GET /api/v1/seo/redirects
-router.get("/redirects", (req, res) => {
+const REDIRECT_KNOWN_HOSTS = new Set([
+  "timexceramic.com",
+  "www.timexceramic.com",
+  "localhost",
+  "127.0.0.1",
+]);
+
+const RESERVED_REDIRECT_PREFIXES = ["/admin", "/api", "/v1", "/_next", "/_vercel", "/__nextjs"];
+const RESERVED_EXACT_PATHS = new Set([
+  "/",
+  "/sitemap.xml",
+  "/robots.txt",
+  "/favicon.ico",
+  "/icon.png",
+  "/apple-icon.png",
+  "/llms.txt",
+  "/manifest.webmanifest",
+]);
+
+function normalizeAndValidateSourceUrl(rawInput) {
+  if (typeof rawInput !== "string" || !rawInput.trim()) {
+    return { error: "Source URL is required." };
+  }
+  const raw = rawInput.trim();
+  if (/[\s\r\n\t]/.test(raw)) {
+    return { error: "Source URL cannot contain spaces or whitespace." };
+  }
+  if (/^(javascript|data|vbscript|mailto|tel|ftp):/i.test(raw)) {
+    return { error: "Source URL uses an unsupported or unsafe protocol." };
+  }
+
+  let pathWithQuery = raw;
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      const hostname = parsed.hostname.toLowerCase();
+      if (!REDIRECT_KNOWN_HOSTS.has(hostname)) {
+        return { error: "Source URL must belong to this website (e.g. /old-page), not an external domain." };
+      }
+      pathWithQuery = `${parsed.pathname}${parsed.search}`;
+    } catch {
+      return { error: "Source URL is not a valid URL format." };
+    }
+  } else if (raw.startsWith("//")) {
+    return { error: "Source URL must be a valid relative path starting with '/'." };
+  }
+
+  // Strip fragment hash since browsers never send fragments to the server
+  const hashIdx = pathWithQuery.indexOf("#");
+  if (hashIdx >= 0) {
+    pathWithQuery = pathWithQuery.slice(0, hashIdx);
+  }
+
+  const qIdx = pathWithQuery.indexOf("?");
+  let pathnamePart = qIdx >= 0 ? pathWithQuery.slice(0, qIdx) : pathWithQuery;
+  const queryPart = qIdx >= 0 ? pathWithQuery.slice(qIdx) : "";
+
+  if (!pathnamePart.startsWith("/")) {
+    pathnamePart = `/${pathnamePart}`;
+  }
+  pathnamePart = pathnamePart.replace(/\/{2,}/g, "/");
+  if (pathnamePart.length > 1) {
+    pathnamePart = pathnamePart.replace(/\/+$/, "");
+  }
+  pathnamePart = pathnamePart.toLowerCase();
+
+  if (RESERVED_EXACT_PATHS.has(pathnamePart)) {
+    return {
+      error: pathnamePart === "/"
+        ? "Homepage '/' cannot be used as a Source URL."
+        : `Protected system route "${pathnamePart}" cannot be redirected.`,
+    };
+  }
+
+  for (const prefix of RESERVED_REDIRECT_PREFIXES) {
+    if (pathnamePart === prefix || pathnamePart.startsWith(`${prefix}/`)) {
+      return { error: `Protected route "${pathnamePart}" (Admin, API, or internal asset) cannot be redirected.` };
+    }
+  }
+
   try {
-    const store = loadFallbackStore();
-    return res.json({ success: true, redirects: store.seo_redirects || [] });
+    new URL(`${pathnamePart}${queryPart}`, "https://www.timexceramic.com");
+  } catch {
+    return { error: "Source URL contains invalid URL characters." };
+  }
+
+  const normalized = `${pathnamePart}${queryPart}`;
+  if (normalized.length > 255) {
+    return { error: "Source URL must be 255 characters or fewer." };
+  }
+
+  return { normalized, pathOnly: pathnamePart, hasQuery: Boolean(queryPart) };
+}
+
+function normalizeAndValidateDestinationUrl(rawInput) {
+  if (typeof rawInput !== "string" || !rawInput.trim()) {
+    return { error: "Destination URL is required." };
+  }
+  const raw = rawInput.trim();
+  if (/[\s\r\n\t]/.test(raw)) {
+    return { error: "Destination URL cannot contain spaces or whitespace." };
+  }
+  if (/^(javascript|data|vbscript|mailto|tel|ftp):/i.test(raw)) {
+    return { error: "Destination URL uses an unsupported or unsafe protocol." };
+  }
+
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      if (!parsed.hostname || !parsed.hostname.includes(".") && parsed.hostname !== "localhost") {
+        return { error: "Destination external URL must include a valid domain name." };
+      }
+      if (raw.length > 255) {
+        return { error: "Destination URL must be 255 characters or fewer." };
+      }
+      return { normalized: raw };
+    } catch {
+      return { error: "Destination URL is not a valid HTTP/HTTPS URL." };
+    }
+  }
+
+  if (raw.startsWith("//") || /^[a-z0-9+.-]+:/i.test(raw)) {
+    return { error: "Destination URL must start with '/' (internal path) or 'https://' / 'http://'." };
+  }
+
+  const hashIdx = raw.indexOf("#");
+  const withoutHash = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
+  const hashPart = hashIdx >= 0 ? raw.slice(hashIdx) : "";
+  const qIdx = withoutHash.indexOf("?");
+  let pathnamePart = qIdx >= 0 ? withoutHash.slice(0, qIdx) : withoutHash;
+  const queryPart = qIdx >= 0 ? withoutHash.slice(qIdx) : "";
+
+  if (!pathnamePart.startsWith("/")) {
+    pathnamePart = `/${pathnamePart}`;
+  }
+  pathnamePart = pathnamePart.replace(/\/{2,}/g, "/");
+  if (pathnamePart.length > 1) {
+    pathnamePart = pathnamePart.replace(/\/+$/, "");
+  }
+
+  const normalized = `${pathnamePart}${queryPart}${hashPart}`;
+  try {
+    new URL(normalized, "https://www.timexceramic.com");
+  } catch {
+    return { error: "Destination URL contains invalid URL characters." };
+  }
+
+  if (normalized.length > 255) {
+    return { error: "Destination URL must be 255 characters or fewer." };
+  }
+
+  return { normalized };
+}
+
+function getComparableRouteKey(rawUrl) {
+  const val = String(rawUrl || "").trim();
+  if (!val) return { isExternal: false, path: "/", full: "/" };
+
+  if (/^https?:\/\//i.test(val)) {
+    try {
+      const parsed = new URL(val);
+      const host = parsed.hostname.toLowerCase();
+      if (!REDIRECT_KNOWN_HOSTS.has(host)) {
+        return { isExternal: true, path: val.toLowerCase(), full: val.toLowerCase() };
+      }
+      let p = parsed.pathname.replace(/\/{2,}/g, "/");
+      if (p.length > 1) p = p.replace(/\/+$/, "");
+      p = p.toLowerCase();
+      return { isExternal: false, path: p, full: `${p}${parsed.search}`.toLowerCase() };
+    } catch {
+      return { isExternal: true, path: val.toLowerCase(), full: val.toLowerCase() };
+    }
+  }
+
+  const noHash = val.split("#")[0];
+  const qIdx = noHash.indexOf("?");
+  let p = qIdx >= 0 ? noHash.slice(0, qIdx) : noHash;
+  const q = qIdx >= 0 ? noHash.slice(qIdx) : "";
+  if (!p.startsWith("/")) p = `/${p}`;
+  p = p.replace(/\/{2,}/g, "/");
+  if (p.length > 1) p = p.replace(/\/+$/, "");
+  p = p.toLowerCase();
+  return { isExternal: false, path: p, full: `${p}${q}`.toLowerCase() };
+}
+
+function detectRedirectLoop(sourceComparable, destComparable, allRules, excludeId) {
+  if (destComparable.isExternal) return null;
+
+  if (
+    destComparable.full === sourceComparable.full ||
+    (destComparable.path === sourceComparable.path && !sourceComparable.full.includes("?") && !destComparable.full.includes("?")) ||
+    (destComparable.path === sourceComparable.path && destComparable.full === destComparable.path)
+  ) {
+    return {
+      isSelf: true,
+      chain: [sourceComparable.full, destComparable.full],
+    };
+  }
+
+  // Build adjacency graph from existing redirects (plus static legacy routes if not overridden)
+  const graph = new Map();
+  const staticPairs = [
+    ["/blogs", "/blog"],
+    ["/products", "/world-of-tiles"],
+    ["/applications", "/inspiration"],
+    ["/compare", "/world-of-tiles"],
+    ["/living-room-tiles", "/living-dining-room-tiles"],
+    ["/dining-room-tiles", "/living-dining-room-tiles"],
+    ["/cafe-tiles", "/cafe-restaurant-tiles"],
+    ["/restaurant-tiles", "/cafe-restaurant-tiles"],
+    ["/commercial-tiles", "/commercial-office-tiles"],
+    ["/office-tiles", "/commercial-office-tiles"],
+    ["/elevation-tiles", "/elevation-exterior-tiles"],
+    ["/featured-wall-tiles", "/elevation-exterior-tiles"],
+    ["/hotel-tiles", "/hotel-hospitality-tiles"],
+    ["/outdoor-tiles", "/outdoor-landscape-tiles"],
+    ["/parking-tiles", "/outdoor-landscape-tiles"],
+  ];
+  for (const [s, d] of staticPairs) {
+    graph.set(s, getComparableRouteKey(d));
+  }
+
+  for (const r of Array.isArray(allRules) ? allRules : []) {
+    if (!r || (excludeId && r.id === excludeId)) continue;
+    const srcKey = getComparableRouteKey(r.source_url);
+    const dstKey = getComparableRouteKey(r.destination_url);
+    graph.set(srcKey.full, dstKey);
+    if (!srcKey.full.includes("?") && !graph.has(srcKey.path)) {
+      graph.set(srcKey.path, dstKey);
+    }
+  }
+
+  const visited = new Set([sourceComparable.full]);
+  const chain = [sourceComparable.full, destComparable.full];
+  let curr = destComparable;
+
+  for (let hop = 0; hop < 20; hop++) {
+    if (curr.isExternal) break;
+    if (
+      visited.has(curr.full) ||
+      (curr.path === sourceComparable.path && !sourceComparable.full.includes("?"))
+    ) {
+      return { isSelf: false, chain };
+    }
+    visited.add(curr.full);
+    const next = graph.get(curr.full) || graph.get(curr.path);
+    if (!next) break;
+    chain.push(next.full);
+    curr = next;
+  }
+
+  return null;
+}
+
+async function persistRedirectRecordToMysql(record, oldId = null) {
+  if (!isMysqlConnected()) return;
+  try {
+    const pool = getPool();
+    await pool.query(
+      `INSERT IGNORE INTO site_settings (id, setting_key, setting_value)
+       VALUES ('setting-seo-redirects-init', 'seo_redirects_initialized', '1')`
+    );
+    await pool.query(
+      `INSERT INTO seo_redirects (id, source_url, destination_url, redirect_type, is_active, hit_count, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         source_url = VALUES(source_url),
+         destination_url = VALUES(destination_url),
+         redirect_type = VALUES(redirect_type),
+         is_active = VALUES(is_active),
+         hit_count = VALUES(hit_count),
+         updated_at = VALUES(updated_at)`,
+      [
+        oldId || record.id,
+        record.source_url,
+        record.destination_url,
+        record.redirect_type,
+        Boolean(record.is_active),
+        Number(record.hit_count) || 0,
+        record.created_at ? new Date(record.created_at) : new Date(),
+        record.updated_at ? new Date(record.updated_at) : new Date(),
+      ]
+    );
+  } catch (dbErr) {
+    console.warn("MySQL seo_redirects upsert warning:", dbErr.message);
+  }
+}
+
+async function upsertRedirectRule({ existingId, source_url, destination_url, redirect_type, is_active, isPartial = false }) {
+  const store = await loadStoreWithMysqlOverlay();
+  if (!Array.isArray(store.seo_redirects)) {
+    store.seo_redirects = [];
+  }
+
+  const editingIdx = existingId
+    ? store.seo_redirects.findIndex((r) => r.id === existingId)
+    : -1;
+
+  if (isPartial && editingIdx < 0) {
+    return { statusCode: 404, error: "Redirect rule not found." };
+  }
+
+  const existingRecord = editingIdx >= 0 ? store.seo_redirects[editingIdx] : null;
+  const rawSource = source_url !== undefined ? source_url : existingRecord?.source_url;
+  const rawDest = destination_url !== undefined ? destination_url : existingRecord?.destination_url;
+  const rawType = redirect_type !== undefined ? redirect_type : (existingRecord?.redirect_type || 301);
+  const nextActive = is_active !== undefined ? Boolean(is_active) : (existingRecord ? Boolean(existingRecord.is_active) : true);
+
+  const srcResult = normalizeAndValidateSourceUrl(rawSource);
+  if (srcResult.error) {
+    return { statusCode: 400, error: srcResult.error };
+  }
+
+  const dstResult = normalizeAndValidateDestinationUrl(rawDest);
+  if (dstResult.error) {
+    return { statusCode: 400, error: dstResult.error };
+  }
+
+  const parsedType = parseInt(rawType, 10);
+  if (parsedType !== 301 && parsedType !== 302) {
+    return { statusCode: 400, error: "Redirect type must be 301 (Permanent) or 302 (Temporary)." };
+  }
+
+  const cleanSource = srcResult.normalized;
+  const cleanDest = dstResult.normalized;
+  const srcComp = getComparableRouteKey(cleanSource);
+  const dstComp = getComparableRouteKey(cleanDest);
+
+  // Prevent duplicate source URLs (on create OR if editing collides with another record)
+  const duplicate = store.seo_redirects.find((r) => {
+    if (existingId && r.id === existingId) return false;
+    return getComparableRouteKey(r.source_url).full === srcComp.full;
+  });
+  if (duplicate) {
+    return {
+      statusCode: 409,
+      error: `Duplicate Source URL: a redirect rule for "${cleanSource}" already exists. Please edit the existing rule instead.`,
+    };
+  }
+
+  // Prevent self-redirects and direct/transitive redirect loops
+  const loopInfo = detectRedirectLoop(srcComp, dstComp, store.seo_redirects, existingId);
+  if (loopInfo) {
+    if (loopInfo.isSelf) {
+      return {
+        statusCode: 400,
+        error: `Self-redirect rejected: Source URL "${cleanSource}" and Destination URL "${cleanDest}" point to the same path.`,
+      };
+    }
+    return {
+      statusCode: 400,
+      error: `Redirect loop detected (${loopInfo.chain.join(" -> ")}). Remove or change the conflicting rule.`,
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const newRecord = {
+    id: existingRecord?.id || existingId || `redir-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+    source_url: cleanSource,
+    destination_url: cleanDest,
+    redirect_type: parsedType,
+    is_active: nextActive,
+    hit_count: existingRecord ? Number(existingRecord.hit_count) || 0 : 0,
+    created_at: existingRecord?.created_at || nowIso,
+    updated_at: nowIso,
+  };
+
+  if (editingIdx >= 0) {
+    store.seo_redirects[editingIdx] = newRecord;
+  } else {
+    store.seo_redirects.unshift(newRecord);
+  }
+
+  // Resolve matching unresolved 404 logs automatically when an active redirect is saved
+  if (newRecord.is_active && Array.isArray(store.seo_404_logs)) {
+    for (const logEntry of store.seo_404_logs) {
+      if (logEntry && logEntry.url && getComparableRouteKey(logEntry.url).full === srcComp.full) {
+        logEntry.resolved_to = newRecord.destination_url;
+      }
+    }
+  }
+
+  await persistRedirectRecordToMysql(newRecord, existingRecord?.id || null);
+  saveFallbackStore(store);
+
+  return { statusCode: editingIdx >= 0 ? 200 : 201, redirect: newRecord };
+}
+
+// GET /api/v1/seo/redirects
+router.get("/redirects", async (req, res) => {
+  try {
+    const store = await loadStoreWithMysqlOverlay();
+    const list = Array.isArray(store.seo_redirects) ? store.seo_redirects : [];
+    const normalizedList = list.map((r) => ({
+      ...r,
+      redirect_type: parseInt(r.redirect_type, 10) === 302 ? 302 : 301,
+      is_active: r.is_active !== undefined ? Boolean(r.is_active) : true,
+      hit_count: Number(r.hit_count) || 0,
+    }));
+    return res.json({ success: true, redirects: normalizedList });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
 });
 
-// POST /api/v1/seo/redirects (With redirect loop prevention)
-router.post("/redirects", (req, res) => {
-  const { id, source_url, destination_url, redirect_type, is_active } = req.body;
-  if (!source_url || !destination_url) {
-    return res.status(400).json({ success: false, error: "source_url and destination_url are required." });
-  }
-
-  const cleanSource = source_url.trim().toLowerCase();
-  const cleanDest = destination_url.trim().toLowerCase();
-
-  if (cleanSource === cleanDest) {
-    return res.status(400).json({ success: false, error: "Source and destination cannot be identical (Direct loop)." });
-  }
-
+// POST /api/v1/seo/redirects (Create new redirect or update when id is passed)
+router.post("/redirects", async (req, res) => {
+  const { id, source_url, destination_url, redirect_type, is_active } = req.body || {};
   try {
-    const store = loadFallbackStore();
+    const result = await upsertRedirectRule({
+      existingId: id ? String(id).trim() : null,
+      source_url,
+      destination_url,
+      redirect_type,
+      is_active,
+      isPartial: false,
+    });
+    if (result.error) {
+      return res.status(result.statusCode || 400).json({ success: false, error: result.error });
+    }
+    return res.json({ success: true, redirect: result.redirect });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// PUT /api/v1/seo/redirects/:id (Update an existing redirect rule)
+router.put("/redirects/:id", async (req, res) => {
+  const { id } = req.params;
+  const { source_url, destination_url, redirect_type, is_active } = req.body || {};
+  try {
+    const result = await upsertRedirectRule({
+      existingId: id,
+      source_url,
+      destination_url,
+      redirect_type,
+      is_active,
+      isPartial: true,
+    });
+    if (result.error) {
+      return res.status(result.statusCode || 400).json({ success: false, error: result.error });
+    }
+    return res.json({ success: true, redirect: result.redirect });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// PATCH /api/v1/seo/redirects/:id (Partial update e.g. activate/deactivate toggle)
+router.patch("/redirects/:id", async (req, res) => {
+  const { id } = req.params;
+  const { source_url, destination_url, redirect_type, is_active } = req.body || {};
+  try {
+    const result = await upsertRedirectRule({
+      existingId: id,
+      source_url,
+      destination_url,
+      redirect_type,
+      is_active,
+      isPartial: true,
+    });
+    if (result.error) {
+      return res.status(result.statusCode || 400).json({ success: false, error: result.error });
+    }
+    return res.json({ success: true, redirect: result.redirect });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/v1/seo/redirects/:id/hit (Increment redirect execution counter)
+router.post("/redirects/:id/hit", async (req, res) => {
+  const { id } = req.params;
+  try {
+    const store = await loadStoreWithMysqlOverlay();
     if (!Array.isArray(store.seo_redirects)) {
-      store.seo_redirects = [];
+      return res.json({ success: true });
     }
-
-    // Check transitive loop (e.g. A -> B and B -> A)
-    const reverse = store.seo_redirects.find(r => r.source_url.toLowerCase() === cleanDest && r.destination_url.toLowerCase() === cleanSource && r.id !== id);
-    if (reverse) {
-      return res.status(400).json({ success: false, error: `Redirect loop detected: "${cleanDest}" already redirects back to "${cleanSource}".` });
+    const idx = store.seo_redirects.findIndex((r) => r.id === id);
+    if (idx >= 0) {
+      store.seo_redirects[idx].hit_count = (Number(store.seo_redirects[idx].hit_count) || 0) + 1;
+      saveFallbackStore(store);
     }
-
-    const existingIdx = store.seo_redirects.findIndex(r => r.id === id || r.source_url.toLowerCase() === cleanSource);
-    const newRecord = {
-      id: id || (existingIdx >= 0 ? store.seo_redirects[existingIdx].id : `redir-${Date.now()}`),
-      source_url: cleanSource,
-      destination_url: cleanDest,
-      redirect_type: parseInt(redirect_type || 301, 10),
-      is_active: is_active !== undefined ? Boolean(is_active) : true,
-      hit_count: existingIdx >= 0 ? store.seo_redirects[existingIdx].hit_count : 0,
-      created_at: existingIdx >= 0 ? store.seo_redirects[existingIdx].created_at : new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-
-    if (existingIdx >= 0) {
-      store.seo_redirects[existingIdx] = newRecord;
-    } else {
-      store.seo_redirects.unshift(newRecord);
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        await pool.query("UPDATE seo_redirects SET hit_count = hit_count + 1 WHERE id = ?", [id]);
+      } catch (_) {}
     }
-
-    saveFallbackStore(store);
-    return res.json({ success: true, redirect: newRecord });
+    return res.json({ success: true });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
 });
 
 // DELETE /api/v1/seo/redirects/:id
-router.delete("/redirects/:id", (req, res) => {
+router.delete("/redirects/:id", async (req, res) => {
   const { id } = req.params;
   try {
-    const store = loadFallbackStore();
-    store.seo_redirects = (store.seo_redirects || []).filter(r => r.id !== id);
+    const store = await loadStoreWithMysqlOverlay();
+    const prevLen = (store.seo_redirects || []).length;
+    store.seo_redirects = (store.seo_redirects || []).filter((r) => r.id !== id);
+    const deletedFromStore = store.seo_redirects.length < prevLen;
+
+    if (isMysqlConnected()) {
+      try {
+        const pool = getPool();
+        await pool.query(
+          `INSERT IGNORE INTO site_settings (id, setting_key, setting_value)
+           VALUES ('setting-seo-redirects-init', 'seo_redirects_initialized', '1')`
+        );
+        await pool.query("DELETE FROM seo_redirects WHERE id = ?", [id]);
+      } catch (dbErr) {
+        console.warn("MySQL seo_redirects delete warning:", dbErr.message);
+      }
+    }
+
     saveFallbackStore(store);
+    if (!deletedFromStore && !isMysqlConnected()) {
+      return res.status(404).json({ success: false, error: "Redirect rule not found." });
+    }
     return res.json({ success: true, message: "Redirect deleted successfully." });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
@@ -1243,9 +1723,9 @@ router.get("/404-logs", (req, res) => {
   }
 });
 
-// POST /api/v1/seo/404-log (Log incoming 404 request)
-router.post("/404-log", (req, res) => {
-  const { url, referrer, user_agent } = req.body;
+// POST /api/v1/seo/404-log & /404-logs (Log incoming 404 request)
+function handleRecord404Log(req, res) {
+  const { url, referrer, user_agent } = req.body || {};
   if (!url) return res.status(400).json({ success: false, error: "URL is required." });
 
   try {
@@ -1254,8 +1734,8 @@ router.post("/404-log", (req, res) => {
       store.seo_404_logs = [];
     }
 
-    const normUrl = url.trim().toLowerCase();
-    const existing = store.seo_404_logs.find(l => l.url.toLowerCase() === normUrl);
+    const normUrl = String(url).trim().toLowerCase();
+    const existing = store.seo_404_logs.find(l => l.url && l.url.toLowerCase() === normUrl);
     if (existing) {
       existing.hit_count = (existing.hit_count || 1) + 1;
       existing.last_detected = new Date().toISOString();
@@ -1278,7 +1758,10 @@ router.post("/404-log", (req, res) => {
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
-});
+}
+
+router.post("/404-log", handleRecord404Log);
+router.post("/404-logs", handleRecord404Log);
 
 // DELETE /api/v1/seo/404-logs/:id
 router.delete("/404-logs/:id", (req, res) => {
@@ -1385,9 +1868,9 @@ router.put("/images/alt", (req, res) => {
 });
 
 // GET /api/v1/seo/audit (Run deep real-time site audit)
-router.get("/audit", (req, res) => {
+router.get("/audit", async (req, res) => {
   try {
-    const store = loadFallbackStore();
+    const store = await loadStoreWithMysqlOverlay();
     const catalog = getFullSeoCatalog(store);
     const redirects = store.seo_redirects || [];
     const logs404 = store.seo_404_logs || [];
@@ -1480,9 +1963,9 @@ router.get("/audit", (req, res) => {
 });
 
 // GET /api/v1/seo/broken-links (Internal link crawl)
-router.get("/broken-links", (req, res) => {
+router.get("/broken-links", async (req, res) => {
   try {
-    const store = loadFallbackStore();
+    const store = await loadStoreWithMysqlOverlay();
     const catalog = getFullSeoCatalog(store);
     const validPaths = new Set(catalog.map(c => c.page_path));
     validPaths.add("/admin");

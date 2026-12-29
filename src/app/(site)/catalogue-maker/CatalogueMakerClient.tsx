@@ -15,7 +15,7 @@ import {
   resolveProductColorFilterVariant,
 } from "@/utils/productImages";
 import {
-  buildCompleteProductSpecifications,
+  buildCatalogueProductSpecifications,
   cleanSpecValue,
   ProductSpecItem,
 } from "@/utils/productSpecs";
@@ -2274,12 +2274,11 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
               const entryKey = entry.entryKey;
               const { activeColor, activeSize, imgSrc } = getEntryVariantState(entry);
               const collectionName = resolveProductCollection(p).name;
-              const specs = buildCompleteProductSpecifications(p, {
+              const specs = buildCatalogueProductSpecifications(p, {
                 selectedSize: activeSize,
                 selectedColor: activeColor,
                 collectionName,
                 savedSpecifications: entry.savedSpecifications,
-                includePattern: false,
               });
               const activeSwatchHex = activeColor ? getProductColorHex(p, activeColor) : "";
 

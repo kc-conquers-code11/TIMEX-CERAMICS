@@ -531,12 +531,28 @@ async function getSectionItems(sectionKey, store, calculateItemSeoScore) {
 
   const itemMap = new Map();
 
+  const isSectionDeleted = (slugLower, pathLower) => {
+    if (deletedSet.has(slugLower) || deletedSet.has(pathLower)) return true;
+    if (sectionKey === "color") {
+      const base = slugLower.replace(/-color(?:-tiles)?$/, "");
+      return (
+        deletedSet.has(base) ||
+        deletedSet.has(`${base}-color`) ||
+        deletedSet.has(`${base}-color-tiles`) ||
+        deletedSet.has(`/${base}-color`) ||
+        deletedSet.has(`/${base}-color-tiles`) ||
+        deletedSet.has(`/color/${base}`)
+      );
+    }
+    return false;
+  };
+
   // 1. Seed base items ONLY for this section
   const baseItems = buildBaseSeedForSection(sectionKey, store);
   for (const base of baseItems) {
     const slugLower = String(base.slug).toLowerCase();
     const pathLower = normalizePath(base.page_path);
-    if (deletedSet.has(slugLower) || deletedSet.has(pathLower)) continue;
+    if (isSectionDeleted(slugLower, pathLower)) continue;
     itemMap.set(slugLower, {
       ...base,
       sectionKey,
@@ -546,6 +562,45 @@ async function getSectionItems(sectionKey, store, calculateItemSeoScore) {
       page_description: base.page_description || buildDefaultDescription(sectionKey, base.name),
       body_content: base.body_content || "",
     });
+  }
+
+  // 1b. For color section, also merge active colors directly from MySQL `colors` table
+  const activeMysqlColorSlugs = new Set();
+  if (sectionKey === "color" && isMysqlConnected()) {
+    try {
+      const pool = getPool();
+      const [dbColors] = await pool.query(
+        "SELECT id, name, slug, hex, is_active FROM colors WHERE is_active = TRUE ORDER BY display_order ASC, name ASC"
+      );
+      for (const c of dbColors || []) {
+        if (!c || !c.name) continue;
+        const baseColorSlug = slugify(c.slug || c.name).replace(/-color(?:-tiles)?$/, "");
+        if (!baseColorSlug) continue;
+        const canonicalSlug = `${baseColorSlug}-color-tiles`;
+        activeMysqlColorSlugs.add(canonicalSlug);
+        const existing = itemMap.get(canonicalSlug) || {};
+        itemMap.set(canonicalSlug, {
+          ...existing,
+          id: existing.id || `tax-color-${canonicalSlug}`,
+          sectionKey: "color",
+          name: String(c.name).trim(),
+          title: existing.title || `${String(c.name).trim()} Color Tiles`,
+          slug: canonicalSlug,
+          colorSlug: baseColorSlug,
+          page_path: `/${canonicalSlug}`,
+          filterKey: "color",
+          filterValue: String(c.name).trim(),
+          hexCode: c.hex || existing.hexCode || "",
+          status: existing.status || "published",
+          eyebrow: existing.eyebrow || sectionDef.eyebrow,
+          page_description: existing.page_description || buildDefaultDescription("color", c.name),
+          body_content: existing.body_content || "",
+          isDefault: true,
+        });
+      }
+    } catch (e) {
+      console.warn("[TaxonomySections] MySQL colors merge warning:", e.message);
+    }
   }
 
   // 2. Overlay MySQL pages + store.pages belonging STRICTLY to template = taxonomy:<sectionKey>
@@ -576,23 +631,33 @@ async function getSectionItems(sectionKey, store, calculateItemSeoScore) {
   for (const v of pageByKey.values()) combinedPages.push(v);
 
   for (const p of combinedPages) {
-    const slugLower = slugify(p.slug || (p.path || "").replace(/^\//, ""));
+    const rawSlugLower = slugify(p.slug || (p.path || "").replace(/^\//, ""));
+    const slugLower =
+      sectionKey === "color"
+        ? `${rawSlugLower.replace(/(?:-color(?:-tiles)?)+$/g, "")}-color-tiles`
+        : rawSlugLower;
     const pathLower = normalizePath(p.path || `/${slugLower}`);
-    if (p.is_trashed || deletedSet.has(slugLower) || deletedSet.has(pathLower)) {
+    const isActiveInMysqlColors = sectionKey === "color" && activeMysqlColorSlugs.has(slugLower);
+    if (p.is_trashed || (!isActiveInMysqlColors && isSectionDeleted(slugLower, pathLower))) {
       itemMap.delete(slugLower);
       continue;
     }
 
     const extra = parseContentJsonSafe(p.content_json || p.contentJson);
     const prev = itemMap.get(slugLower) || {};
+    const rawCandidateName = prev.name || extra.name || p.title || slugLower;
+    const resolvedColorName =
+      sectionKey === "color"
+        ? String(rawCandidateName).replace(/\s+Color\s+Tiles$/i, "").trim()
+        : (extra.name || prev.name || p.title || slugLower);
     itemMap.set(slugLower, {
       ...prev,
       id: p.id || prev.id || `tax-${sectionKey}-${slugLower}`,
       sectionKey,
-      name: extra.name || prev.name || p.title || slugLower,
+      name: resolvedColorName,
       title: extra.title || p.title || prev.title || extra.name || slugLower,
-      slug: p.slug || slugLower,
-      page_path: p.path || prev.page_path || `/${slugLower}`,
+      slug: sectionKey === "color" ? slugLower : (p.slug || slugLower),
+      page_path: sectionKey === "color" ? `/${slugLower}` : (p.path || prev.page_path || `/${slugLower}`),
       eyebrow: extra.eyebrow || prev.eyebrow || sectionDef.eyebrow,
       page_description:
         extra.description !== undefined
@@ -600,7 +665,7 @@ async function getSectionItems(sectionKey, store, calculateItemSeoScore) {
           : (prev.page_description || p.metaDescription || buildDefaultDescription(sectionKey, extra.name || p.title || slugLower)),
       body_content: extra.bodyContent !== undefined ? extra.bodyContent : (prev.body_content || ""),
       filterKey: sectionDef.filterKey,
-      filterValue: extra.filterValue || prev.filterValue || extra.name || p.title || slugLower,
+      filterValue: prev.filterValue || extra.filterValue || resolvedColorName,
       hexCode: extra.hexCode || prev.hexCode || "",
       status: String(p.status || prev.status || "published").toLowerCase() === "draft" ? "draft" : "published",
       seo_title: p.metaTitle || p.meta_title || prev.seo_title || "",

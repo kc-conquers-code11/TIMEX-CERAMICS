@@ -140,32 +140,52 @@ function formatSpecFieldLabel(rawKey: string): string {
   return spaced.replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
+function pickFirstValidSpec(...candidates: unknown[]): string {
+  for (const candidate of candidates) {
+    const cleaned = cleanSpecValue(candidate);
+    if (cleaned) return cleaned;
+  }
+  return "";
+}
+
 function canonicalSpecKey(label: string): string {
   const low = String(label || "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
-  if (low === "size" || low === "primary dimension" || low === "selected size" || low === "dimensions") return "size";
+  if (low === "size" || low === "primary dimension" || low === "selected size" || low === "dimensions" || low === "dimension") return "size";
   if (low === "colour" || low === "color" || low === "selected colour" || low === "selected color") return "colour";
   if (low === "finish" || low === "surface finish") return "finish";
   if (low === "surface") return "surface";
   if (low === "material" || low === "body material") return "material";
   if (low === "thickness") return "thickness";
-  if (low === "shape" || low === "tiles by shape") return "shape";
-  if (low === "application" || low === "uses" || low === "usage" || low === "recommended uses") return "application";
-  if (low === "tiles by size" || low === "type of tile size" || low === "size category") return "tiles by size";
-  if (low === "spaces" || low === "spaces area" || low === "space area" || low === "tiles by space" || low === "tiles by space area") return "spaces";
+  if (low === "shape" || low === "tiles by shape" || low === "tile shape") return "shape";
+  if (
+    low === "application" ||
+    low === "applications" ||
+    low === "uses" ||
+    low === "usage" ||
+    low === "recommended uses" ||
+    low === "recommended uses applications" ||
+    low === "uses application" ||
+    low === "application usage" ||
+    low === "recommended application"
+  ) {
+    return "application";
+  }
+  if (low === "tiles by size" || low === "type of tile size" || low === "size category" || low === "tile size type") return "tiles by size";
+  if (low === "spaces" || low === "space" || low === "spaces area" || low === "space area" || low === "tiles by space" || low === "tiles by space area") return "spaces";
   if (low === "look" || low === "look texture") return "look";
   if (low === "pattern" || low === "tile pattern") return "pattern";
-  if (low === "edge" || low === "edge profile" || low === "edge type") return "edge";
-  if (low === "origin" || low === "origin provenance") return "origin";
-  if (low === "kg per box" || low === "kg. per box" || low === "weight") return "kg per box";
-  if (low === "pcs per box" || low === "packing details") return "pcs per box";
+  if (low === "edge" || low === "edge profile" || low === "edge type" || low === "edges" || low === "edge finish") return "edge";
+  if (low === "origin" || low === "origin provenance" || low === "country of origin" || low === "provenance" || low === "made in") return "origin";
+  if (low === "kg per box" || low === "kg. per box" || low === "weight" || low === "weight per box") return "kg per box";
+  if (low === "pcs per box" || low === "pieces per box" || low === "packing details") return "pcs per box";
   if (low === "sft box" || low === "sft per box" || low === "sqft per box") return "sft per box";
   if (low === "code" || low === "product code" || low === "item code") return "product code";
   if (low === "sku" || low === "sku code" || low === "product sku") return "sku";
   if (low === "collection" || low === "collection name") return "collection";
-  if (low === "category" || low === "category name") return "category";
+  if (low === "category" || low === "category name" || low === "primary category") return "category";
   return low;
 }
 
@@ -261,10 +281,10 @@ export function buildCompleteProductSpecifications(
   };
 
   // Selected / active variant fields take precedence for Size and Colour
-  const activeSize = cleanSpecValue(options.selectedSize) || cleanSpecValue(product.size);
+  const activeSize = pickFirstValidSpec(options.selectedSize, product.size);
   pushSpec("Size", activeSize);
 
-  const activeColor = cleanSpecValue(options.selectedColor) || cleanSpecValue(product.color);
+  const activeColor = pickFirstValidSpec(options.selectedColor, product.color);
   pushSpec("Colour", activeColor);
 
   const rawFinish = cleanSpecValue(product.finish);
@@ -284,12 +304,12 @@ export function buildCompleteProductSpecifications(
   ]);
   pushSpec("Shape", shapeList);
 
-  pushSpec("Application", product.application || product.usage);
+  pushSpec("Application", pickFirstValidSpec(product.application, product.usage));
   pushSpec("Look / Texture", product.look);
   if (allowPattern) {
-    pushSpec("Pattern", product.pattern || product.tilePattern || product.tile_pattern);
+    pushSpec("Pattern", pickFirstValidSpec(product.pattern, product.tilePattern, product.tile_pattern));
   }
-  pushSpec("Edge Profile", product.edgeType || product.edge_type);
+  pushSpec("Edge Profile", pickFirstValidSpec(product.edgeType, product.edge_type));
   pushSpec("Origin", product.origin);
 
   const tilesBySizeVal = dedupeListString([
@@ -306,13 +326,19 @@ export function buildCompleteProductSpecifications(
   ]);
   pushSpec("Space/Area", spacesVal);
 
-  pushSpec("Kg. per box", product.kgPerBox || product.kg_per_box || product.weight);
-  pushSpec("Pcs per box", product.pcsPerBox || product.pcs_per_box || product.packingDetails || product.packing_details);
-  pushSpec("Sft/Box", product.sftPerBox || product.sft_per_box || product.sqftPerBox || product.sqft_per_box);
-  pushSpec("Category", product.category_name || product.category);
+  pushSpec("Kg. per box", pickFirstValidSpec(product.kgPerBox, product.kg_per_box, product.weight));
+  pushSpec(
+    "Pcs per box",
+    pickFirstValidSpec(product.pcsPerBox, product.pcs_per_box, product.packingDetails, product.packing_details)
+  );
+  pushSpec(
+    "Sft/Box",
+    pickFirstValidSpec(product.sftPerBox, product.sft_per_box, product.sqftPerBox, product.sqft_per_box)
+  );
+  pushSpec("Category", pickFirstValidSpec(product.category_name, product.category));
 
   if (options.includeCollection !== false) {
-    const colName = cleanSpecValue(options.collectionName) || resolveProductCollection(product).name;
+    const colName = pickFirstValidSpec(options.collectionName, resolveProductCollection(product).name);
     pushSpec("Collection", colName);
   }
 
@@ -349,6 +375,57 @@ export function buildCompleteProductSpecifications(
   }
 
   return specs;
+}
+
+export const CATALOGUE_MAKER_SPEC_FIELDS: ReadonlyArray<{ key: string; label: string }> = [
+  { key: "size", label: "Size" },
+  { key: "colour", label: "Colour" },
+  { key: "finish", label: "Finish" },
+  { key: "material", label: "Material" },
+  { key: "shape", label: "Shape" },
+  { key: "application", label: "Application" },
+  { key: "edge", label: "Edge Profile" },
+  { key: "origin", label: "Origin" },
+  { key: "tiles by size", label: "Type of Tile Size" },
+  { key: "spaces", label: "Space/Area" },
+  { key: "kg per box", label: "Kg. per box" },
+  { key: "pcs per box", label: "Pcs per box" },
+  { key: "category", label: "Category" },
+  { key: "collection", label: "Collection" },
+];
+
+/**
+ * Returns only the 14 approved Catalogue Maker product specifications in exact canonical order,
+ * without duplicate keys or unapproved fields.
+ */
+export function buildCatalogueProductSpecifications(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  product: Record<string, any> | null | undefined,
+  options: ProductSpecOptions = {}
+): ProductSpecItem[] {
+  const allSpecs = buildCompleteProductSpecifications(product, {
+    ...options,
+    includeCollection: true,
+    includeCodeAndSku: false,
+    includePattern: false,
+  });
+
+  const byCanonicalKey = new Map<string, string>();
+  for (const item of allSpecs) {
+    const key = canonicalSpecKey(item.label);
+    const val = cleanSpecValue(item.value);
+    if (!key || !val || byCanonicalKey.has(key)) continue;
+    byCanonicalKey.set(key, val);
+  }
+
+  const out: ProductSpecItem[] = [];
+  for (const field of CATALOGUE_MAKER_SPEC_FIELDS) {
+    const val = byCanonicalKey.get(field.key);
+    if (val) {
+      out.push({ label: field.label, value: val });
+    }
+  }
+  return out;
 }
 
 export * from "./productCollection";
