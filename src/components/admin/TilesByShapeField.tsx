@@ -12,6 +12,7 @@ export const DEFAULT_SHAPE_OPTIONS = [
   "Octagon",
   "Triangle",
   "Oval",
+  "Picket",
   "Other",
 ];
 

@@ -358,7 +358,7 @@ export function ProductListContainer({
       options: [
         "Rectangle", "Square", "Hexagon", "Octagon", "Brick",
         "Modular", "Diamond", "Fishscal", "Kite", "Petal",
-        "Chevron", "Geometric", "Gesigner", "Decorative",
+        "Chevron", "Geometric", "Gesigner", "Decorative", "Picket",
       ],
     },
     design: {

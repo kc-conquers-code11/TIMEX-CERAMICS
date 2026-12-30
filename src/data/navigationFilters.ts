@@ -129,6 +129,7 @@ export const SHAPE_ITEMS: FilterItem[] = [
   { name: "Geometric", href: "/geometric-shape-tiles", slug: "geometric-shape-tiles", filterKey: "shape", filterValue: "Geometric" },
   { name: "Gesigner", href: "/gesigner-shape-tiles", slug: "gesigner-shape-tiles", filterKey: "shape", filterValue: "Gesigner" },
   { name: "Decorative", href: "/decorative-shape-tiles", slug: "decorative-shape-tiles", filterKey: "shape", filterValue: "Decorative" },
+  { name: "Picket", href: "/picket-shape-tiles", slug: "picket-shape-tiles", filterKey: "shape", filterValue: "Picket" },
 ];
 
 // 8. Tiles By Design
@@ -567,14 +568,17 @@ export function matchProductWithFilter(product: any, filterKey: string, filterVa
     }
 
     case "shape": {
-      const pShape = (
-        product.shape ||
-        product.tilesByShape ||
-        product.tiles_by_shape ||
-        product.customShape ||
-        product.look ||
-        ""
-      ).toLowerCase();
+      const shapeValues = [
+        product.shape,
+        product.tilesByShape,
+        product.tiles_by_shape,
+        product.customShape,
+        product.custom_shape,
+        Array.isArray(product.shapes) ? product.shapes.join(", ") : product.shapes,
+      ]
+        .filter(Boolean)
+        .join(", ");
+      const pShape = (shapeValues || product.look || "").toLowerCase();
       if (!pShape) return false;
       const targetShape = val.replace(/-shape-tiles$/, "").replace(/-shape$/, "").replace(/\s+shape$/, "");
       return pShape.includes(targetShape);

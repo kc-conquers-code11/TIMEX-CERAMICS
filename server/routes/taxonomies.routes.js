@@ -1960,6 +1960,7 @@ router.get("/shapes", (req, res) => {
       "Octagon",
       "Triangle",
       "Oval",
+      "Picket",
       "Other",
     ];
     const customShapes = Array.isArray(store.custom_shapes) ? store.custom_shapes : [];
@@ -1994,6 +1995,7 @@ router.post("/shapes", (req, res) => {
       "Octagon",
       "Triangle",
       "Oval",
+      "Picket",
       "Other",
     ];
     const combined = [...new Set([...defaultShapes, ...store.custom_shapes])];

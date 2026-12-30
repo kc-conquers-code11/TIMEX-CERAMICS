@@ -133,6 +133,7 @@ const nextConfig: NextConfig = {
         "gesigner-shape",
         "decorative-shape",
         "designer-shape",
+        "picket-shape",
       ].map((slug) => ({
         source: `/${slug}`,
         destination: `/${slug}-tiles`,
