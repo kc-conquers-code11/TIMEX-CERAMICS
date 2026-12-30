@@ -8,6 +8,7 @@ import { useWishlist } from "@/store/useWishlist";
 import { matchProductSearch } from "@/services/product";
 import { resolveProductImage, getProductSpaceImage, getProductColorImage } from "@/utils/productImages";
 import { ProductCard } from "@/components/product/ProductCard";
+import { ProductOriginBadges } from "@/components/product/ProductOriginBadges";
 import {
   getOrderedFilterKeys,
   matchProductWithFilter,
@@ -357,7 +358,7 @@ export function ProductListContainer({
       options: [
         "Rectangle", "Square", "Hexagon", "Octagon", "Brick",
         "Modular", "Diamond", "Fishscal", "Kite", "Petal",
-        "Chevron", "Geometric", "Gesigner", "Decorative",
+        "Chevron", "Geometric", "Gesigner", "Decorative", "Picket",
       ],
     },
     design: {
@@ -793,6 +794,7 @@ export function ProductListContainer({
                               </span>
                             </div>
                           )}
+                          <ProductOriginBadges product={prod} size="sm" />
                         </div>
                         <div className="flex-grow flex flex-col justify-between py-1">
                           <div className="space-y-2">

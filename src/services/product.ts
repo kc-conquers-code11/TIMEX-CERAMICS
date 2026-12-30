@@ -389,6 +389,8 @@ export function getStoredProducts(): any[] {
               is_new_arrival: p.isNewArrival !== undefined ? Boolean(p.isNewArrival) : (p.is_new_arrival !== undefined ? Boolean(p.is_new_arrival) : false),
               showTileOfSpainBadge: p.showTileOfSpainBadge !== undefined ? Boolean(p.showTileOfSpainBadge) : Boolean(p.show_tile_of_spain_badge || false),
               show_tile_of_spain_badge: p.showTileOfSpainBadge !== undefined ? Boolean(p.showTileOfSpainBadge) : Boolean(p.show_tile_of_spain_badge || false),
+              showMadeInItalyBadge: p.showMadeInItalyBadge !== undefined ? Boolean(p.showMadeInItalyBadge) : Boolean(p.show_made_in_italy_badge || false),
+              show_made_in_italy_badge: p.showMadeInItalyBadge !== undefined ? Boolean(p.showMadeInItalyBadge) : Boolean(p.show_made_in_italy_badge || false),
               status,
               is_trashed: Boolean(p.is_trashed),
               deleted_at: p.deleted_at || null,

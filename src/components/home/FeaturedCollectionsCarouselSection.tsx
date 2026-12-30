@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/animations/Reveal";
 import { STANDARD_PRODUCT_CATEGORIES, CategoryItem } from "@/services/categories";
+import { ProductOriginBadges } from "@/components/product/ProductOriginBadges";
 import { CollectionHoverOverlay, CollectionSpecs, resolveCollectionSpecs } from "./CollectionHoverOverlay";
 
 interface ProductLike {
@@ -26,6 +27,27 @@ interface ProductLike {
   category_name?: string;
   category?: string;
   finish?: string;
+  isNewArrival?: boolean;
+  is_new_arrival?: boolean;
+  showTileOfSpainBadge?: boolean;
+  show_tile_of_spain_badge?: boolean;
+  showMadeInItalyBadge?: boolean;
+  show_made_in_italy_badge?: boolean;
+}
+
+/**
+ * Resolves showcase tag flags from Admin Panel product fields (supports camelCase and snake_case).
+ */
+function resolveShowcaseFlags(prod?: ProductLike) {
+  return {
+    isNewArrival: Boolean(prod?.isNewArrival || prod?.is_new_arrival),
+    showTileOfSpainBadge: Boolean(
+      prod?.showTileOfSpainBadge || prod?.show_tile_of_spain_badge
+    ),
+    showMadeInItalyBadge: Boolean(
+      prod?.showMadeInItalyBadge || prod?.show_made_in_italy_badge
+    ),
+  };
 }
 
 function findFeaturedProduct(
@@ -98,6 +120,7 @@ function buildFeaturedProductCard(
       fallbackSummary,
     image: defaults.image,
     link: `/product/${slug}`,
+    ...resolveShowcaseFlags(prod),
   };
 }
 
@@ -113,6 +136,9 @@ interface FeaturedCard {
   kgPerBox?: string | number;
   pcsPerBox?: string | number;
   specs?: any;
+  isNewArrival?: boolean;
+  showTileOfSpainBadge?: boolean;
+  showMadeInItalyBadge?: boolean;
 }
 
 const DEFAULT_CATEGORY_TAGLINES: Record<string, string> = {
@@ -196,6 +222,18 @@ function FeaturedCollectionCard({
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
           className="object-cover object-center group-hover:scale-105 transition-transform duration-700 ease-out"
         />
+
+        {/* Visible NEW Tag Badge */}
+        {Boolean(card.isNewArrival) && (
+          <div className="absolute top-3 left-3 z-10 pointer-events-none">
+            <span className="text-[9px] font-bold tracking-widest text-[#101b38] bg-[#FFFFFF] px-2.5 py-0.5 rounded-[2px] uppercase font-sans">
+              NEW
+            </span>
+          </div>
+        )}
+
+        {/* Origin Badges (Tile of Spain / Made in Italy) */}
+        <ProductOriginBadges product={card} size="md" />
 
         {/* Dark Blurred Image Overlay on Hover */}
         <CollectionHoverOverlay
@@ -312,6 +350,7 @@ export function FeaturedCollectionsCarouselSection({
     description: luminaProd?.description || "Refined Details. Radiant Spaces.",
     image: "/uploads/products/LUMINA-RICHEN-RIVIA-RICHEN_result.webp",
     link: "/product/lumina-series",
+    ...resolveShowcaseFlags(luminaProd),
   };
 
   const eleganceProd = findFeaturedProduct(

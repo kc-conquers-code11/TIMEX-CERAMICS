@@ -78,6 +78,8 @@ export interface ProductItem {
   is_new_arrival?: boolean;
   showTileOfSpainBadge?: boolean;
   show_tile_of_spain_badge?: boolean;
+  showMadeInItalyBadge?: boolean;
+  show_made_in_italy_badge?: boolean;
   status?: string;
   meta_title?: string;
   metaTitle?: string;

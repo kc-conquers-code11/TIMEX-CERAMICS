@@ -7,7 +7,7 @@ import { ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/animations/Reveal";
 import { resolveProductImage } from "@/utils/productImages";
 import { CollectionHoverOverlay, resolveCollectionSpecs } from "./CollectionHoverOverlay";
-import { TileOfSpainBadge } from "@/components/product/TileOfSpainBadge";
+import { ProductOriginBadges } from "@/components/product/ProductOriginBadges";
 
 interface NewCollectionsProps {
   initialProducts?: any[];
@@ -94,10 +94,8 @@ function NewArrivalCard({
           </div>
         )}
 
-        {/* Tile of Spain Badge */}
-        {Boolean(product.showTileOfSpainBadge || product.show_tile_of_spain_badge) && (
-          <TileOfSpainBadge size="md" />
-        )}
+        {/* Origin Badges (Tile of Spain / Made in Italy) */}
+        <ProductOriginBadges product={product} size="md" />
 
         {/* Dark Blurred Image Overlay on Hover */}
         <CollectionHoverOverlay

@@ -293,13 +293,17 @@ function normalizeProduct(raw = {}, existing = {}, isNew = false) {
             ? toBoolean(existing.isBestseller)
             : toBoolean(existing.is_bestseller, false)));
 
-  const showTileOfSpainBadge = raw.showTileOfSpainBadge !== undefined
-    ? toBoolean(raw.showTileOfSpainBadge)
-    : (raw.show_tile_of_spain_badge !== undefined
-        ? toBoolean(raw.show_tile_of_spain_badge)
-        : (existing.showTileOfSpainBadge !== undefined
-            ? toBoolean(existing.showTileOfSpainBadge)
-            : toBoolean(existing.show_tile_of_spain_badge, false)));
+  const resolveBadgeFlag = (camelKey, snakeKey) =>
+    raw[camelKey] !== undefined
+      ? toBoolean(raw[camelKey])
+      : (raw[snakeKey] !== undefined
+          ? toBoolean(raw[snakeKey])
+          : (existing[camelKey] !== undefined
+              ? toBoolean(existing[camelKey])
+              : toBoolean(existing[snakeKey], false)));
+
+  const showTileOfSpainBadge = resolveBadgeFlag("showTileOfSpainBadge", "show_tile_of_spain_badge");
+  const showMadeInItalyBadge = resolveBadgeFlag("showMadeInItalyBadge", "show_made_in_italy_badge");
 
   const metaTitle = raw.meta_title || raw.metaTitle || existing.meta_title || existing.metaTitle || `${name} | Timex Ceramic`;
   const metaDescription = raw.meta_description || raw.metaDescription || raw.description || existing.meta_description || existing.metaDescription || existing.description || "";
@@ -668,6 +672,8 @@ function normalizeProduct(raw = {}, existing = {}, isNew = false) {
     is_bestseller: isBestseller,
     showTileOfSpainBadge,
     show_tile_of_spain_badge: showTileOfSpainBadge,
+    showMadeInItalyBadge,
+    show_made_in_italy_badge: showMadeInItalyBadge,
     is_trashed: raw.is_trashed !== undefined ? Boolean(raw.is_trashed) : Boolean(existing.is_trashed),
     deleted_at: raw.deleted_at !== undefined ? raw.deleted_at : (existing.deleted_at || null),
     deleted_by: raw.deleted_by !== undefined ? raw.deleted_by : (existing.deleted_by || null),
@@ -873,7 +879,7 @@ const PRODUCT_COLUMNS = [
   "finish", "look", "material", "origin", "color", "application", "pattern", "water_absorption",
   "images_json", "space_images_json", "secondary_categories_json", "subcategories_json",
   "available_colors_json", "color_hexes_json",
-  "is_active", "is_new_arrival", "is_bestseller", "show_tile_of_spain_badge",
+  "is_active", "is_new_arrival", "is_bestseller", "show_tile_of_spain_badge", "show_made_in_italy_badge",
   "meta_title", "meta_description", "keywords",
   "is_trashed", "available_sizes_json", "color_images_json", "size_images_json", "spaces_json",
   "tiles_by_space", "combination_images_json", "combination_product_mappings_json",
@@ -919,6 +925,7 @@ function productColumnValues(p) {
     is_new_arrival: Boolean(p.is_new_arrival || p.isNewArrival),
     is_bestseller: Boolean(p.is_bestseller || p.isBestseller),
     show_tile_of_spain_badge: Boolean(p.show_tile_of_spain_badge || p.showTileOfSpainBadge),
+    show_made_in_italy_badge: Boolean(p.show_made_in_italy_badge || p.showMadeInItalyBadge),
     meta_title: p.meta_title || p.metaTitle || `${p.name || ""} | Timex Ceramic`,
     meta_description: p.meta_description || p.metaDescription || p.description || "",
     keywords: p.keywords || "",
@@ -1182,6 +1189,12 @@ router.post(["/bulk-tags", "/tags/bulk-sync"], async (req, res) => {
     rawTag === "show_tile_of_spain_badge" ||
     rawTag.toLowerCase().includes("spain");
 
+  const isItalyTag =
+    rawTag === "MADE_IN_ITALY" ||
+    rawTag === "showMadeInItalyBadge" ||
+    rawTag === "show_made_in_italy_badge" ||
+    rawTag.toLowerCase().includes("italy");
+
   const isNewArrivalTag =
     rawTag === "NEW" ||
     rawTag === "NEW_ARRIVAL" ||
@@ -1189,10 +1202,10 @@ router.post(["/bulk-tags", "/tags/bulk-sync"], async (req, res) => {
     rawTag === "is_new_arrival" ||
     rawTag.toLowerCase().includes("arrival");
 
-  if (!isSpainTag && !isNewArrivalTag) {
+  if (!isSpainTag && !isItalyTag && !isNewArrivalTag) {
     return res.status(400).json({
       success: false,
-      error: `Unsupported tag: "${tag}". Supported tags: "NEW_ARRIVAL", "TILE_OF_SPAIN"`,
+      error: `Unsupported tag: "${tag}". Supported tags: "NEW_ARRIVAL", "TILE_OF_SPAIN", "MADE_IN_ITALY"`,
     });
   }
 
@@ -1213,6 +1226,9 @@ router.post(["/bulk-tags", "/tags/bulk-sync"], async (req, res) => {
       if (isSpainTag) {
         p.showTileOfSpainBadge = isSelected;
         p.show_tile_of_spain_badge = isSelected;
+      } else if (isItalyTag) {
+        p.showMadeInItalyBadge = isSelected;
+        p.show_made_in_italy_badge = isSelected;
       } else if (isNewArrivalTag) {
         p.isNewArrival = isSelected;
         p.is_new_arrival = isSelected;
@@ -1226,7 +1242,11 @@ router.post(["/bulk-tags", "/tags/bulk-sync"], async (req, res) => {
     // 2. Update MySQL if connected
     if (isMysqlConnected()) {
       const pool = getPool();
-      const colName = isSpainTag ? "show_tile_of_spain_badge" : "is_new_arrival";
+      const colName = isSpainTag
+        ? "show_tile_of_spain_badge"
+        : isItalyTag
+        ? "show_made_in_italy_badge"
+        : "is_new_arrival";
       const idArray = Array.from(targetIdSet);
 
       if (idArray.length > 0) {
@@ -1240,15 +1260,30 @@ router.post(["/bulk-tags", "/tags/bulk-sync"], async (req, res) => {
     }
 
     const assignedCount = existingProducts.filter((p) =>
-      isSpainTag ? Boolean(p.showTileOfSpainBadge || p.show_tile_of_spain_badge) : Boolean(p.isNewArrival || p.is_new_arrival)
+      isSpainTag
+        ? Boolean(p.showTileOfSpainBadge || p.show_tile_of_spain_badge)
+        : isItalyTag
+        ? Boolean(p.showMadeInItalyBadge || p.show_made_in_italy_badge)
+        : Boolean(p.isNewArrival || p.is_new_arrival)
     ).length;
+
+    const normalizedTag = isSpainTag
+      ? "TILE_OF_SPAIN"
+      : isItalyTag
+      ? "MADE_IN_ITALY"
+      : "NEW_ARRIVAL";
+    const tagLabel = isSpainTag
+      ? "Tile of Spain"
+      : isItalyTag
+      ? "Made in Italy"
+      : "New Arrival";
 
     return res.json({
       success: true,
-      tag: isSpainTag ? "TILE_OF_SPAIN" : "NEW_ARRIVAL",
+      tag: normalizedTag,
       assignedCount,
       totalProducts: existingProducts.length,
-      message: `Successfully synchronized ${assignedCount} products for ${isSpainTag ? "Tile of Spain" : "New Arrival"}.`,
+      message: `Successfully synchronized ${assignedCount} products for ${tagLabel}.`,
     });
   } catch (err) {
     console.error("Bulk tags error:", err);
@@ -1478,6 +1513,7 @@ router.post("/", async (req, res) => {
       isNewArrival: data.isNewArrival !== undefined ? Boolean(data.isNewArrival) : true,
       isBestseller: data.isBestseller !== undefined ? Boolean(data.isBestseller) : false,
       showTileOfSpainBadge: data.showTileOfSpainBadge !== undefined ? Boolean(data.showTileOfSpainBadge) : Boolean(data.show_tile_of_spain_badge || false),
+      showMadeInItalyBadge: data.showMadeInItalyBadge !== undefined ? Boolean(data.showMadeInItalyBadge) : Boolean(data.show_made_in_italy_badge || false),
     },
     {},
     true

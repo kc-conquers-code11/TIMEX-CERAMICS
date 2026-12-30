@@ -65,7 +65,7 @@ import { resolveProductImage, resolveProductCatalogImage, isAmbienceImage, extra
 import { isValidSpec, buildCompleteProductSpecifications } from "@/utils/productSpecs";
 import { resolveProductCollection, getCleanCollectionName } from "@/utils/productCollection";
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl, getYouTubeEmbedUrl } from "@/utils/youtube";
-import { TileOfSpainBadge } from "./TileOfSpainBadge";
+import { ProductOriginBadges } from "./ProductOriginBadges";
 
 interface CombinationMappingItem {
   size?: string;
@@ -1883,10 +1883,12 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                     : "object-contain object-center p-4 sm:p-6"
                 }`}
               />
-              {/* Tile of Spain Badge Overlay */}
-              {Boolean(product.showTileOfSpainBadge || product.show_tile_of_spain_badge) && (
-                <TileOfSpainBadge size="lg" className="bottom-3.5 left-3.5 sm:bottom-4 sm:left-4" />
-              )}
+              {/* Origin Badges Overlay */}
+              <ProductOriginBadges
+                product={product}
+                size="lg"
+                positionClassName="bottom-3.5 left-3.5 sm:bottom-4 sm:left-4"
+              />
               {/* Wishlist Button */}
               <button
                 type="button"
@@ -2574,10 +2576,8 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                           </span>
                         </div>
                       )}
-                      {/* Tile of Spain Badge */}
-                      {Boolean(relProduct.showTileOfSpainBadge || relProduct.show_tile_of_spain_badge) && (
-                        <TileOfSpainBadge size="sm" />
-                      )}
+                      {/* Origin Badges */}
+                      <ProductOriginBadges product={relProduct} size="sm" />
                       <button
                         onClick={(e) => {
                           e.preventDefault();
@@ -2702,9 +2702,11 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
                     sizes="(max-width: 1280px) 100vw, 1280px"
                     className="object-contain"
                   />
-                  {Boolean(product.showTileOfSpainBadge || product.show_tile_of_spain_badge) && (
-                    <TileOfSpainBadge size="lg" className="bottom-4 left-4 sm:bottom-6 sm:left-6" />
-                  )}
+                  <ProductOriginBadges
+                    product={product}
+                    size="lg"
+                    positionClassName="bottom-4 left-4 sm:bottom-6 sm:left-6"
+                  />
                 </>
               )}
             </div>

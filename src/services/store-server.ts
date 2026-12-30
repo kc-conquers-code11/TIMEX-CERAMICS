@@ -241,6 +241,8 @@ export async function saveProduct(input: any): Promise<{ success: boolean; produ
       is_new_arrival: input.isNewArrival !== undefined ? Boolean(input.isNewArrival) : Boolean(input.is_new_arrival),
       showTileOfSpainBadge: input.showTileOfSpainBadge !== undefined ? Boolean(input.showTileOfSpainBadge) : Boolean(input.show_tile_of_spain_badge),
       show_tile_of_spain_badge: input.showTileOfSpainBadge !== undefined ? Boolean(input.showTileOfSpainBadge) : Boolean(input.show_tile_of_spain_badge),
+      showMadeInItalyBadge: input.showMadeInItalyBadge !== undefined ? Boolean(input.showMadeInItalyBadge) : Boolean(input.show_made_in_italy_badge),
+      show_made_in_italy_badge: input.showMadeInItalyBadge !== undefined ? Boolean(input.showMadeInItalyBadge) : Boolean(input.show_made_in_italy_badge),
       status,
       metaTitle: input.metaTitle || input.meta_title || `${name} | Timex Ceramic`,
       meta_title: input.metaTitle || input.meta_title || `${name} | Timex Ceramic`,

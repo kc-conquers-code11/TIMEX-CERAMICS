@@ -129,6 +129,7 @@ export const SHAPE_ITEMS: FilterItem[] = [
   { name: "Geometric", href: "/geometric-shape-tiles", slug: "geometric-shape-tiles", filterKey: "shape", filterValue: "Geometric" },
   { name: "Gesigner", href: "/gesigner-shape-tiles", slug: "gesigner-shape-tiles", filterKey: "shape", filterValue: "Gesigner" },
   { name: "Decorative", href: "/decorative-shape-tiles", slug: "decorative-shape-tiles", filterKey: "shape", filterValue: "Decorative" },
+  { name: "Picket", href: "/picket-shape-tiles", slug: "picket-shape-tiles", filterKey: "shape", filterValue: "Picket" },
 ];
 
 // 8. Tiles By Design
@@ -383,110 +384,6 @@ export function getFilterRouteInfo(slug: string): FilterRouteMatch | null {
   const norm = slug.toLowerCase().trim();
   const match = SLUG_TO_INFO_MAP.get(norm);
   if (!match) {
-    if (norm.endsWith("-color-tiles") || norm.endsWith("-color")) {
-      const rawColorSlug = norm.replace(/-color-tiles$/, "").replace(/-color$/, "");
-      const canonicalSlug = `${rawColorSlug}-color-tiles`;
-      const formattedName = rawColorSlug
-        .split("-")
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(" ");
-
-      const colorGroup: NavigationFilterGroup = NAVIGATION_FILTER_GROUPS.find((g) => g.id === "color") || {
-        id: "color",
-        title: "By Color",
-        filterKey: "color",
-        items: [],
-        footerTitle: "Explore All Colors",
-        viewAllHref: "/products",
-      };
-
-      const dynamicItem: FilterItem = {
-        name: formattedName,
-        href: `/${canonicalSlug}`,
-        slug: canonicalSlug,
-        filterKey: "color",
-        filterValue: formattedName,
-      };
-
-      return {
-        group: colorGroup,
-        item: dynamicItem,
-        pageTitle: `${formattedName} Color Tiles`,
-        pageDescription: `Discover Timex Ceramic's exclusive ${formattedName} collection. Engineered with high-durability porcelain and imported ceramic craftsmanship for luxury spaces.`,
-        pageEyebrow: "TILES BY COLOR",
-        canonicalUrl: `https://www.timexceramic.com/${canonicalSlug}`,
-      };
-    }
-
-    if (norm.endsWith("-shape-tiles") || norm.endsWith("-shape")) {
-      const rawShapeSlug = norm.replace(/-shape-tiles$/, "").replace(/-shape$/, "");
-      const canonicalSlug = `${rawShapeSlug}-shape-tiles`;
-      const formattedName = rawShapeSlug
-        .split("-")
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(" ");
-
-      const shapeGroup: NavigationFilterGroup = NAVIGATION_FILTER_GROUPS.find((g) => g.id === "shape") || {
-        id: "shape",
-        title: "By Shape",
-        filterKey: "shape",
-        items: [],
-        footerTitle: "Explore All Shapes",
-        viewAllHref: "/products",
-      };
-
-      const dynamicItem: FilterItem = {
-        name: formattedName,
-        href: `/${canonicalSlug}`,
-        slug: canonicalSlug,
-        filterKey: "shape",
-        filterValue: formattedName,
-      };
-
-      return {
-        group: shapeGroup,
-        item: dynamicItem,
-        pageTitle: `${formattedName} Shape Tiles`,
-        pageDescription: `Discover Timex Ceramic's exclusive ${formattedName} collection. Engineered with high-durability porcelain and imported ceramic craftsmanship for luxury spaces.`,
-        pageEyebrow: "TILES BY SHAPE",
-        canonicalUrl: `https://www.timexceramic.com/${canonicalSlug}`,
-      };
-    }
-
-    if (norm.endsWith("-finish-tiles") || norm.endsWith("-finish")) {
-      const rawFinishSlug = norm.replace(/-finish-tiles$/, "").replace(/-finish$/, "");
-      const canonicalSlug = `${rawFinishSlug}-finish-tiles`;
-      const formattedName = rawFinishSlug
-        .split("-")
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(" ");
-
-      const finishGroup: NavigationFilterGroup = NAVIGATION_FILTER_GROUPS.find((g) => g.id === "finish") || {
-        id: "finish",
-        title: "By Finish",
-        filterKey: "finish",
-        items: [],
-        footerTitle: "Explore All Finishes",
-        viewAllHref: "/products",
-      };
-
-      const dynamicItem: FilterItem = {
-        name: formattedName,
-        href: `/${canonicalSlug}`,
-        slug: canonicalSlug,
-        filterKey: "finish",
-        filterValue: formattedName,
-      };
-
-      return {
-        group: finishGroup,
-        item: dynamicItem,
-        pageTitle: `${formattedName} Finish Tiles`,
-        pageDescription: `Discover Timex Ceramic's exclusive ${formattedName} collection. Engineered with high-durability porcelain and imported ceramic craftsmanship for luxury spaces.`,
-        pageEyebrow: "TILES BY FINISH",
-        canonicalUrl: `https://www.timexceramic.com/${canonicalSlug}`,
-      };
-    }
     return null;
   }
 
@@ -671,14 +568,17 @@ export function matchProductWithFilter(product: any, filterKey: string, filterVa
     }
 
     case "shape": {
-      const pShape = (
-        product.shape ||
-        product.tilesByShape ||
-        product.tiles_by_shape ||
-        product.customShape ||
-        product.look ||
-        ""
-      ).toLowerCase();
+      const shapeValues = [
+        product.shape,
+        product.tilesByShape,
+        product.tiles_by_shape,
+        product.customShape,
+        product.custom_shape,
+        Array.isArray(product.shapes) ? product.shapes.join(", ") : product.shapes,
+      ]
+        .filter(Boolean)
+        .join(", ");
+      const pShape = (shapeValues || product.look || "").toLowerCase();
       if (!pShape) return false;
       const targetShape = val.replace(/-shape-tiles$/, "").replace(/-shape$/, "").replace(/\s+shape$/, "");
       return pShape.includes(targetShape);

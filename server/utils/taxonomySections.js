@@ -140,6 +140,7 @@ const SHAPE_SEED = [
   { name: "Geometric", slug: "geometric-shape-tiles", filterValue: "Geometric" },
   { name: "Gesigner", slug: "gesigner-shape-tiles", filterValue: "Gesigner" },
   { name: "Decorative", slug: "decorative-shape-tiles", filterValue: "Decorative" },
+  { name: "Picket", slug: "picket-shape-tiles", filterValue: "Picket" },
 ];
 
 const RAW_SIZE_NAMES = [

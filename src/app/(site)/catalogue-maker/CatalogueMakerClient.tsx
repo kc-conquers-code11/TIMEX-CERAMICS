@@ -15,11 +15,12 @@ import {
   resolveProductColorFilterVariant,
 } from "@/utils/productImages";
 import {
-  buildCompleteProductSpecifications,
+  buildCatalogueProductSpecifications,
   cleanSpecValue,
   ProductSpecItem,
 } from "@/utils/productSpecs";
 import { resolveProductCollection } from "@/utils/productCollection";
+import { ProductOriginBadges } from "@/components/product/ProductOriginBadges";
 import {
   CatalogueDraftItemRef,
   getCatalogProductKey,
@@ -2274,12 +2275,11 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
               const entryKey = entry.entryKey;
               const { activeColor, activeSize, imgSrc } = getEntryVariantState(entry);
               const collectionName = resolveProductCollection(p).name;
-              const specs = buildCompleteProductSpecifications(p, {
+              const specs = buildCatalogueProductSpecifications(p, {
                 selectedSize: activeSize,
                 selectedColor: activeColor,
                 collectionName,
                 savedSpecifications: entry.savedSpecifications,
-                includePattern: false,
               });
               const activeSwatchHex = activeColor ? getProductColorHex(p, activeColor) : "";
 
@@ -2328,6 +2328,7 @@ export function CatalogueMakerClient({ initialProducts = [] }: CatalogueMakerCli
                               crossOrigin="anonymous"
                               className="w-full h-full object-contain object-center"
                             />
+                            <ProductOriginBadges product={p} size="md" usePlainImg />
                           </div>
                         </div>
 

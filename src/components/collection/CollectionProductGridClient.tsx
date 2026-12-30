@@ -6,6 +6,7 @@ import { Grid, List, Heart } from "lucide-react";
 import { useWishlist } from "@/store/useWishlist";
 import { resolveProductImage } from "@/utils/productImages";
 import { ProductCard } from "@/components/product/ProductCard";
+import { ProductOriginBadges } from "@/components/product/ProductOriginBadges";
 import { matchesProductCategory } from "@/utils/productCategories";
 import { toTitleCaseHeading } from "@/utils/productCollection";
 
@@ -225,6 +226,7 @@ export function CollectionProductGridClient({
                       </span>
                     </div>
                   )}
+                  <ProductOriginBadges product={prod} size="sm" />
                 </div>
                 <div className="flex-grow flex flex-col justify-between py-1">
                   <div className="space-y-2">

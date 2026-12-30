@@ -624,7 +624,17 @@ function loadFallbackStore() {
 function saveFallbackStore(store) {
   try {
     ensureStoreReady();
-    fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), "utf8");
+    const serialized = JSON.stringify(store, null, 2);
+    const tempFile = `${STORE_FILE}.${process.pid}.tmp`;
+    try {
+      fs.writeFileSync(tempFile, serialized, "utf8");
+      fs.renameSync(tempFile, STORE_FILE);
+    } catch {
+      try {
+        if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
+      } catch {}
+      fs.writeFileSync(STORE_FILE, serialized, "utf8");
+    }
     _cachedStore = store;
     try {
       _cachedStoreMtime = fs.statSync(STORE_FILE).mtimeMs;
@@ -743,6 +753,7 @@ async function initSchemaAndSeed(dbPool) {
         is_new_arrival BOOLEAN NOT NULL DEFAULT TRUE,
         is_bestseller BOOLEAN NOT NULL DEFAULT FALSE,
         show_tile_of_spain_badge BOOLEAN NOT NULL DEFAULT FALSE,
+        show_made_in_italy_badge BOOLEAN NOT NULL DEFAULT FALSE,
         meta_title VARCHAR(255) NULL,
         meta_description TEXT NULL,
         keywords TEXT NULL,
@@ -1169,6 +1180,9 @@ async function initSchemaAndSeed(dbPool) {
       await dbPool.query("ALTER TABLE products ADD COLUMN show_tile_of_spain_badge BOOLEAN NOT NULL DEFAULT FALSE");
     } catch (_) {}
     try {
+      await dbPool.query("ALTER TABLE products ADD COLUMN show_made_in_italy_badge BOOLEAN NOT NULL DEFAULT FALSE");
+    } catch (_) {}
+    try {
       await dbPool.query("ALTER TABLE products ADD COLUMN space_images_json LONGTEXT NULL");
     } catch (_) {}
     try {
@@ -1306,8 +1320,8 @@ async function initSchemaAndSeed(dbPool) {
               finish, look, material, origin, color, application, pattern, water_absorption,
               images_json, space_images_json, secondary_categories_json, subcategories_json,
               available_colors_json, color_hexes_json,
-              is_active, is_new_arrival, is_bestseller, show_tile_of_spain_badge, meta_title, meta_description, keywords
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              is_active, is_new_arrival, is_bestseller, show_tile_of_spain_badge, show_made_in_italy_badge, meta_title, meta_description, keywords
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               p.id, p.sku || `TMX-SKU-${p.code || p.id}`, p.slug, p.name, p.code || p.slug, p.barcode || null,
               p.description || "", p.price || 0, p.b2bPrice || p.b2b_price || 0, p.inventory || 0,
@@ -1327,6 +1341,7 @@ async function initSchemaAndSeed(dbPool) {
               Boolean(p.isNewArrival || p.is_new_arrival),
               Boolean(p.isBestseller || p.is_bestseller),
               Boolean(p.showTileOfSpainBadge || p.show_tile_of_spain_badge || false),
+              Boolean(p.showMadeInItalyBadge || p.show_made_in_italy_badge || false),
               p.metaTitle || p.meta_title || `${p.name} | Timex Ceramic`,
               p.metaDescription || p.meta_description || "",
               p.keywords || ""
@@ -1466,6 +1481,46 @@ async function initSchemaAndSeed(dbPool) {
           } catch (_) {}
         }
         console.log(`[Database] Seeded ${initialSpaces.length} initial spaces into MySQL`);
+      }
+    } catch (_) {}
+
+    // Check and seed initial seo_redirects if table is empty and not yet initialized
+    try {
+      const [initMarker] = await dbPool.query(
+        "SELECT setting_value FROM site_settings WHERE setting_key = 'seo_redirects_initialized' LIMIT 1"
+      );
+      if (!initMarker || initMarker.length === 0) {
+        const [redirRows] = await dbPool.query("SELECT COUNT(*) AS count FROM seo_redirects");
+        if (redirRows[0].count === 0) {
+          const store = loadFallbackStore();
+          const initialRedirects = Array.isArray(store.seo_redirects) ? store.seo_redirects : [];
+          for (const r of initialRedirects) {
+            if (!r || !r.id || !r.source_url || !r.destination_url) continue;
+            try {
+              await dbPool.query(
+                `INSERT IGNORE INTO seo_redirects (id, source_url, destination_url, redirect_type, is_active, hit_count, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                  r.id,
+                  r.source_url,
+                  r.destination_url,
+                  parseInt(r.redirect_type, 10) === 302 ? 302 : 301,
+                  r.is_active !== false,
+                  Number(r.hit_count) || 0,
+                  r.created_at ? new Date(r.created_at) : new Date(),
+                  r.updated_at ? new Date(r.updated_at) : new Date(),
+                ]
+              );
+            } catch (_) {}
+          }
+          if (initialRedirects.length > 0) {
+            console.log(`[Database] Seeded ${initialRedirects.length} initial SEO redirects into MySQL`);
+          }
+        }
+        await dbPool.query(
+          `INSERT IGNORE INTO site_settings (id, setting_key, setting_value)
+           VALUES ('setting-seo-redirects-init', 'seo_redirects_initialized', '1')`
+        );
       }
     } catch (_) {}
   } catch (schemaErr) {

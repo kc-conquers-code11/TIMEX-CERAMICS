@@ -35,20 +35,19 @@ import {
 import { CategoryItem } from "@/services/categories";
 import { ProductSearchOverlay } from "@/components/search/ProductSearchOverlay";
 
-type NavItemType = "link" | "world-of-tiles" | "collections" | "uses" | "space" | "color";
+type LinkNavItemType = "link" | "world-of-tiles" | "collections" | "space";
+type DropdownOnlyNavItemType = "uses" | "color";
 
-interface NavItem {
-  name: string;
-  href: string;
-  type: NavItemType;
-}
+type NavItem =
+  | { name: string; href: string; type: LinkNavItemType }
+  | { name: string; type: DropdownOnlyNavItemType };
 
 const NAV_ITEMS: NavItem[] = [
   { name: "World of Tiles", href: "/world-of-tiles", type: "world-of-tiles" },
   { name: "Collections", href: "/collections", type: "collections" },
-  { name: "By Uses", href: "/wall-tiles", type: "uses" },
+  { name: "By Uses", type: "uses" },
   { name: "By Space", href: "/spaces", type: "space" },
-  { name: "By Color", href: "/beige-color-tiles", type: "color" },
+  { name: "By Color", type: "color" },
   { name: "Inspiration", href: "/inspiration", type: "link" },
   { name: "Blog", href: "/blog", type: "link" },
   { name: "About Us", href: "/about", type: "link" },
@@ -236,6 +235,18 @@ export function Header() {
     }, 140);
   };
 
+  const toggleDesktopDropdown = (key: Exclude<DropdownKey, null>) => {
+    if (enterTimeoutRef.current) {
+      clearTimeout(enterTimeoutRef.current);
+      enterTimeoutRef.current = null;
+    }
+    if (leaveTimeoutRef.current) {
+      clearTimeout(leaveTimeoutRef.current);
+      leaveTimeoutRef.current = null;
+    }
+    setActiveDropdown((prev) => (prev === key ? null : key));
+  };
+
   const toggleMobileSubmenu = (key: string) => {
     setOpenMobileSubmenu((prev) => (prev === key ? null : key));
   };
@@ -245,7 +256,12 @@ export function Header() {
     if (href === "/world-of-tiles") return pathname === "/world-of-tiles" || pathname === "/products";
     if (href === "/collections") return pathname === "/collections" || pathname.startsWith("/collections/");
     if (href === "/spaces") return pathname === "/spaces" || pathname.startsWith("/spaces/");
-    if (href === "/wall-tiles") {
+    if (href === "/blog") return pathname === "/blog" || pathname.startsWith("/blog/");
+    return pathname.startsWith(href);
+  };
+
+  const isNavItemActive = (item: NavItem) => {
+    if (item.type === "uses") {
       return (
         pathname === "/wall-tiles" ||
         pathname === "/floor-tiles" ||
@@ -253,10 +269,71 @@ export function Header() {
         pathname === "/exterior-tiles"
       );
     }
-    if (href === "/beige-color-tiles" || href.endsWith("-color-tiles") || href.endsWith("-color")) return pathname.endsWith("-color-tiles") || pathname.endsWith("-color") || pathname.startsWith("/color/");
-    if (href === "/blog") return pathname === "/blog" || pathname.startsWith("/blog/");
-    return pathname.startsWith(href);
+    if (item.type === "color") {
+      return (
+        pathname.endsWith("-color-tiles") ||
+        pathname.endsWith("-color") ||
+        pathname.startsWith("/color/")
+      );
+    }
+    if (!("href" in item)) return false;
+    return isRouteActive(item.href);
   };
+
+  const renderDesktopDropdownButton = (
+    label: string,
+    key: Exclude<DropdownKey, null>,
+    active: boolean,
+    isMenuOpen: boolean
+  ) => (
+    <button
+      type="button"
+      onClick={() => toggleDesktopDropdown(key)}
+      aria-expanded={isMenuOpen}
+      aria-haspopup="true"
+      className={`cursor-pointer text-[11px] xl:text-[11.5px] 2xl:text-[12px] font-medium tracking-wider uppercase transition-colors duration-200 flex items-center space-x-0.5 py-6 font-sans whitespace-nowrap focus:outline-none ${
+        active || isMenuOpen ? "text-[#C95745] font-bold" : "text-[#101B38] hover:text-[#C95745]"
+      }`}
+    >
+      <span>{label}</span>
+      <ChevronDown
+        className={`w-3 h-3 transition-transform duration-200 text-[#C95745] ${
+          isMenuOpen ? "rotate-180" : ""
+        }`}
+      />
+    </button>
+  );
+
+  const renderMobileDropdownButton = (
+    label: string,
+    key: DropdownOnlyNavItemType,
+    active: boolean,
+    isSectionOpen: boolean,
+    ariaLabel: string
+  ) => (
+    <button
+      type="button"
+      onClick={() => toggleMobileSubmenu(key)}
+      aria-expanded={isSectionOpen}
+      aria-label={ariaLabel}
+      className="w-full flex items-center justify-between py-1 text-left cursor-pointer focus:outline-none"
+    >
+      <span
+        className={`text-xs font-medium tracking-widest uppercase font-sans ${
+          active ? "text-[#C95745] font-bold" : "text-[#101B38] hover:text-[#C95745]"
+        }`}
+      >
+        {label}
+      </span>
+      <span className="p-1 text-[#333333]">
+        <ChevronDown
+          className={`w-4 h-4 transition-transform duration-200 ${
+            isSectionOpen ? "rotate-180 text-[#C95745]" : ""
+          }`}
+        />
+      </span>
+    </button>
+  );
 
   // Dynamic colors fetched from Database/API (synced with Color Management)
   const [dynamicColorItems, setDynamicColorItems] = useState<FilterItem[]>(() => {
@@ -426,7 +503,7 @@ export function Header() {
             className="hidden lg:flex items-center space-x-2.5 xl:space-x-3.5 2xl:space-x-4 h-full"
           >
             {NAV_ITEMS.map((item) => {
-              const active = isRouteActive(item.href);
+              const active = isNavItemActive(item);
 
               // 0. World of Tiles Mega Menu
               if (item.type === "world-of-tiles") {
@@ -593,20 +670,7 @@ export function Header() {
                     onMouseLeave={handleMouseLeave}
                   >
                     <div className="relative flex items-center h-full">
-                      <Link
-                        href={item.href}
-                        onClick={closeDropdownImmediately}
-                        className={`text-[11px] xl:text-[11.5px] 2xl:text-[12px] font-medium tracking-wider uppercase transition-colors duration-200 flex items-center space-x-0.5 py-6 font-sans whitespace-nowrap ${
-                          active || isMenuOpen ? "text-[#C95745] font-bold" : "text-[#101B38] hover:text-[#C95745]"
-                        }`}
-                      >
-                        <span>{item.name}</span>
-                        <ChevronDown
-                          className={`w-3 h-3 transition-transform duration-200 text-[#C95745] ${
-                            isMenuOpen ? "rotate-180" : ""
-                          }`}
-                        />
-                      </Link>
+                      {renderDesktopDropdownButton(item.name, "uses", active, isMenuOpen)}
 
                       <span
                         className={`absolute bottom-0 left-0 w-full h-[2px] bg-[#C95745] transition-transform duration-200 origin-left ${
@@ -735,20 +799,7 @@ export function Header() {
                     onMouseLeave={handleMouseLeave}
                   >
                     <div className="relative flex items-center h-full">
-                      <Link
-                        href={item.href}
-                        onClick={closeDropdownImmediately}
-                        className={`text-[11px] xl:text-[11.5px] 2xl:text-[12px] font-medium tracking-wider uppercase transition-colors duration-200 flex items-center space-x-0.5 py-6 font-sans whitespace-nowrap ${
-                          active || isMenuOpen ? "text-[#C95745] font-bold" : "text-[#101B38] hover:text-[#C95745]"
-                        }`}
-                      >
-                        <span>{item.name}</span>
-                        <ChevronDown
-                          className={`w-3 h-3 transition-transform duration-200 text-[#C95745] ${
-                            isMenuOpen ? "rotate-180" : ""
-                          }`}
-                        />
-                      </Link>
+                      {renderDesktopDropdownButton(item.name, "color", active, isMenuOpen)}
 
                       <span
                         className={`absolute bottom-0 left-0 w-full h-[2px] bg-[#C95745] transition-transform duration-200 origin-left ${
@@ -792,6 +843,8 @@ export function Header() {
               }
 
               // Standard Link Item (Inspiration, Blog, About Us, Contact)
+              if (!("href" in item)) return null;
+
               return (
                 <div
                   key={item.name}
@@ -908,7 +961,7 @@ export function Header() {
           >
             <div className="flex flex-col space-y-3">
               {NAV_ITEMS.map((item) => {
-                const active = isRouteActive(item.href);
+                const active = isNavItemActive(item);
 
                 // Mobile Expandable 0: World of Tiles
                 if (item.type === "world-of-tiles") {
@@ -1050,28 +1103,13 @@ export function Header() {
                   const isSectionOpen = openMobileSubmenu === "uses";
                   return (
                     <div key={item.name} className="border-b border-[#EDEAE4] pb-2.5">
-                      <div className="flex items-center justify-between py-1">
-                        <Link
-                          href={item.href}
-                          className={`text-xs font-medium tracking-widest uppercase font-sans ${
-                            active ? "text-[#C95745] font-bold" : "text-[#101B38] hover:text-[#C95745]"
-                          }`}
-                        >
-                          {item.name}
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => toggleMobileSubmenu("uses")}
-                          className="p-1 text-[#333333] focus:outline-none"
-                          aria-label="Toggle By Uses Submenu"
-                        >
-                          <ChevronDown
-                            className={`w-4 h-4 transition-transform duration-200 ${
-                              isSectionOpen ? "rotate-180 text-[#C95745]" : ""
-                            }`}
-                          />
-                        </button>
-                      </div>
+                      {renderMobileDropdownButton(
+                        item.name,
+                        "uses",
+                        active,
+                        isSectionOpen,
+                        "Toggle By Uses Submenu"
+                      )}
 
                       {isSectionOpen && (
                         <div className="mt-3 pt-3 border-t border-[#EDEAE4] bg-[#FCFBF8] p-3 rounded-[2px] border space-y-2">
@@ -1156,28 +1194,13 @@ export function Header() {
                   const isSectionOpen = openMobileSubmenu === "color";
                   return (
                     <div key={item.name} className="border-b border-[#EDEAE4] pb-2.5">
-                      <div className="flex items-center justify-between py-1">
-                        <Link
-                          href={item.href}
-                          className={`text-xs font-medium tracking-widest uppercase font-sans ${
-                            active ? "text-[#C95745] font-bold" : "text-[#101B38] hover:text-[#C95745]"
-                          }`}
-                        >
-                          {item.name}
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => toggleMobileSubmenu("color")}
-                          className="p-1 text-[#333333] focus:outline-none"
-                          aria-label="Toggle By Color Submenu"
-                        >
-                          <ChevronDown
-                            className={`w-4 h-4 transition-transform duration-200 ${
-                              isSectionOpen ? "rotate-180 text-[#C95745]" : ""
-                            }`}
-                          />
-                        </button>
-                      </div>
+                      {renderMobileDropdownButton(
+                        item.name,
+                        "color",
+                        active,
+                        isSectionOpen,
+                        "Toggle By Color Submenu"
+                      )}
 
                       {isSectionOpen && (
                         <div className="mt-3 pt-3 border-t border-[#EDEAE4] bg-[#FCFBF8] p-3.5 rounded-[2px] border space-y-3 max-h-[340px] overflow-y-auto">
@@ -1204,6 +1227,8 @@ export function Header() {
                 }
 
                 // Standard Single Links
+                if (!("href" in item)) return null;
+
                 return (
                   <div key={item.name} className="border-b border-[#EDEAE4] pb-2.5">
                     <Link
