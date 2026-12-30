@@ -3,8 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { 
-  ArrowRight, 
+import {
+  ArrowRight,
   ArrowLeft,
   Quote,
   Plus,
@@ -79,7 +79,7 @@ const FEATURES: FeatureCard[] = [
   },
 ];
 
-const GOOGLE_REVIEWS_URL = 
+const GOOGLE_REVIEWS_URL =
   "https://www.google.com/search?q=timexceramic&oq=t&gs_lcrp=EgZjaHJvbWUqBggBEEUYOzIGCAAQRRg8MgYIARBFGDsyBggCEEUYOTIGCAMQRRg8MgYIBBBFGDwyBggFEEUYPTIGCAYQRRg8MgYIBxBFGDzSAQgxMzI4ajBqN6gCALACAA&sourceid=chrome&source=chrome.ob&ie=UTF-8#lrd=0x3be7c9b3e533a15f:0x187d9dba2b1a4f6b,1,,,,";
 
 const TESTIMONIALS = [
@@ -89,7 +89,7 @@ const TESTIMONIALS = [
     role: "Google Review · 3 reviews",
     date: "11 months ago",
     rating: 5,
-    image: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80",
+    image: "https://www.timexceramic.com/uploads/products/Google-Review-1.webp",
     showroomLabel: "Timex Experience Centre, Mumbai",
   },
   {
@@ -98,7 +98,7 @@ const TESTIMONIALS = [
     role: "Google Review · Local Guide (106 reviews)",
     date: "7 months ago",
     rating: 5,
-    image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80",
+    image: "https://www.timexceramic.com/uploads/products/Google-Review-2.webp",
     showroomLabel: "Timex Flagship Studio",
   },
   {
@@ -107,7 +107,7 @@ const TESTIMONIALS = [
     role: "Google Review · 5 reviews",
     date: "11 months ago",
     rating: 5,
-    image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80",
+    image: "https://www.timexceramic.com/uploads/products/Google-Review-3.webp",
     showroomLabel: "Timex Design Gallery",
   },
   {
@@ -116,7 +116,7 @@ const TESTIMONIALS = [
     role: "Google Review · 4 reviews",
     date: "2 years ago",
     rating: 5,
-    image: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80",
+    image: "https://www.timexceramic.com/uploads/products/Google-Review-4.webp",
     showroomLabel: "Timex Experience Centre, Mumbai",
   },
   {
@@ -125,7 +125,7 @@ const TESTIMONIALS = [
     role: "Google Review · 3 reviews",
     date: "2 years ago",
     rating: 5,
-    image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80",
+    image: "https://www.timexceramic.com/uploads/products/Google-Review-5.webp",
     showroomLabel: "Timex Flagship Studio",
   },
   {
@@ -134,7 +134,25 @@ const TESTIMONIALS = [
     role: "Google Review · 7 reviews",
     date: "11 months ago",
     rating: 5,
-    image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80",
+    image: "https://www.timexceramic.com/uploads/products/Google-Review-6.webp",
+    showroomLabel: "Timex Design Gallery",
+  },
+  {
+    quote: "Timex ceramic only dealing in imported tiles they only focus in premium tiles 500 plus imported tiles collection service is good and sachin bhai always focus exclusive product different from other importer Timex ceramic number one tiles importer in india",
+    author: "Rahul Yadav",
+    role: "Google Review · 1 reviews",
+    date: "11 months ago",
+    rating: 5,
+    image: "https://www.timexceramic.com/uploads/products/Google-Review-7.webp",
+    showroomLabel: "Timex Design Gallery",
+  },
+  {
+    quote: "My personally favorite collection is arenta series 400mm×600mm made in spain best tiles showroom in india tiles collection are excellent and sachin bhai is best",
+    author: "Meena Mishra",
+    role: "Google Review · 1 reviews",
+    date: "11 months ago",
+    rating: 5,
+    image: "https://www.timexceramic.com/uploads/products/Google-Review-8.webp",
     showroomLabel: "Timex Design Gallery",
   },
 ];
@@ -234,11 +252,11 @@ export function WhyTimexSection() {
   const reviewTouchEndX = useRef<number | null>(null);
 
   // Calculate real 0-indexed review index for counter & right photo block
-  const realActiveIndex = 
-    slideIndex === 0 
-      ? TESTIMONIALS.length - 1 
-      : slideIndex === extendedReviews.length - 1 
-        ? 0 
+  const realActiveIndex =
+    slideIndex === 0
+      ? TESTIMONIALS.length - 1
+      : slideIndex === extendedReviews.length - 1
+        ? 0
         : slideIndex - 1;
 
   const currentTestimonial = TESTIMONIALS[realActiveIndex] || TESTIMONIALS[0];
@@ -447,11 +465,10 @@ export function WhyTimexSection() {
                   key={dotIdx}
                   onClick={() => setCurrentFeatureIndex(dotIdx)}
                   aria-label={`Go to point ${dotIdx + 1}`}
-                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                    currentFeatureIndex === dotIdx
-                      ? "w-7 bg-[#C95745]"
-                      : "w-2 bg-[#101B38]/20 hover:bg-[#101B38]/40"
-                  }`}
+                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${currentFeatureIndex === dotIdx
+                    ? "w-7 bg-[#C95745]"
+                    : "w-2 bg-[#101B38]/20 hover:bg-[#101B38]/40"
+                    }`}
                 />
               ))}
             </div>
@@ -469,7 +486,7 @@ export function WhyTimexSection() {
 
         {/* 3. Bottom Horizontal Testimonial & Showroom Block */}
         <Reveal direction="up" delay={0.2} className="mt-14 md:mt-20">
-          <div 
+          <div
             className="grid grid-cols-1 lg:grid-cols-12 rounded-[2px] overflow-hidden shadow-xl border border-[#DED9D0] bg-[#FCFBF8]"
             onMouseEnter={() => setIsReviewPaused(true)}
             onMouseLeave={() => setIsReviewPaused(false)}
@@ -523,18 +540,18 @@ export function WhyTimexSection() {
 
             {/* Middle Block: Testimonial & Genuine Google Review Horizontal Carousel */}
             <div className="lg:col-span-4 bg-[#FCFBF8] border-t lg:border-t-0 lg:border-l border-[#DED9D0] relative overflow-hidden flex flex-col min-h-[340px] sm:min-h-[300px] lg:min-h-full">
-              <div 
+              <div
                 className="flex h-full w-full"
                 style={{
                   transform: `translateX(-${slideIndex * 100}%)`,
-                  transition: isTransitioning 
-                    ? (prefersReducedMotion ? "none" : "transform 650ms cubic-bezier(0.16, 1, 0.3, 1)") 
+                  transition: isTransitioning
+                    ? (prefersReducedMotion ? "none" : "transform 650ms cubic-bezier(0.16, 1, 0.3, 1)")
                     : "none"
                 }}
                 onTransitionEnd={handleSlideTransitionEnd}
               >
                 {extendedReviews.map((review, idx) => (
-                  <div 
+                  <div
                     key={idx}
                     className="min-w-full w-full p-8 md:p-10 flex flex-col justify-between shrink-0 select-none"
                     aria-hidden={idx !== slideIndex}

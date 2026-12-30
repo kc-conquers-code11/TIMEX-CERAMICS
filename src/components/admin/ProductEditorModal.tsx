@@ -155,7 +155,7 @@ const MATERIAL_OPTIONS = [
   "Glazed Vitrified (GVT)",
   "Full Body Vitrified",
   "Porcelain",
-  "Ceramic Tiles",
+  "Ceramic Wall Tile",
   "Double Charge",
   "Sintered Stone",
 ];
@@ -315,16 +315,10 @@ function SpecSelectField({
     if (unspecified) return "";
     if (inOptions) return trimmed;
     if (trimmed.toLowerCase() === "matte" && options.includes("Matt")) return "Matt";
-    if (trimmed.toLowerCase() === "ceramic wall tile" && options.includes("Ceramic Tiles")) {
-      return "Ceramic Tiles";
-    }
     return "__CUSTOM__";
   });
   const [customVal, setCustomVal] = useState<string>(() => {
-    const isNormalizedAlias =
-      (trimmed.toLowerCase() === "matte" && options.includes("Matt")) ||
-      (trimmed.toLowerCase() === "ceramic wall tile" && options.includes("Ceramic Tiles"));
-    if (isNormalizedAlias || unspecified || inOptions) {
+    if ((trimmed.toLowerCase() === "matte" && options.includes("Matt")) || unspecified || inOptions) {
       return "";
     }
     return trimmed;
@@ -347,14 +341,6 @@ function SpecSelectField({
         setCustomVal("");
         setValidationError("");
         onChange("Matt");
-      } else if (
-        nextTrimmed.toLowerCase() === "ceramic wall tile" &&
-        options.includes("Ceramic Tiles")
-      ) {
-        setMode("Ceramic Tiles");
-        setCustomVal("");
-        setValidationError("");
-        onChange("Ceramic Tiles");
       } else {
         setMode("__CUSTOM__");
         setCustomVal(nextTrimmed);
@@ -1252,8 +1238,6 @@ export function ProductEditorModal({
           : editingProduct.finish || "",
         material: isSpecUnspecified(editingProduct.material)
           ? ""
-          : editingProduct.material?.trim().toLowerCase() === "ceramic wall tile"
-          ? "Ceramic Tiles"
           : editingProduct.material || "",
         origin: isSpecUnspecified(editingProduct.origin)
           ? ""
