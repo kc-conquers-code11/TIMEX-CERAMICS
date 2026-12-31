@@ -20,7 +20,7 @@ async function fetchDynamicTaxonomies(): Promise<NavigationFilterGroup[] | null>
       const [catsRes, spacesRes, taxNavRes] = await Promise.all([
         fetch(`/api/v1/taxonomies/categories?status=published`),
         fetch(`/api/v1/spaces?status=published`),
-        fetch(`/api/v1/seo/taxonomy-navigation?_t=${Date.now()}`),
+        fetch(`/api/v1/seo/taxonomy-navigation`),
       ]);
 
       let catItems: FilterItem[] | undefined;

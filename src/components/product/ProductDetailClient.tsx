@@ -498,8 +498,9 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
     const identifier = initialProduct?.slug || initialProduct?.id || initialProduct?.code;
     if (!identifier) return;
 
-    const refreshProduct = () => {
-      fetch(`/api/v1/products/${identifier}?activeOnly=true&_t=` + Date.now())
+    const refreshProduct = (includeAllRelated = false) => {
+      const bust = includeAllRelated ? `&_t=${Date.now()}` : "";
+      fetch(`/api/v1/products/${identifier}?activeOnly=true${bust}`)
         .then((res) => res.json())
         .then((data) => {
           if (data.success && data.product) {
@@ -508,7 +509,11 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
         })
         .catch(() => {});
 
-      fetch(`/api/v1/products?activeOnly=true&_t=` + Date.now())
+      if (!includeAllRelated && initialRelated.length > 0) {
+        return;
+      }
+
+      fetch(`/api/v1/products?activeOnly=true${bust}`)
         .then((res) => res.json())
         .then((data) => {
           if (data.success && Array.isArray(data.products)) {
@@ -543,27 +548,29 @@ export function ProductDetailClient({ product: initialProduct, relatedProducts: 
         .catch(() => {});
     };
 
-    refreshProduct();
+    refreshProduct(false);
 
     const handleCustomUpdate = (e: any) => {
       const updatedSlug = e?.detail?.slug || e?.detail?.product?.slug || e?.detail?.id;
       if (!updatedSlug || updatedSlug === identifier || updatedSlug === product?.slug || updatedSlug === product?.id) {
-        refreshProduct();
+        refreshProduct(true);
       }
     };
 
+    const handleStorageUpdate = () => refreshProduct(true);
+
     window.addEventListener("product-updated" as any, handleCustomUpdate);
-    window.addEventListener("storage", refreshProduct);
+    window.addEventListener("storage", handleStorageUpdate);
 
     return () => {
       window.removeEventListener("product-updated" as any, handleCustomUpdate);
-      window.removeEventListener("storage", refreshProduct);
+      window.removeEventListener("storage", handleStorageUpdate);
     };
-  }, [initialProduct?.slug, initialProduct?.id, initialProduct?.code, product?.slug, product?.id]);
+  }, [initialProduct?.slug, initialProduct?.id, initialProduct?.code, initialRelated.length, product?.slug, product?.id]);
 
   // Sync latest space hero images from Admin Spaces API
   useEffect(() => {
-    fetch(`/api/v1/spaces?_t=${Date.now()}`)
+    fetch(`/api/v1/spaces`)
       .then((res) => {
         if (!res.ok) throw new Error("Failed to load spaces");
         return res.json();
