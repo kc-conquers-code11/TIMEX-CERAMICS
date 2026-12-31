@@ -75,11 +75,20 @@ export default async function HomePage() {
   }));
 
   return (
-    <div className="relative w-full bg-[#F7F5F0] overflow-hidden">
-      {/* Background ambient glows */}
-      <div className="absolute w-[600px] h-[600px] top-[15%] -left-[10%] rounded-full bg-[#EDEAE4] blur-3xl opacity-50 pointer-events-none" />
-      <div className="absolute w-[800px] h-[800px] top-[45%] -right-[15%] rounded-full bg-[#EDEAE4] blur-3xl opacity-60 pointer-events-none" />
-      <div className="absolute w-[600px] h-[600px] bottom-[10%] -left-[10%] rounded-full bg-[#EDEAE4] blur-3xl opacity-40 pointer-events-none" />
+    <div className="relative w-full bg-[#F7F5F0] overflow-x-clip">
+      {/* Background ambient glows (GPU-friendly radial gradients instead of heavy blur-3xl) */}
+      <div
+        className="absolute w-[600px] h-[600px] top-[15%] -left-[10%] rounded-full opacity-50 pointer-events-none"
+        style={{ background: "radial-gradient(circle, #EDEAE4 0%, transparent 70%)" }}
+      />
+      <div
+        className="absolute w-[800px] h-[800px] top-[45%] -right-[15%] rounded-full opacity-60 pointer-events-none"
+        style={{ background: "radial-gradient(circle, #EDEAE4 0%, transparent 70%)" }}
+      />
+      <div
+        className="absolute w-[600px] h-[600px] bottom-[10%] -left-[10%] rounded-full opacity-40 pointer-events-none"
+        style={{ background: "radial-gradient(circle, #EDEAE4 0%, transparent 70%)" }}
+      />
 
       {/* 1. HERO */}
       <HomeHeroSection />
