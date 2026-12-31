@@ -24,20 +24,55 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
-  const allProducts = await getProducts({ includeInactive: false });
+  const [allProducts, initialBlogs] = await Promise.all([
+    getProducts({ includeInactive: false }),
+    getBlogs(),
+  ]);
   const publishedCategories = getPublishedCategories();
-  const initialBlogs = await getBlogs();
 
   const seenNew = new Set<string>();
-  const initialNewArrivals = allProducts.filter((p: any) => {
-    if (p.is_trashed || p.isTrashed) return false;
-    if (p.isActive === false || p.is_active === false || p.status === "Inactive" || p.status === "Draft") return false;
-    if (!Boolean(p.isNewArrival || p.is_new_arrival)) return false;
-    const key = p.id || p.slug;
-    if (seenNew.has(key)) return false;
-    seenNew.add(key);
-    return true;
-  });
+  const initialNewArrivals = allProducts
+    .filter((p: any) => {
+      if (p.is_trashed || p.isTrashed) return false;
+      if (p.isActive === false || p.is_active === false || p.status === "Inactive" || p.status === "Draft") return false;
+      if (!Boolean(p.isNewArrival || p.is_new_arrival)) return false;
+      const key = p.id || p.slug;
+      if (seenNew.has(key)) return false;
+      seenNew.add(key);
+      return true;
+    })
+    .map((p: any) => ({
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      images: Array.isArray(p.images) && p.images.length > 0 ? [p.images[0]] : [],
+      thumbnail: p.thumbnail,
+      image: p.image,
+      categoryId: p.categoryId,
+      category_id: p.category_id,
+      category: p.category,
+      category_name: p.category_name,
+      description: typeof p.description === "string" ? p.description.slice(0, 180) : "",
+      short_description: p.short_description,
+      look: p.look,
+      finish: p.finish,
+      isNewArrival: true,
+    }));
+
+  // FeaturedCollectionsCarouselSection only needs lightweight product fields (not full specs/mappings)
+  const featuredLightProducts = allProducts.map((p: any) => ({
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    images: Array.isArray(p.images) && p.images.length > 0 ? [p.images[0]] : [],
+    categoryId: p.categoryId,
+    category_id: p.category_id,
+    category: p.category,
+    is_trashed: p.is_trashed,
+    isActive: p.isActive,
+    is_active: p.is_active,
+    status: p.status,
+  }));
 
   return (
     <div className="relative w-full bg-[#F7F5F0] overflow-hidden">
@@ -58,7 +93,7 @@ export default async function HomePage() {
       {/* 4. FEATURED COLLECTION */}
       <FeaturedCollectionsCarouselSection
         initialCategories={publishedCategories}
-        initialProducts={allProducts}
+        initialProducts={featuredLightProducts}
       />
 
       {/* 5. TILES BY SPACE */}
