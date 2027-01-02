@@ -3072,6 +3072,7 @@ router.get("/taxonomy-navigation", async (req, res) => {
           bodyContent: i.body_content,
         }));
     }
+    res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
     return res.json({ success: true, sections });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });

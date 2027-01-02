@@ -914,12 +914,16 @@ export function EmailsManagerClient() {
                       <td className="px-4 py-3 uppercase text-[10px] text-gray-400">{l.email_type}</td>
                       <td className="px-4 py-3">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          className={`inline-block whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold ${
                             l.status === "SENT" ? "bg-emerald-500/15 text-emerald-400" : "bg-red-500/15 text-red-400"
                           }`}
                           title={l.error_message || ""}
                         >
-                          {l.status}
+                          {l.status === "SENT"
+                            ? "SENT"
+                            : /535|BadCredentials|Invalid login|Username and Password/i.test(l.error_message || "")
+                              ? "SMTP AUTH FAILED (CHECK APP PASSWORD)"
+                              : "FAILED TO SEND TO EMAIL"}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-gray-400 text-[11px]">{new Date(l.created_at).toLocaleString()}</td>

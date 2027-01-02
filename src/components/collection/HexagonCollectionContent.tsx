@@ -12,83 +12,86 @@ interface HexagonCollectionContentProps {
 export const HEXAGON_DEFAULT_FAQS: FaqItem[] = [
   {
     id: "faq-hex-1",
-    question: "1. Where can I find hexagon tiles in Mumbai?",
-    answer: "You can explore the Timex Ceramic Hexagon Tiles collection to discover available designs. Contact the team for information about product specifications, availability and suitability for your project.",
+    question: "01. What are hexagon tiles?",
+    answer: "Hexagon tiles are six-sided tiles that create distinctive geometric compositions on walls and floors. Their interlocking shape introduces visual rhythm, movement and architectural character, offering a creative alternative to conventional square and rectangular tiles.",
   },
   {
     id: "faq-hex-2",
-    question: "2. What are hexagon tiles?",
-    answer: "Hexagon tiles are tiles with six sides that create a repeating geometric pattern when installed. They are available in different materials, sizes, colours and finishes for applications such as decorative walls, kitchen backsplashes and suitable floors.",
+    question: "02. What types of designer hexagon tiles are available?",
+    answer: "Designer hexagon tiles are available in a variety of styles, including geometric patterns, marble-inspired graphics, decorative motifs, cotto-inspired textures, monochromatic finishes and colourful designs. Each style offers a different visual expression for contemporary and traditional interiors.",
   },
   {
     id: "faq-hex-3",
-    question: "3. Where can hexagon wall tiles be used?",
-    answer: "Hexagon wall tiles can be used on selected living room feature walls, kitchen backsplashes, bathroom walls, vanity backdrops, decorative niches and suitable commercial surfaces. Always check the product's intended application before installation.",
+    question: "03. Where can hexagon tiles be used?",
+    answer: "Hexagon tiles can be used for bathroom walls and floors, kitchen backsplashes, living room feature walls, entrance foyers, dining spaces, cafés, restaurants and boutique hotels. Selected products are also suitable for balconies, terraces and outdoor applications.",
   },
   {
     id: "faq-hex-4",
-    question: "4. Are hexagon tiles suitable for kitchen backsplashes?",
-    answer: "Yes, hexagon tiles designed for wall installation can be suitable for kitchen backsplashes. Consider cleaning requirements, resistance to expected exposure and compatibility with the substrate and installation materials.",
+    question: "04. Are hexagon tiles suitable for both walls and floors?",
+    answer: "Yes, many hexagon tiles are designed for both wall and floor applications. However, suitability depends on the individual tile's technical specifications, surface finish, slip resistance and intended usage.",
   },
   {
     id: "faq-hex-5",
-    question: "5. Can hexagon tiles be used for bathroom floors?",
-    answer: "Some hexagon tiles are suitable for bathroom flooring, but not all are designed for wet floors. Check slip performance, surface finish, water absorption and the manufacturer's application recommendations before choosing a product.",
+    question: "05. Are hexagon tiles suitable for modern and luxury interiors?",
+    answer: "Absolutely. The distinctive six-sided geometry, sophisticated colour palettes and expressive surface graphics make hexagon tiles ideal for modern, minimalist, eclectic and luxury interiors. Marble-inspired designs and refined geometric patterns can create particularly striking architectural statements.",
   },
   {
     id: "faq-hex-6",
-    question: "6. How do I choose hexagon floor tiles?",
-    answer: "Consider the room's purpose, expected foot traffic, moisture exposure, tile size, surface finish and maintenance needs. Select a floor-rated product that meets the performance requirements of the intended space.",
+    question: "06. Can different colours and patterns of hexagon tiles be combined?",
+    answer: "Yes, one of the most distinctive advantages of hexagon tiles is their ability to create personalised compositions. Compatible colours, patterns and textures can be combined to create tonal gradations, artistic arrangements, monochromatic surfaces or bold geometric expressions.",
   },
   {
     id: "faq-hex-7",
-    question: "7. Are hexagon ceramic tiles suitable for modern homes?",
-    answer: "Yes. Hexagon ceramic tiles can complement contemporary homes through their geometric pattern and range of design possibilities. They can be used on suitable walls and other surfaces according to the product specifications.",
+    question: "07. Can hexagon tiles be used to create decorative tile rugs?",
+    answer: "Yes, patterned hexagon tiles are an excellent choice for creating decorative tile rugs. They can visually define dining areas, entrance foyers, living spaces and hospitality interiors while adding an artistic focal point to the flooring.",
   },
   {
     id: "faq-hex-8",
-    question: "8. Are imported hexagon tiles available in Mumbai?",
-    answer: "Timex Ceramic showcases curated tile collections for customers seeking distinctive designs. Contact the team to confirm whether particular imported hexagon tiles are currently available, along with their country of origin and specifications.",
+    question: "08. Are hexagon tiles suitable for bathrooms and kitchens?",
+    answer: "Hexagon tiles are a versatile choice for bathroom feature walls, vanity backdrops, kitchen backsplashes and suitable flooring applications. Their geometric format adds character to functional spaces. Appropriate moisture resistance, slip resistance and maintenance requirements should be considered during selection.",
   },
   {
     id: "faq-hex-9",
-    question: "9. Do hexagon tiles make a room look smaller?",
-    answer: "The effect depends on the tile size, colour, grout contrast, lighting and overall layout. Lighter colours and a coordinated palette can create a more open visual impression, while strong contrasts can make the geometric pattern more prominent.",
+    question: "09. Can hexagon tiles be used for balconies, terraces and outdoor spaces?",
+    answer: "Selected hexagon tiles specifically rated for outdoor applications can be used in balconies, courtyards, terraces and other outdoor spaces. Product suitability, weather resistance, slip resistance and installation requirements should be verified before selection.",
   },
   {
     id: "faq-hex-10",
-    question: "10. Which grout colour works best with hexagon tiles?",
-    answer: "Matching grout creates a more continuous appearance, while contrasting grout highlights the six-sided shape of each tile. The best choice depends on the design concept, tile colour, maintenance preferences and installation requirements.",
+    question: "10. How can hexagon tiles be combined with other flooring materials?",
+    answer: "Hexagon tiles can create distinctive geometric transitions when combined with wood-look tiles, marble, stone or concrete-inspired flooring. Their unconventional edges allow for creative transitions between materials, helping define different functional zones within open-plan spaces. Appropriate installation and transition detailing are essential.",
   },
   {
     id: "faq-hex-11",
-    question: "11. Are hexagon tiles suitable for commercial projects?",
-    answer: "Suitable hexagon tiles can be considered for cafes, restaurants, boutique stores, hotels, offices and other commercial spaces. Confirm the product's durability, slip performance, maintenance requirements and suitability for the intended use.",
+    question: "11. How does grout colour influence the appearance of hexagon tiles?",
+    answer: "Matching grout creates a more continuous and understated surface, while contrasting grout emphasises the six-sided geometry. For patterned hexagon tiles, carefully selected grout can enhance the continuity of graphics without interrupting the overall design.",
   },
   {
     id: "faq-hex-12",
-    question: "12. Are hexagon tiles difficult to install?",
-    answer: "Hexagon tiles require careful alignment, spacing and cutting to maintain a consistent pattern. Professional installation is recommended, particularly for large surfaces, intricate layouts and areas where waterproofing is important.",
+    question: "12. Are hexagon tiles difficult to install or maintain?",
+    answer: "Hexagon tiles require precise planning, alignment and cutting to achieve a well-balanced geometric layout. Professional installation is recommended, particularly for intricate patterns and material transitions. Maintenance depends primarily on the tile material, surface finish and grout selection.",
   },
   {
     id: "faq-hex-13",
-    question: "13. How do architects select hexagon tiles for a project?",
-    answer: "Architects should evaluate the design concept, tile dimensions, material, finish, technical specifications, installation details, maintenance requirements, quantities and availability. Samples and layout drawings can help verify the intended result before installation.",
+    question: "13. How much do premium imported hexagon tiles cost in India?",
+    answer: "The price of imported hexagon tiles varies depending on their country of origin, dimensions, material, surface finish, design complexity and manufacturing technique. Contact Timex Ceramic or your nearest authorised dealer for collection-specific pricing and availability.",
   },
   {
     id: "faq-hex-14",
-    question: "14. Can hexagon tiles be combined with other tile shapes?",
-    answer: "Yes. Hexagon tiles can be paired with rectangular, square or other geometric tiles to create contrast or define separate areas. Plan the transitions carefully to achieve a coordinated design and technically appropriate installation.",
+    question: "14. What makes Timex Ceramic's Hexagon Collection distinctive?",
+    answer: "Timex Ceramic's Hexagon Collection brings together carefully curated international designs that explore geometry, colour, texture and artistic expression. From the expressive colour combinations of Hex Fika to the intricate decorative patterns of Veracruz Hexagon, our collections offer distinctive design possibilities for walls and floors.\n\nWith over 25 years of expertise in imported designer tiles, Timex Ceramic brings global design sensibilities to Indian architecture and interiors.",
   },
   {
     id: "faq-hex-15",
-    question: "15. Where can I explore designer hexagon tiles for a project in Mumbai?",
-    answer: "Visit the Timex Ceramic Hexagon Tiles category page and contact the team to discuss available designs and options for your residential or commercial project.",
+    question: "15. Where can I buy premium imported hexagon tiles in India?",
+    answer: "Timex Ceramic offers a curated collection of premium imported hexagon tiles through its extensive dealer and distributor network across India.\n\nArchitects, interior designers, developers and homeowners can explore our collections at the Timex Ceramic Experience Centre in Mumbai or connect with our team to locate their nearest authorised dealer for product selection, availability and project enquiries.",
   },
 ];
 
 export function HexagonCollectionContent({ faqs }: HexagonCollectionContentProps) {
-  const displayFaqs = faqs && faqs.length >= 15 ? faqs : HEXAGON_DEFAULT_FAQS;
+  const displayFaqs =
+    faqs && faqs.length === 15 && faqs[0]?.question?.startsWith("01.")
+      ? faqs
+      : HEXAGON_DEFAULT_FAQS;
   const [openFaqIndices, setOpenFaqIndices] = useState<Set<number>>(new Set([0]));
 
   const toggleFaq = (idx: number) => {
@@ -107,343 +110,220 @@ export function HexagonCollectionContent({ faqs }: HexagonCollectionContentProps
     <section className="w-full mt-16 md:mt-24 border-t border-[#DED9D0] bg-[#EDEAE4] py-16 md:py-24 relative overflow-hidden">
       <div className="max-w-5xl mx-auto px-6 md:px-10 text-[#333333]">
         {/* H1 Heading */}
-        <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-[#101B38] leading-tight tracking-tight mb-6">
-          Hexagon Tiles in Mumbai – Designer Wall &amp; Floor Tiles for Modern Spaces
+        <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-[#101B38] leading-tight tracking-tight mb-4">
+          Designer Hexagon Tiles - Geometry Beyond the Ordinary
         </h1>
+
+        <p className="text-sm md:text-base font-semibold text-[#101B38] mb-4">
+          Six sides. Endless expressions.
+        </p>
 
         {/* Introductory Paragraphs */}
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Add a distinctive geometric touch to your interiors with the hexagon tile collection at Timex Ceramic. Defined by their six-sided shape, hexagon tiles bring together creativity, visual rhythm and contemporary elegance, making them an eye-catching choice for walls, floors and decorative features.
+          Discover a new dimension of surface design with Timex Ceramic&apos;s curated collection of imported hexagon tiles. Moving beyond conventional square and rectangular formats, hexagonal tiles introduce a distinctive visual rhythm, architectural character and creative freedom to walls and floors.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Whether you are designing a modern apartment, upgrading a kitchen, creating a statement bathroom or planning a boutique commercial space, hexagon tiles offer a versatile way to introduce pattern and personality into your design.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          If you are searching for hexagon tiles in Mumbai, explore designs that complement a variety of interior styles, from understated contemporary spaces to bold, design-led environments. Use them to create a striking backsplash, a geometric feature wall, a stylish bathroom finish or an accent floor that stands apart from conventional tile layouts.
+          From understated monochromatic surfaces and earthy textures to intricate patterns, marble-inspired graphics and expressive colour combinations, our Hexagon Collection transforms geometry into a design statement.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          At Timex Ceramic, discover tile designs for homeowners, architects, interior designers, builders, developers and commercial project professionals looking to create distinctive spaces.
+          Explore premium designer hexagon tiles at our Mumbai Experience Centre and through our extensive dealer network across India.
         </p>
 
-        {/* Section 1: Explore Hexagon Tile Designs in Mumbai */}
+        {/* Section 1: Hexagon Tiles - Where Geometry Meets Creativity */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Explore Hexagon Tile Designs in Mumbai
+          Hexagon Tiles - Where Geometry Meets Creativity
         </h2>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          The beauty of hexagon tiles lies in their ability to transform a simple surface into a design feature. Their geometric shape creates natural visual movement, while different colours, textures, finishes and layouts offer opportunities to personalise an interior.
+          The beauty of hexagonal tiles lies in their ability to create visually engaging compositions through a single distinctive shape. Their interlocking geometry allows patterns, colours and textures to flow across surfaces, creating a sense of movement and individuality.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Explore hexagon tile designs in Mumbai for projects that call for a creative yet considered finish.
+          Our curated collection explores diverse design expressions:
         </p>
 
-        <ul className="space-y-2.5 my-4 pl-5 list-disc text-sm md:text-base text-[#333333]/90 leading-relaxed">
+        <ul className="space-y-2.5 my-4 pl-5 list-disc text-sm md:text-base text-[#333333]/90 leading-relaxed mb-8 md:mb-10">
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Contemporary hexagon tiles:</strong>{" "}Bring a clean, geometric aesthetic to modern apartments, kitchens and bathrooms.
+            <strong className="font-semibold text-[#101B38]">Geometric Hexagon Tiles:</strong>{" "}Intricate graphics and angular compositions that create striking visual depth and contemporary architectural expressions.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Decorative hexagon tiles:</strong>{" "}Create attractive focal points on selected walls, backsplashes and accent surfaces.
+            <strong className="font-semibold text-[#101B38]">Patterned Hexagon Tiles:</strong>{" "}Decorative motifs and artistic graphics that bring individuality and character to walls and floors.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Textured hexagon tiles:</strong>{" "}Introduce surface variation and depth where the product&apos;s finish suits the intended application.
+            <strong className="font-semibold text-[#101B38]">Marble-Inspired Hexagon Tiles:</strong>{" "}The timeless elegance of marble graphics reimagined through contemporary geometry.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Monochrome hexagon tiles:</strong>{" "}Combine black, white and neutral tones for a balanced, contemporary look.
+            <strong className="font-semibold text-[#101B38]">Colourful Hexagon Tiles:</strong>{" "}Expressive colour palettes that encourage creative combinations, tonal transitions and personalised compositions.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Colourful hexagon tiles:</strong>{" "}Add personality to selected interior features, boutique spaces and creative design schemes.
+            <strong className="font-semibold text-[#101B38]">Earthy &amp; Textured Hexagon Tiles:</strong>{" "}Warm cotto-inspired tones and natural surface expressions that complement organic and contemporary interiors.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Designer hexagon tiles:</strong>{" "}Explore distinctive shapes, colours and finishes that complement a carefully planned interior.
+            <strong className="font-semibold text-[#101B38]">Contemporary Graphic Hexagon Tiles:</strong>{" "}Continuous curved lines and interconnected patterns that introduce movement and fluidity within a geometric format.
           </li>
         </ul>
 
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          From subtle geometric details to bold patterned surfaces, hexagon tiles provide a creative foundation for distinctive architectural and interior design.
-        </p>
-
-        {/* Section 2: Hexagon Wall Tiles in Mumbai – Make Your Walls Stand Out */}
+        {/* Section 2: One Shape. Endless Design Possibilities. */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Hexagon Wall Tiles in Mumbai – Make Your Walls Stand Out
-        </h2>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Walls provide an opportunity to introduce shape, texture and contrast without changing the entire design scheme. Hexagon wall tiles can turn an ordinary surface into a focal point through their distinctive geometry and creative layouts.
-        </p>
-
-        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
-          Hexagon Tiles for Living Room Feature Walls
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Create a statement behind a television unit, decorative shelving or a display area. Neutral hexagon tiles can complement contemporary furniture, while contrasting shades can establish a more expressive visual feature.
-        </p>
-
-        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
-          Hexagon Tiles for Kitchen Backsplashes
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Use hexagon wall tiles to introduce a geometric detail behind a countertop or cooking area. Choose colours that coordinate with your cabinetry, countertop material and fittings for a cohesive kitchen design.
-        </p>
-
-        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
-          Hexagon Tiles for Commercial Interiors
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          In cafes, restaurants, boutique retail stores and office reception areas, hexagon tiles can reinforce a distinctive design concept. Consider using them on selected walls, counters or decorative surfaces to create a memorable interior.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          When choosing hexagon wall tiles in Mumbai, consider the scale of the surface, grout colour, pattern alignment, lighting and maintenance requirements.
-        </p>
-
-        {/* Section 3: Hexagon Tiles for Kitchens in Mumbai */}
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Hexagon Tiles for Kitchens in Mumbai
-        </h2>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          A kitchen can be both functional and expressive. Hexagon tiles bring a contemporary geometric pattern to kitchen walls and backsplashes, complementing everything from minimalist cabinetry to more characterful interiors.
-        </p>
-
-        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
-          Create a Distinctive Kitchen Backsplash
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          A hexagon backsplash can become the visual highlight of your kitchen. White and neutral tiles suit understated interiors, while darker or more colourful designs can create contrast against lighter cabinetry.
-        </p>
-
-        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
-          Coordinate Colours and Materials
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Pair hexagon tiles with wood, stone-inspired countertops, metallic fittings or simple cabinetry. A restrained palette can create a sophisticated look, while contrasting tones add personality.
-        </p>
-
-        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
-          Choose a Practical Finish
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Kitchen surfaces can be exposed to oil, food splashes, water and frequent cleaning. Select tiles suitable for the intended location and follow the manufacturer&apos;s recommendations for cleaning, grout selection and maintenance.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          For homeowners and designers exploring hexagon tiles for kitchens in Mumbai, the right combination of colour, shape and finish can bring individuality to an everyday space.
-        </p>
-
-        {/* Section 4: Hexagon Tiles for Bathrooms in Mumbai – Geometric Style Meets Elegance */}
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Hexagon Tiles for Bathrooms in Mumbai – Geometric Style Meets Elegance
-        </h2>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Bathrooms are ideal spaces for creative tile layouts. Hexagon tiles can introduce a sense of order and visual interest, whether used across a selected wall, around a vanity or on a suitable bathroom floor.
-        </p>
-
-        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
-          Hexagon Bathroom Wall Tiles
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Create a feature behind the mirror, vanity or shower area with a carefully selected hexagon design. Light tones can support a calm, spa-inspired aesthetic, while darker shades introduce contrast and definition.
-        </p>
-
-        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
-          Hexagon Bathroom Floor Tiles
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          For bathroom flooring, choose a product specifically suitable for wet-area floors. Its slip performance, surface texture, water absorption and maintenance requirements should be assessed for the intended conditions.
-        </p>
-
-        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
-          Design a Cohesive Bathroom
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Coordinate hexagon tiles with simple sanitaryware, suitable lighting, neutral paint colours and complementary materials. You can also combine them with other tile shapes to establish a clear distinction between different areas.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          When selecting hexagon tiles for bathrooms in Mumbai, account for moisture exposure, ventilation, waterproofing, grout maintenance and the technical suitability of the chosen product.
-        </p>
-
-        {/* Section 5: Hexagon Floor Tiles in Mumbai – A Creative Foundation for Your Interiors */}
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Hexagon Floor Tiles in Mumbai – A Creative Foundation for Your Interiors
-        </h2>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Flooring influences how a room looks, feels and functions. Hexagon floor tiles offer an alternative to conventional rectangular formats, creating geometric layouts that can complement modern and traditional design concepts.
-        </p>
-
-        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
-          Hexagon Tiles for Living Rooms and Entrance Areas
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Use suitable hexagon floor tiles to define an entrance, highlight a selected area or complement a contemporary interior. The overall effect depends on the tile size, colour palette, grout lines and layout.
-        </p>
-
-        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
-          Hexagon Tiles for Boutique Commercial Spaces
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          In selected retail, hospitality and office interiors, geometric flooring can contribute to a distinctive brand environment. Choose products according to expected foot traffic, cleaning frequency and durability requirements.
-        </p>
-
-        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
-          Plan Your Tile Layout Carefully
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Hexagon tiles create a repeating pattern, so alignment and grout colour play an important role in the finished appearance. For larger projects, review samples and layout plans before installation.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          Before choosing any hexagon floor tiles, confirm that the tile is rated for flooring and suitable for the anticipated traffic, moisture exposure, and slip-risk conditions.
-        </p>
-
-        {/* Section 6: Designer Hexagon Tiles in Mumbai for Premium Interiors */}
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Designer Hexagon Tiles in Mumbai for Premium Interiors
+          One Shape. Endless Design Possibilities.
         </h2>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Good design often comes down to the details.
+          Hexagon tiles offer creative possibilities that extend far beyond conventional tile arrangements.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Hexagon tiles offer a distinctive alternative to standard tile shapes, allowing architects and interior designers to introduce geometric character while maintaining a cohesive material palette.
+          Combine contrasting colours to create bold compositions, experiment with tonal gradations for a softer visual transition, or introduce patterned tiles alongside understated surfaces for a balanced architectural expression.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          They can complement minimalist apartments, luxury residences, contemporary villas, boutique hotels, restaurants, cafes and selected commercial spaces.
+          Create honeycomb-inspired layouts, decorative tile rugs, geometric feature walls or seamless transitions between different surface materials.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          For residential projects, designer hexagon tiles can add personality to kitchen backsplashes, bathroom walls, decorative niches and selected flooring areas.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          For commercial developments, they can help define reception areas, feature walls, display zones and other carefully planned surfaces.
+          The choice of grout further enhances the design. Complementary grout allows patterns to flow naturally, while contrasting grout accentuates the distinctive six-sided geometry.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          When specifying designer hexagon tiles in Mumbai, consider the design intent alongside tile dimensions, finish, installation complexity, availability and maintenance requirements.
+          Whether used across an entire surface or as a carefully positioned design accent, hexagonal tiles offer the freedom to create truly individual spaces.
         </p>
 
-        {/* Section 7: Imported Hexagon Tiles in Mumbai – Explore Distinctive Design Possibilities */}
+        {/* Section 3: Discover Distinctive Hexagon Collections */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Imported Hexagon Tiles in Mumbai – Explore Distinctive Design Possibilities
+          Discover Distinctive Hexagon Collections
+        </h2>
+
+        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
+          Hex Fika - Colour as an Expression
+        </h3>
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
+          An expressive interplay of earthy tones, contemporary colours and distinctive surface graphics. Hex Fika encourages creative colour combinations, transforming walls into personalised geometric compositions.
+        </p>
+
+        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
+          Veracruz Hexagon - Artistry in Every Detail
+        </h3>
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
+          Intricate decorative patterns meet the distinctive hexagonal format, creating surfaces rich in character and visual detail. Veracruz Hexagon is an expressive choice for decorative tile rugs, patterned floors and statement walls.
+        </p>
+
+        {/* Section 4: Hexagon Tiles for Residential and Commercial Spaces */}
+        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
+          Hexagon Tiles for Residential and Commercial Spaces
+        </h2>
+
+        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
+          Bathrooms &amp; Vanity Areas
+        </h3>
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
+          Create distinctive bathroom interiors with geometric feature walls, decorative vanity backdrops and patterned floors. Hexagon tiles introduce visual interest and architectural character, transforming functional spaces into thoughtfully designed retreats.
+        </p>
+
+        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
+          Kitchens &amp; Dining Spaces
+        </h3>
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
+          From expressive kitchen backsplashes to decorative flooring, hexagonal tiles bring personality and rhythm to everyday spaces. Their distinctive geometry complements contemporary cabinetry, natural wood and refined countertop materials.
+        </p>
+
+        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
+          Living Rooms &amp; Feature Walls
+        </h3>
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
+          Introduce artistic compositions, colour combinations and geometric detailing through statement walls, entrance foyers and decorative surfaces. Hexagon tiles can also be used to create distinctive tile rugs that define specific areas within open-plan interiors.
+        </p>
+
+        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
+          Cafés, Restaurants &amp; Hospitality Spaces
+        </h3>
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
+          Create memorable interiors with expressive patterns, distinctive colours and unconventional formats. Designer hexagon tiles offer creative surface solutions for cafés, restaurants, boutique hotels, retail spaces and other design-led commercial environments.
+        </p>
+
+        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] mt-6 mb-2">
+          Balconies, Terraces &amp; Outdoor Spaces
+        </h3>
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
+          Selected outdoor-suitable hexagon tiles can bring decorative character to balconies, courtyards, terraces and transitional spaces. Product suitability, slip resistance and installation requirements should be considered for the intended application.
+        </p>
+
+        {/* Section 5: Imported Hexagon Tiles - Global Design, Distinctive Expression */}
+        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
+          Imported Hexagon Tiles - Global Design, Distinctive Expression
         </h2>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          For projects that call for a particular aesthetic, imported hexagon tiles may offer additional choices in colours, textures, finishes and design details, depending on the available collection.
+          At Timex Ceramic, our approach to international sourcing goes beyond conventional surface design. We handpick collections that explore innovative formats, distinctive graphics, expressive textures and contemporary colour palettes.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          At Timex Ceramic, explore curated tile designs for contemporary interiors and architectural projects. If you are considering imported hexagon tiles in Mumbai, compare the visual finish, dimensions, material composition, country of origin and technical documentation of the individual product.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          For architects, designers and project buyers, it is also important to confirm stock availability, quantities, lead times and batch consistency before finalising a specification.
+          Our Spanish hexagon tile collections reflect the creativity of European surface design, bringing together artistic expression, geometric precision and architectural versatility.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          Choose a design that supports your creative vision while meeting the practical requirements of the space.
+          With over 25 years of expertise in imported designer tiles, Timex Ceramic brings global design perspectives to residential, commercial and hospitality projects across India.
         </p>
 
-        {/* Section 8: Hexagon Ceramic Tiles in Mumbai – Choosing the Right Option */}
+        {/* Section 6: Why Choose Timex Ceramic? */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Hexagon Ceramic Tiles in Mumbai – Choosing the Right Option
+          Why Choose Timex Ceramic?
         </h2>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Hexagon ceramic tiles are already popular for decorative walls and other applications suited to the particular product. Their geometric format adds details to the interior without relying on elaborate ornamentation.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Before selecting hexagon ceramic tiles, consider the following:
-        </p>
 
         <ul className="space-y-2.5 my-4 pl-5 list-disc text-sm md:text-base text-[#333333]/90 leading-relaxed">
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Application:</strong>{" "}Confirm whether the tile is designed for walls, floors or both.
+            Over 25 years of expertise in imported designer tiles.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Colour and finish:</strong>{" "}Choose a design that complements your furniture, fittings and overall colour palette.
+            Carefully curated international tile collections.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Tile dimensions:</strong>{" "}Consider the scale of the space and the visual effect of the selected hexagon size.
+            A portfolio of over 600 designs across 20+ product categories.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Grout selection:</strong>{" "}The grout colour can either emphasise each individual shape or create a more unified appearance.
+            Distinctive geometric formats, patterns and surface finishes.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Maintenance:</strong>{" "}Review the cleaning instructions and care requirements for the tile and grout.
+            Creative design possibilities for walls and floors.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Installation:</strong>{" "}Hexagonal shapes require careful alignment and cutting. Use a qualified installer familiar with the selected tile format.
+            A dedicated Experience Centre in Mumbai.
+          </li>
+          <li className="pl-1">
+            An extensive pan-India dealer and distributor network.
           </li>
         </ul>
 
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          The right selection can help create a geometric surface that feels intentional, balanced and suited to the project&apos;s design requirements.
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mt-4 mb-8 md:mb-10">
+          Whether you are an architect, interior designer, developer or homeowner, discover surfaces that encourage creativity and bring individuality to every architectural project.
         </p>
 
-        {/* Section 9: Why Choose Timex Ceramic for Hexagon Tiles in Mumbai? */}
+        {/* Section 7: Discover Our Hexagon Tile Collection */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Why Choose Timex Ceramic for Hexagon Tiles in Mumbai?
+          Discover Our Hexagon Tile Collection
         </h2>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Finding the right tile involves more than selecting a colour or shape. It requires an understanding of how the material will work within the overall design and the practical demands of the space.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Timex Ceramic offers a curated destination for exploring distinctive tile collections in Mumbai.
-        </p>
-
-        <ul className="space-y-2.5 my-4 pl-5 list-disc text-sm md:text-base text-[#333333]/90 leading-relaxed">
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Curated design options:</strong>{" "}Explore hexagon tile designs for a variety of interior concepts and applications.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Residential and commercial inspiration:</strong>{" "}Consider options for homes, offices, hospitality interiors, retail environments and selected project requirements.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Design-led selection:</strong>{" "}Compare shapes, colours and finishes to develop a cohesive interior palette.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Project-focused enquiries:</strong>{" "}Discuss your design requirements and confirm relevant product specifications with the team.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Mumbai showroom access:</strong>{" "}Connect with Timex Ceramic to enquire about available collections and suitable options for your project.
-          </li>
-        </ul>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          Whether you are a homeowner planning a renovation, an architect developing a material palette, an interior designer creating a feature surface or a contractor coordinating a project, Timex Ceramic can help you explore tile designs aligned with your brief.
-        </p>
-
-        {/* Section 10: Discover Hexagon Tile Designs at Timex Ceramic */}
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Discover Hexagon Tile Designs at Timex Ceramic
-        </h2>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          From geometric kitchen backsplashes to distinctive bathroom walls and carefully planned feature floors, hexagon tiles offer an expressive way to bring character to your interiors.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Explore the Timex Ceramic Hexagon Tile Collection to discover available designs and find inspiration for your next residential or commercial project.
+          Explore premium imported hexagon tiles at the Timex Ceramic Experience Centre in Mumbai or connect with our dealer network across India.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          For enquiries about hexagon wall tiles in Mumbai, hexagon floor tiles, imported hexagon designs or ceramic hexagon tiles, contact Timex Ceramic to discuss product availability, specifications and project requirements.
+          Discover expressive geometry, experiment with colour and pattern, and explore new possibilities in surface design.
         </p>
 
-        <p className="text-base sm:text-lg font-serif font-bold text-[#101B38] mb-10 md:mb-14">
-          Timex Ceramic – Distinctive Tile Designs for Thoughtfully Designed Spaces.
+        <p className="text-sm md:text-base font-semibold text-[#101B38] pt-2 mb-4">
+          Not just imported. Handpicked.
+        </p>
+
+        <p className="text-sm md:text-base font-semibold text-[#101B38] mb-10 md:mb-14">
+          <a href="/collections">Explore Collection</a>
+          {" | "}
+          <a href="/collections">Visit Our Experience Centre</a>
+          {" | "}
+          Find a Dealer
+          {" | "}
+          <a href="/contact">Enquire Now</a>
         </p>
 
         {/* Divider */}
@@ -509,17 +389,18 @@ export function HexagonCollectionContent({ faqs }: HexagonCollectionContentProps
                       {faq.question}
                     </h3>
                     <span
-                      className={`p-1.5 rounded-full bg-[#EDEAE4] text-[#101B38] transition-transform duration-200 shrink-0 ${
-                        isOpen ? "rotate-180 text-[#C95745]" : ""
-                      }`}
+                      className={`p-1.5 rounded-full bg-[#EDEAE4] text-[#101B38] transition-transform duration-200 shrink-0 ${isOpen ? "rotate-180 text-[#C95745]" : ""
+                        }`}
                     >
                       <ChevronDown className="w-4 h-4" />
                     </span>
                   </button>
 
                   {isOpen && (
-                    <div className="px-5 pb-5 md:px-6 md:pb-6 text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed border-t border-[#DED9D0]/50 pt-4">
-                      <p>{renderAnswer(faq.answer)}</p>
+                    <div className="px-5 pb-5 md:px-6 md:pb-6 text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed border-t border-[#DED9D0]/50 pt-4 space-y-3">
+                      {faq.answer.split("\n\n").map((paragraph, pIdx) => (
+                        <p key={pIdx}>{renderAnswer(paragraph)}</p>
+                      ))}
                     </div>
                   )}
                 </div>

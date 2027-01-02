@@ -12,83 +12,71 @@ interface MarbleCollectionContentProps {
 export const MARBLE_DEFAULT_FAQS: FaqItem[] = [
   {
     id: "faq-marble-1",
-    question: "1. Where can I find marble wall tiles in Mumbai?",
-    answer: "You can explore the marble tile collection at Timex Ceramic's Marble Tiles category page. Review the available designs and contact the team for information about product specifications, availability and suitability for your project.",
+    question: "1. What are marble look tiles?",
+    answer: "Marble look tiles recreate the natural beauty of marble through distinctive veining, rich colour variations and refined surface detailing. At Timex Ceramic, our collection goes beyond conventional marble aesthetics, offering innovative formats, decorative patterns and contemporary finishes.",
   },
   {
     id: "faq-marble-2",
-    question: "2. What are marble tiles used for?",
-    answer: "Marble tiles and marble-look tiles can be used for suitable wall and floor applications, including living rooms, bedrooms, kitchen backsplashes, bathroom walls, selected bathroom floors, entrance areas and commercial interiors. The appropriate use depends on the product's technical specifications.",
+    question: "2. What types of marble look tiles does Timex Ceramic offer?",
+    answer: "Timex Ceramic offers a diverse collection of marble look tiles in India, including classic marble designs, modular marble look tiles, decorative subway tiles, geometric patterns, small-format tiles and marble-inspired surfaces with metallic detailing.",
   },
   {
     id: "faq-marble-3",
-    question: "3. What is the difference between natural marble and marble-look tiles?",
-    answer: "Natural marble is a stone formed through geological processes and typically features natural variations in colour and veining. Marble-look tiles are manufactured products designed to reproduce the appearance of marble. Their composition, maintenance requirements and performance depend on the specific material.",
+    question: "3. What are modular marble look tiles?",
+    answer: "Modular marble look tiles combine different coordinated tile sizes to create distinctive laying patterns and visually engaging surfaces. They offer greater design flexibility and bring architectural character to residential and commercial interiors.",
   },
   {
     id: "faq-marble-4",
-    question: "4. Are marble-look tiles suitable for modern homes?",
-    answer: "Yes! Marble-look tiles can complement contemporary homes, minimalist interiors, luxury apartments and traditional design schemes. They are available in different visual styles and can be coordinated with wood, metal, glass and other interior finishes.",
+    question: "4. What is the difference between natural marble and marble look tiles?",
+    answer: "Natural marble is a quarried stone, while marble look tiles recreate its distinctive visual characteristics through advanced manufacturing techniques. Depending on the material and technical specifications, marble look tiles can offer easier maintenance, lower water absorption and greater versatility in formats and finishes.",
   },
   {
     id: "faq-marble-5",
-    question: "5. Which marble tiles are suitable for kitchen walls in Mumbai?",
-    answer: "For backsplashes near cooking and washing zones, consider resistance-to-staining under intended use and follow the manufacturer's cleaning instructions.",
+    question: "5. Can marble look tiles be used for both walls and floors?",
+    answer: "Yes. Timex Ceramic offers marble-inspired designer wall tiles and designer floor tiles suitable for various residential and commercial applications. The appropriate tile should be selected based on its finish, material and technical specifications.",
   },
   {
     id: "faq-marble-6",
-    question: "6. Are marble bathroom tiles suitable for wet areas?",
-    answer: "Marble-inspired tiles can be suitable for bathroom walls and, where specifically rated, bathroom floors and other wet areas. Verify water absorption, surface suitability, slip performance and installation requirements before selecting a product.",
+    question: "6. Are marble look tiles suitable for bathrooms and kitchens?",
+    answer: "Yes. Marble look tiles are an excellent choice for bathroom walls, powder rooms, kitchen backsplashes and other interior applications. Decorative subway tiles, geometric designs and coordinated marble finishes offer distinctive possibilities beyond traditional marble surfaces. Floor applications require suitable slip-resistance ratings.",
   },
   {
     id: "faq-marble-7",
-    question: "7. Which marble floor tiles are best for living rooms?",
-    answer: "The best choice depends on room size, lighting, interior style, foot traffic and maintenance preferences. Consider the tile's surface finish, dimensions, durability specifications and compatibility with the overall design scheme.",
+    question: "7. Can marble look tiles be combined with other tile designs?",
+    answer: "Absolutely. Marble look tiles pair beautifully with wood look tiles, metallic finish tiles, textured wall tiles and geometric tiles. Combining different colours, textures and formats creates layered, sophisticated interiors with a distinctive design identity.",
   },
   {
     id: "faq-marble-8",
-    question: "8. Are marble-look tiles easy to maintain?",
-    answer: "Maintenance depends on the tile material, surface finish, grout and installation. Follow the manufacturer's care instructions and use suitable cleaning products. Avoid assuming that every marble-look tile has identical stain resistance or maintenance requirements.",
+    question: "8. Are marble look tiles suitable for hotels, restaurants and commercial spaces?",
+    answer: "Yes. Selected marble look tiles are ideal for luxury hotels, restaurants, cafés, boutiques and premium commercial interiors. Their diverse formats, decorative patterns and refined finishes allow architects and interior designers to create memorable spaces while meeting project-specific technical requirements.",
   },
   {
     id: "faq-marble-9",
-    question: "9. How do I choose marble tile designs in Mumbai for a small room?",
-    answer: "Lighter colours, restrained veining and a coordinated palette can help create a more open visual impression. Consider tile dimensions, grout colour, natural lighting and the relationship between the wall and floor finishes before finalising the design.",
+    question: "9. Does Timex Ceramic offer Italian and Spanish marble look tiles?",
+    answer: "Yes. As a specialist in luxury imported tiles in India, Timex Ceramic curates distinctive Italian and Spanish tile collections that combine European design sensibilities, innovative formats and contemporary marble-inspired aesthetics.",
   },
   {
     id: "faq-marble-10",
-    question: "10. Are designer marble tiles suitable for hotels and commercial projects?",
-    answer: "Yes, marble-inspired tiles can be considered for selected hotel interiors, reception areas, offices, retail stores and other commercial spaces. Confirm the product's suitability for the expected traffic, cleaning frequency, durability requirements and intended installation.",
+    question: "10. How do you clean and maintain marble look tiles?",
+    answer: "Regular cleaning with a soft cloth or mop and a suitable pH-neutral tile cleaner helps maintain the appearance of marble look tiles. Avoid abrasive cleaning products and follow the recommended care instructions for the specific surface finish, particularly metallic and decorative surfaces.",
   },
   {
     id: "faq-marble-11",
-    question: "11. What should architects and interior designers check before specifying marble tiles?",
-    answer: "Review the tile dimensions, finish, colour variation, technical data, intended application, installation method, maintenance requirements, quantity and availability. For larger projects, also coordinate samples, batch consistency, lead times and relevant compliance requirements.",
+    question: "11. What makes Timex Ceramic's marble collection different?",
+    answer: "Timex Ceramic reimagines marble beyond conventional surfaces. Our curated collection brings together modular formats, decorative subway tiles, geometric compositions, metallic accents and expressive colour palettes, offering architects and interior designers greater creative freedom.",
   },
   {
     id: "faq-marble-12",
-    question: "12. How do I select premium marble tiles for a residential project?",
-    answer: "Start with the design concept, budget, intended application and preferred colour palette. Compare samples under the actual lighting conditions, check technical specifications and coordinate the tiles with the project's furniture, fittings and other surface materials.",
-  },
-  {
-    id: "faq-marble-13",
-    question: "13. Can marble-look tiles be used for both walls and floors?",
-    answer: "Some marble-look tiles are suitable for both applications, while others are designed for a specific use. Always verify the manufacturer's product specifications rather than assuming that a wall tile is suitable for flooring.",
-  },
-  {
-    id: "faq-marble-14",
-    question: "14. Are marble tiles suitable for exterior applications?",
-    answer: "Only products specifically rated for the intended exterior application should be considered. Assess weather exposure, water absorption, substrate conditions, fixing systems and the manufacturer's installation guidance before specification.",
-  },
-  {
-    id: "faq-marble-15",
-    question: "15. Where can I enquire about marble tiles for projects in Mumbai?",
-    answer: "Visit the Timex Ceramic Marble Tiles page and contact the team to discuss available designs, product specifications and your residential or commercial project requirements.",
+    question: "12. Where can I buy premium imported marble look tiles in India?",
+    answer: "Timex Ceramic offers premium imported marble look tiles through its extensive dealer and distributor network across India. Customers, architects and interior designers can also explore the exclusive collections at the Timex Ceramic Experience Centre in Mumbai.",
   },
 ];
 
 export function MarbleCollectionContent({ faqs }: MarbleCollectionContentProps) {
-  const displayFaqs = faqs && faqs.length > 0 ? faqs : MARBLE_DEFAULT_FAQS;
+  const displayFaqs =
+    faqs && faqs.length === 12 && faqs[0]?.question === "1. What are marble look tiles?"
+      ? faqs
+      : MARBLE_DEFAULT_FAQS;
   const [openFaqIndices, setOpenFaqIndices] = useState<Set<number>>(new Set([0]));
 
   const toggleFaq = (idx: number) => {
@@ -107,391 +95,168 @@ export function MarbleCollectionContent({ faqs }: MarbleCollectionContentProps) 
     <section className="w-full mt-16 md:mt-24 border-t border-[#DED9D0] bg-[#EDEAE4] py-16 md:py-24 relative overflow-hidden">
       <div className="max-w-5xl mx-auto px-6 md:px-10 text-[#333333]">
         {/* H1 Heading */}
-        <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-[#101B38] leading-tight tracking-tight mb-6">
-          Marble Wall Tiles in Mumbai – Elegant Marble Tile Designs for Every Space
+        <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-[#101B38] leading-tight tracking-tight mb-4">
+          Luxury Marble Look Tiles in India
         </h1>
+
+        {/* Subheading */}
+        <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#101B38] leading-snug tracking-tight mb-6">
+          Timeless Marble. Contemporary Expressions.
+        </h2>
 
         {/* Introductory Paragraphs */}
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Bring timeless elegance to your interiors with the marble tile collection at Timex Ceramic. Inspired by the natural beauty of marble, these tile designs offer a sophisticated way to introduce luxurious patterns, refined finishes and striking visual details into residential and commercial spaces.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Whether you are designing a contemporary apartment, renovating a luxury bathroom, creating an elegant kitchen or planning a premium commercial interior, the right marble tiles can transform the look and feel of your space.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          If you are searching for <strong className="font-semibold text-[#101B38]">marble wall tiles in Mumbai</strong>, explore a curated selection of designs that complement different architectural styles, interior palettes and project requirements. From understated marble-inspired patterns to dramatic veining and statement finishes, discover possibilities for walls, floors and decorative surfaces.
+          The timeless beauty of marble, reimagined through innovative formats, artistic patterns and refined finishes. Timex Ceramic&apos;s exclusive collection of marble look tiles in India brings together classical elegance and contemporary design, offering distinctive surfaces that go beyond conventional marble aesthetics.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          At Timex Ceramic, we help homeowners, architects, interior designers, developers and project professionals explore tile designs that bring their creative vision to life.
+          From intricate veining and expressive colour palettes to modular compositions, decorative subway formats and metallic detailing, our collection transforms the familiar beauty of marble into extraordinary design possibilities.
         </p>
 
-        {/* Section 1: Explore Marble Tile Designs in Mumbai for Timeless Interiors */}
+        {/* Section 1: Discover Marble Beyond the Conventional */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Explore Marble Tile Designs in Mumbai for Timeless Interiors
+          Discover Marble Beyond the Conventional
         </h2>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Marble has long been associated with elegance, sophistication and architectural beauty. Today, marble-inspired tiles offer versatile design possibilities for interiors ranging from minimal and contemporary to classic and luxurious.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          The right design can make a room feel brighter, create a sense of visual continuity or establish an eye-catching focal point.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Explore marble tile designs in Mumbai for:
+          Our carefully curated collection explores marble through a variety of formats, finishes and design expressions.
         </p>
 
         <ul className="space-y-2.5 my-4 pl-5 list-disc text-sm md:text-base text-[#333333]/90 leading-relaxed">
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Contemporary homes:</strong> Create clean, sophisticated interiors with subtle marble patterns and coordinated finishes.
+            <strong className="font-semibold text-[#101B38]">Classic Marble Look Tiles:</strong> Refined veining, natural colour variations and timeless surface aesthetics.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Luxury apartments and villas:</strong> Introduce statement surfaces that complement premium furniture, lighting and architectural detailing.
+            <strong className="font-semibold text-[#101B38]">Modular Marble Look Tiles:</strong> Coordinated formats that create distinctive layouts and architectural depth.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Hotels and hospitality spaces:</strong> Explore elegant finishes for selected guest areas, reception spaces and interior feature walls.
+            <strong className="font-semibold text-[#101B38]">Marble Subway Tiles:</strong> Contemporary small-format designs that reinterpret traditional marble aesthetics.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Retail stores and offices:</strong> Create polished, cohesive environments that reflect the character of your brand.
+            <strong className="font-semibold text-[#101B38]">Metallic Marble Tiles:</strong> Sophisticated marble-inspired surfaces enhanced with striking metallic accents.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Residential and commercial developments:</strong> Select coordinated wall and floor finishes suited to the project&apos;s design brief and technical requirements.
+            <strong className="font-semibold text-[#101B38]">Decorative &amp; Geometric Marble Tiles:</strong> Artistic patterns and geometric compositions that bring individuality to interior spaces.
           </li>
         </ul>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mt-4 mb-8 md:mb-10">
-          Whether your preference is understated elegance or bold visual drama, marble-look tiles provide opportunities to create distinctive spaces with a considered design approach.
+          Whether you prefer understated elegance or bold architectural expressions, our collection offers versatile possibilities for creating distinctive interiors.
         </p>
 
-        {/* Section 2: Marble Wall Tiles in Mumbai for Sophisticated Interiors */}
+        {/* Section 2: One Aesthetic. Endless Design Possibilities. */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Marble Wall Tiles in Mumbai for Sophisticated Interiors
+          One Aesthetic. Endless Design Possibilities.
         </h2>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Walls play an important role in defining the atmosphere of a room. Marble wall tiles can introduce depth, pattern and refined character without relying on additional decorative elements.
+          Marble is no longer defined by conventional formats or traditional applications. Explore contrasting colours, coordinated sizes, geometric patterns and creative laying combinations that bring a fresh perspective to marble-inspired interiors.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Use marble-inspired wall finishes to create a feature wall in a living room, an elegant backdrop behind a bed, a sophisticated bathroom setting or a statement surface in an entrance or reception area.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Light marble designs can complement neutral colour palettes, natural wood and minimalist furniture. Designs with stronger veining can create visual contrast and become a focal point within the interior.
+          From timeless whites and sophisticated beige tones to dramatic blacks, expressive greens and rich earthy reds, our collection allows architects and interior designers to explore marble as a versatile design element.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          When selecting marble wall tiles in Mumbai, consider the scale of the room, the direction of natural light, the pattern of the tile and how the finish coordinates with other materials.
+          Discover the creative possibilities of modular tiles, decorative subway tiles, geometric tiles and metallic finish tiles, all inspired by the enduring beauty of marble.
         </p>
 
-        {/* Section 3: Marble Kitchen Tiles in Mumbai – A Refined Culinary Space */}
+        {/* Section 3: Marble Look Tiles for Every Space */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Marble Kitchen Tiles in Mumbai – A Refined Culinary Space
+          Marble Look Tiles for Every Space
         </h2>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          A well-designed kitchen balances everyday practicality with visual appeal. Marble-inspired tiles bring a refined aesthetic to kitchen walls, backsplashes and other suitable surfaces, complementing contemporary cabinetry and a variety of countertop materials.
+          Our collection of designer wall tiles and designer floor tiles brings refined aesthetics and distinctive character to residential and commercial interiors.
         </p>
 
         <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
-          Marble Kitchen Wall Tiles
+          Living Rooms &amp; Bedrooms
         </h3>
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Create an elegant backdrop with marble kitchen wall tiles in shades that coordinate with your cabinetry, countertops and fittings. White and light-toned marble patterns can complement bright, contemporary kitchens, while darker designs can introduce contrast and a more dramatic appeal.
+          Create sophisticated interiors with elegant marble-inspired flooring, distinctive modular layouts and statement walls.
         </p>
 
         <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
-          Marble Backsplash Designs
+          Bathrooms &amp; Powder Rooms
         </h3>
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          A marble-look backsplash can become a defining feature behind a hob, sink or preparation counter. Consider the pattern, grout lines, cleaning requirements and suitability of the chosen tile for the intended installation.
+          Transform intimate spaces with expressive marble veining, decorative wall tiles and refined surface combinations.
         </p>
 
         <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
-          Choosing the Right Kitchen Finish
+          Kitchens &amp; Dining Spaces
         </h3>
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
+          Introduce character through marble subway tiles, geometric patterns, decorative backsplashes and elegant flooring.
+        </p>
+
+        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
+          Hotels, Restaurants &amp; Commercial Interiors
+        </h3>
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
+          Create memorable hospitality and commercial spaces with distinctive marble-inspired surfaces, artistic compositions and luxurious metallic detailing.
+        </p>
+
+        {/* Section 4: European Design. Global Inspiration. */}
+        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
+          European Design. Global Inspiration.
+        </h2>
+
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          For kitchen applications, prioritise surfaces that are suitable for the location and practical to maintain. Areas exposed to grease, water and frequent cleaning require particular attention to the manufacturer&apos;s care instructions.
+          As a specialist in luxury imported tiles in India, Timex Ceramic brings together carefully selected collections from leading international manufacturers.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          With the right selection, marble kitchen tiles in Mumbai can help create a kitchen that feels cohesive, sophisticated and designed around your lifestyle.
+          Our range of Italian and Spanish tiles reflects international design trends, innovative manufacturing techniques and refined European aesthetics. From timeless marble interpretations to contemporary decorative surfaces, every collection is curated to offer something distinctive to India&apos;s evolving luxury interior market.
         </p>
 
-        {/* Section 4: Marble Bathroom Tiles in Mumbai – Create Your Personal Retreat */}
+        {/* Section 5: Why Choose Timex Ceramic? */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Marble Bathroom Tiles in Mumbai – Create Your Personal Retreat
+          Why Choose Timex Ceramic?
         </h2>
 
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Transform an everyday bathroom into a calming, spa-inspired space with marble bathroom tiles. The natural-looking patterns and elegant tones of marble-inspired surfaces can bring a sense of openness, continuity and understated luxury to bathroom interiors.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Consider these design possibilities:
-        </p>
-
-        <ul className="space-y-2.5 my-4 pl-5 list-disc text-sm md:text-base text-[#333333]/90 leading-relaxed">
+        <ul className="space-y-2.5 my-4 pl-5 list-disc text-sm md:text-base text-[#333333]/90 leading-relaxed mb-8 md:mb-10">
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Marble shower walls:</strong> Create a coordinated, elegant backdrop using tiles suitable for wet-area installation.
+            Over two decades of expertise in premium imported tiles in India.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Bathroom feature walls:</strong> Highlight the vanity, mirror or bathing area with a distinctive marble pattern.
+            Carefully curated collections from leading international manufacturers.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Light marble designs:</strong> Complement compact bathrooms with bright colours, reflective lighting and simple fittings.
+            Distinctive Italian and Spanish tile designs.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Dark marble finishes:</strong> Introduce contrast and visual depth in contemporary bathroom schemes.
+            Innovative formats, finishes, colours and decorative combinations.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Coordinated wall and floor designs:</strong> Create a cohesive appearance while selecting a floor tile with appropriate wet-area slip performance.
+            Versatile surfaces for residential, hospitality and commercial interiors.
+          </li>
+          <li className="pl-1">
+            An exclusive Experience Centre in Mumbai.
+          </li>
+          <li className="pl-1">
+            An extensive dealer and distributor network across India.
           </li>
         </ul>
 
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          When choosing marble bathroom tiles in Mumbai, confirm water absorption, cleaning requirements and suitability for wet areas. For bathroom floors, select a product specifically appropriate for the expected moisture and slip-risk conditions.
-        </p>
-
-        {/* Section 5: Marble Floor Tiles in Mumbai for Beautiful, Cohesive Spaces */}
+        {/* Section 6: Explore Our Marble Collection Across India */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Marble Floor Tiles in Mumbai for Beautiful, Cohesive Spaces
+          Explore Our Marble Collection Across India
         </h2>
 
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Flooring establishes the foundation of an interior design scheme. Marble-look floor tiles offer the visual appeal of marble-inspired veining and tonal variation, making them suitable for a variety of design concepts.
-        </p>
-
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Explore marble floor tiles in Mumbai for your living rooms, bedrooms, entrance areas and selected commercial interiors, subject to the technical suitability of the chosen product.
-        </p>
-
-        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
-          Marble Floor Tiles for Living Rooms
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Create an elegant foundation for your furniture and décor with marble-inspired flooring. Large-format designs, where available, can help establish a more continuous visual effect, while coordinated wall finishes can enhance the overall design.
-        </p>
-
-        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
-          Marble Floor Tiles for Bedrooms
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Use subtle marble patterns and complementary colours to create a calm, sophisticated bedroom. Coordinate the floor with wardrobes, soft furnishings, lighting and wall finishes for a balanced result.
-        </p>
-
-        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
-          Marble Flooring for Commercial Spaces
-        </h3>
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Marble-look tiles can be considered for selected hotel interiors, offices, retail environments and reception areas. For commercial projects, assess expected foot traffic, abrasion resistance, cleaning needs and the product&apos;s intended-use specifications.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          Before finalising marble floor tiles, confirm the tile&apos;s slip performance, surface finish, durability requirements and suitability for the intended application.
-        </p>
-
-        {/* Section 6: Marble Look Tiles in Mumbai – Inspired by Natural Marble */}
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Marble Look Tiles in Mumbai – Inspired by Natural Marble
-        </h2>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          If you love the appearance of natural marble, marble-look tiles offer another way to achieve an elegant, marble-inspired interior.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          These tiles are designed to reproduce visual characteristics associated with marble, such as veining, tonal variation and stone-texture inspired patterns. Depending on the product, they may offer a different balance of maintenance requirements, consistency and design flexibility compared with natural stone.
-        </p>
-
-        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
-          Why Consider Marble-Look Tiles?
-        </h3>
-
-        <ul className="space-y-2.5 my-4 pl-5 list-disc text-sm md:text-base text-[#333333]/90 leading-relaxed">
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Design versatility:</strong> Explore different marble-inspired colours, patterns and finishes.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Coordinated interiors:</strong> Create a consistent visual theme across suitable wall and floor applications.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Contemporary aesthetics:</strong> Complement modern furniture, minimalist architecture and refined decorative elements.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Flexible design planning:</strong> Compare available formats, patterns and finishes to suit the scale of your project.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Product-specific maintenance:</strong> Review the manufacturer&apos;s care guidance to understand cleaning and upkeep requirements.
-          </li>
-        </ul>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Marble-look tiles are not all identical in composition or performance. Check the specifications of each product before deciding where to install it.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          For homeowners and professionals searching for marble-look tiles in Mumbai, Timex Ceramic offers a destination to explore distinctive tile designs for a range of interior concepts.
-        </p>
-
-        {/* Section 7: Designer Marble Tiles in Mumbai for Premium Projects */}
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Designer Marble Tiles in Mumbai for Premium Projects
-        </h2>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Great interiors are created through thoughtful material selection. Designer marble tiles can help establish the visual identity of a space, whether the goal is subtle sophistication, a contemporary statement or a luxurious atmosphere.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          For architects and interior designers, marble-inspired finishes can complement a wide range of materials, including wood, metal, glass, textured surfaces and neutral wall colours.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          For developers and contractors, tile selection involves more than appearance. Project planning should also include dimensions, installation requirements, product availability, quantities, maintenance and technical documentation.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          At Timex Ceramic, explore designer marble tiles in Mumbai for residential interiors, premium apartments, villas, hospitality spaces, retail environments and selected commercial projects.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          Choose designs that support the overall architectural concept while meeting the practical requirements of the intended space.
-        </p>
-
-        {/* Section 8: Premium Marble Tiles in Mumbai – Choose the Right Design for Your Space */}
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Premium Marble Tiles in Mumbai – Choose the Right Design for Your Space
-        </h2>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Finding the right marble tile involves balancing aesthetics, functionality and project needs. A pattern that works beautifully in a spacious living room may have a very different effect in a compact bathroom or a small kitchen.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Consider these before making your selection…
-        </p>
-
-        <div className="space-y-4 mb-6">
-          <div>
-            <p className="font-semibold text-[#101B38] text-sm md:text-base mb-1">
-              1. Colour and veining
-            </p>
-            <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed">
-              Choose subtle patterns for understated interiors or pronounced veining for a more dramatic design statement.
-            </p>
-          </div>
-
-          <div>
-            <p className="font-semibold text-[#101B38] text-sm md:text-base mb-1">
-              2. Tile size and layout
-            </p>
-            <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed">
-              Consider the room dimensions, grout lines and pattern alignment. Review the available formats and plan the layout before ordering.
-            </p>
-          </div>
-
-          <div>
-            <p className="font-semibold text-[#101B38] text-sm md:text-base mb-1">
-              3. Surface finish
-            </p>
-            <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed">
-              Compare available finishes based on the desired appearance, lighting conditions, cleaning needs and intended application.
-            </p>
-          </div>
-
-          <div>
-            <p className="font-semibold text-[#101B38] text-sm md:text-base mb-1">
-              4. Application suitability
-            </p>
-            <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed">
-              Wall tiles and floor tiles are not automatically interchangeable. Verify that the selected product is approved for the intended use.
-            </p>
-          </div>
-
-          <div>
-            <p className="font-semibold text-[#101B38] text-sm md:text-base mb-1">
-              5. Maintenance requirements
-            </p>
-            <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed">
-              Understand the cleaning recommendations and care instructions for the specific tile, particularly in kitchens, bathrooms and high-use commercial areas.
-            </p>
-          </div>
-
-          <div>
-            <p className="font-semibold text-[#101B38] text-sm md:text-base mb-1">
-              6. Project requirements
-            </p>
-            <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed">
-              For large residential or commercial projects, confirm quantities, availability, batch consistency, delivery schedules and installation requirements before finalising the specification.
-            </p>
-          </div>
-        </div>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          By considering these factors, you can choose premium marble tiles that complement your design vision and practical requirements.
-        </p>
-
-        {/* Section 9: Why Explore Marble Tiles at Timex Ceramic? */}
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Why Explore Marble Tiles at Timex Ceramic?
-        </h2>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Choosing tiles is an important part of shaping a space. Timex Ceramic provides a curated destination for discovering distinctive tile designs in Mumbai, helping customers explore finishes for a variety of residential and commercial applications.
-        </p>
-
-        <ul className="space-y-2.5 my-4 pl-5 list-disc text-sm md:text-base text-[#333333]/90 leading-relaxed">
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Curated tile collections:</strong> Discover designs that complement different architectural styles and interior concepts.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Design-led selection:</strong> Compare marble-inspired patterns and finishes for walls, floors and suitable decorative applications.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Residential and commercial applications:</strong> Explore ideas for homes, offices, hospitality environments, retail spaces and development projects.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Project-focused guidance:</strong> Discuss your design requirements and confirm relevant product specifications with the team.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Mumbai showroom access:</strong> Connect with Timex Ceramic to enquire about available designs and explore suitable options for your project.
-          </li>
-        </ul>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          Whether you are an architect developing a material palette, an interior designer creating a luxury concept, a developer planning a residential project or a homeowner upgrading your interiors, you ought to explore these marble tile designs that bring your ideas together.
-        </p>
-
-        {/* Section 10: Discover Marble Tile Designs at Timex Ceramic */}
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Discover Marble Tile Designs at Timex Ceramic
-        </h2>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          From elegant marble wall tiles to sophisticated kitchen finishes and carefully selected marble-look flooring, the right tile can help create a space that feels considered, cohesive and timeless.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Explore the Timex Ceramic Marble Tile Collection to view available designs and find inspiration for your next project.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          For enquiries about marble wall tiles in Mumbai, marble floor tiles, kitchen and bathroom applications, or designer marble tiles, contact Timex Ceramic to discuss current product availability and project requirements.
+          Discover marble beyond the conventional with Timex Ceramic. Explore our exclusive collection at our Experience Centre in Mumbai or connect with our extensive dealer network across India to find the perfect surfaces for your next design project.
         </p>
 
         <p className="text-base sm:text-lg font-serif font-bold text-[#101B38] mb-10 md:mb-14">
-          Timex Ceramic – Distinctive Tile Designs for Thoughtfully Designed Spaces.
+          Timex Ceramic – Crafting Luxury, Defining Elegance.
         </p>
 
         {/* FAQ Section */}
         <div className="pt-8 border-t border-[#DED9D0]">
           <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl font-bold text-[#101B38] tracking-tight mb-8">
-            Frequently Asked Questions About Marble Tiles
+            Frequently Asked Questions
           </h2>
 
           <div className="space-y-4">

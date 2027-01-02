@@ -40,12 +40,15 @@ export function HomeHeroSection() {
     return () => clearInterval(timer);
   }, []);
 
-  // Preload all 3 images on mount to eliminate flicker or blank white frames
+  // Defer preloading of slides 2 & 3 so initial paint, CSS, and slide 1 load immediately
   useEffect(() => {
-    HERO_BACKGROUNDS.forEach((bg) => {
-      const img = new Image();
-      img.src = bg.url;
-    });
+    const t = setTimeout(() => {
+      HERO_BACKGROUNDS.slice(1).forEach((bg) => {
+        const img = new Image();
+        img.src = bg.url;
+      });
+    }, 2000);
+    return () => clearTimeout(t);
   }, []);
 
   return (
