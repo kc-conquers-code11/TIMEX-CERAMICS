@@ -11,108 +11,86 @@ interface BrickCollectionContentProps {
 export const BRICK_DEFAULT_FAQS: FaqItem[] = [
   {
     id: "faq-brick-1",
-    question: "1. Where can I find brick wall tiles in Mumbai?",
-    answer: "You can explore brick wall tiles in Mumbai through Timex Ceramic's online brick tile collection. Review the available designs and contact the team to confirm product specifications, availability and suitability for your project.",
+    question: "01. What are brick wall tiles?",
+    answer: "Brick wall tiles are decorative surface coverings that capture the timeless character of exposed brickwork. Available in a variety of colours, textures, formats and finishes, they bring architectural depth, warmth and individuality to contemporary and traditional spaces.",
   },
   {
     id: "faq-brick-2",
-    question: "2. What are brick tiles?",
-    answer: "Brick tiles are tiles designed to reproduce the appearance of traditional brickwork. They may be crafted from ceramic, porcelain or other materials. Used to create brick-inspired finishes on suitable walls and, where approved, floors.",
+    question: "02. What is the difference between brick tiles and traditional bricks?",
+    answer: "Traditional bricks are primarily masonry units, while brick tiles are designed as surface coverings. Brick tiles recreate the aesthetic appeal of brickwork without requiring the construction of a conventional brick wall, offering greater flexibility in interior and architectural design.",
   },
   {
     id: "faq-brick-3",
-    question: "3. What are the benefits of brick wall tiles?",
-    answer: "Brick wall tiles can introduce texture, visual warmth and architectural character without requiring a conventional exposed-brick wall. Their maintenance, durability and weather performance depend on the selected material, finish and installation quality.",
+    question: "03. What types of designer brick tiles are available?",
+    answer: "Designer brick tiles come in a variety of styles, including rustic brick-effect tiles, contemporary brick tiles, textured finishes, glazed surfaces and elongated brick formats. Each offers a distinctive visual expression suited to different architectural styles and material palettes.",
   },
   {
     id: "faq-brick-4",
-    question: "4. Are brick tiles suitable for exterior walls in Mumbai?",
-    answer: "Yes, certain brick-look tiles are suitable for exterior walls in Mumbai. Choose products rated for outdoor exposure and consider rainfall, moisture, temperature changes, substrate conditions and the recommended installation system.",
+    question: "04. Where can brick wall tiles be used?",
+    answer: "Brick wall tiles are ideal for living room feature walls, entrance foyers, kitchen backsplashes, dining spaces, cafés, restaurants, boutique hotels and retail interiors. Selected exterior-grade brick tiles can also be used for façades, balconies and architectural elevations.",
   },
   {
     id: "faq-brick-5",
-    question: "5. Which brick tiles are best for exterior building elevations?",
-    answer: "The best option is a tile specifically approved for exterior elevation use, with appropriate durability, water absorption characteristics and fixing compatibility. The selection should also account for the building's design, exposure conditions and maintenance requirements.",
+    question: "05. Are brick tiles suitable for modern and luxury interiors?",
+    answer: "Absolutely. Brick tiles extend beyond traditional rustic aesthetics. Refined textures, contemporary colours, distinctive proportions and creative laying patterns make them an expressive choice for modern, minimalist, industrial and luxury interiors.",
   },
   {
     id: "faq-brick-6",
-    question: "6. Are brick cladding tiles suitable for residential buildings?",
-    answer: "Brick cladding tiles can be suitable for residential buildings when the chosen product and installation system are appropriate for the application. They can be used on selected façades, entrance walls, columns and other architectural features.",
+    question: "06. Can brick tiles be used for exterior walls and building elevations?",
+    answer: "Yes, brick cladding tiles specifically rated for exterior applications can be used on façades, entrance walls, balconies and architectural elevations. Product specifications, weather exposure, water absorption and appropriate installation systems should be considered before selection.",
   },
   {
     id: "faq-brick-7",
-    question: "7. What is the difference between brick tiles and traditional bricks?",
-    answer: "Traditional bricks are masonry units used in construction, while brick tiles are generally thinner decorative or finishing products designed to create a brick-like appearance. Their structural role, weight and installation method differ, so they should not be treated as interchangeable.",
+    question: "07. Are brick tiles suitable for kitchens and bathrooms?",
+    answer: "Suitable brick tiles can be used for kitchen backsplashes, breakfast counters, bathroom feature walls and vanity areas. The surface finish, moisture resistance and maintenance requirements should be considered when selecting tiles for these applications.",
   },
   {
     id: "faq-brick-8",
-    question: "8. Are brick tiles available in modern designs?",
-    answer: "Yes, brick-look tiles are available in styles ranging from rustic and vintage to minimalist and contemporary. Depending on the collection, design options may include muted neutrals, textured surfaces, dark colours and clean rectangular formats.",
+    question: "08. What are the different laying patterns for brick tiles?",
+    answer: "Brick tiles offer multiple design possibilities through traditional staggered, horizontal stacked, vertical stacked and herringbone layouts, depending on their proportions. Each arrangement creates a different visual rhythm and can significantly influence the architectural character of a space.",
   },
   {
     id: "faq-brick-9",
-    question: "9. Are black brick tiles suitable for modern interiors?",
-    answer: "Black brick tiles can create a striking feature wall in modern living rooms, cafés, retail spaces and industrial-inspired interiors. Pair them with lighter walls, warm wood or contrasting metal details to balance the visual effect.",
+    question: "09. How does grout colour influence the appearance of brick tiles?",
+    answer: "Grout plays an important role in the overall design. Matching grout creates a subtle, unified appearance, while contrasting grout highlights individual tile proportions and laying patterns. The right combination can transform a simple brick surface into a distinctive design feature.",
   },
   {
     id: "faq-brick-10",
-    question: "10. Can brick tiles be used in restaurants and cafés?",
-    answer: "Yes, suitable brick-look tiles can be used for restaurant feature walls, café interiors, reception areas and selected exterior surfaces. Choose materials and finishes that meet the project's cleaning, durability, fire-safety and application requirements.",
+    question: "10. How can brick tiles be combined with other materials?",
+    answer: "Brick tiles pair beautifully with natural wood, marble, stone, concrete-inspired surfaces and metallic accents. Combining different materials and textures creates visual contrast, depth and a more layered architectural experience.",
   },
   {
     id: "faq-brick-11",
-    question: "11. Are brick tiles suitable for kitchen backsplashes?",
-    answer: "Brick-look wall tiles can be suitable for kitchen backsplashes when the specific product is approved for the application. Consider resistance to stains, grease, moisture and cleaning products, along with appropriate grout and installation details.",
+    question: "11. Are brick wall tiles easy to maintain?",
+    answer: "Maintenance depends on the tile material, surface finish and application. Glazed and smoother surfaces are generally easier to clean, while heavily textured finishes may require additional attention. Regular cleaning with suitable, non-abrasive products helps preserve the appearance of the tiles.",
   },
   {
     id: "faq-brick-12",
-    question: "12. Can brick tiles be installed in bathrooms?",
-    answer: "Certain brick-look tiles are suitable for bathroom walls and selected wet-area applications. Check the manufacturer's recommendations for moisture exposure, cleaning, waterproofing and installation before selecting a product.",
+    question: "12. How much do premium imported brick tiles cost in India?",
+    answer: "The price of imported brick tiles varies according to their country of origin, material, dimensions, surface finish and manufacturing technique. Contact Timex Ceramic or your nearest authorised dealer for collection-specific pricing and product availability.",
   },
   {
     id: "faq-brick-13",
-    question: "13. Can brick tiles be used for flooring?",
-    answer: "Some brick-look tiles are designed for floor use, but not every brick tile is suitable for flooring. Confirm the product's floor-use rating, load requirements, wear resistance and slip performance before installation.",
+    question: "13. What makes Timex Ceramic's imported brick tile collection distinctive?",
+    answer: "Timex Ceramic focuses on carefully curated international tile collections that bring distinctive formats, expressive textures and global design sensibilities to Indian interiors. With an emphasis on design innovation and architectural versatility, our collections offer creative surface solutions for residential, commercial and hospitality projects.",
   },
   {
     id: "faq-brick-14",
-    question: "14. Are porcelain brick tiles suitable for outdoor projects?",
-    answer: "Porcelain brick-look tiles can be suitable for some outdoor projects when their technical specifications and installation system meet the exposure conditions. For outdoor floors, also evaluate slip resistance, drainage and the intended traffic level.",
+    question: "14. Where can I buy premium imported brick wall tiles in India?",
+    answer: "Timex Ceramic offers premium imported brick wall tiles through its extensive dealer and distributor network across India. Explore our collections at the Timex Ceramic Experience Centre in Mumbai or connect with our team to locate your nearest authorised dealer.",
   },
   {
     id: "faq-brick-15",
-    question: "15. What finishes are available in brick tiles?",
-    answer: "Brick-look tiles may be available in matte, textured, rustic or glazed finishes, depending on the collection. Check the individual product details to confirm the actual finish and its recommended uses.",
-  },
-  {
-    id: "faq-brick-16",
-    question: "16. Are small-format brick tiles suitable for feature walls?",
-    answer: "Yes, small-format brick tiles can create detailed patterns and emphasise the traditional appearance of brickwork. They can work well on accent walls, counters and selected architectural details.",
-  },
-  {
-    id: "faq-brick-17",
-    question: "17. How do I choose brick tile designs in Mumbai?",
-    answer: "Start by identifying the application, design style, preferred colour, tile dimensions and budget. For Mumbai projects, also consider local weather exposure for exterior installations and the technical suitability of the selected product.",
-  },
-  {
-    id: "faq-brick-18",
-    question: "18. Are imported brick tiles available in Mumbai?",
-    answer: "Imported brick tiles may be available depending on the current collection and stock. Contact Timex Ceramic to confirm the availability, origin and specifications of the particular design you are considering.",
-  },
-  {
-    id: "faq-brick-19",
-    question: "19. What should architects consider when specifying brick cladding tiles?",
-    answer: "Architects should evaluate dimensions, weight, material properties, exterior suitability, fixing methods, substrate compatibility, movement joints, water management and maintenance requirements. For façades, the installation system must meet the applicable project and safety requirements.",
-  },
-  {
-    id: "faq-brick-20",
-    question: "20. How can I enquire about brick tiles at Timex Ceramic?",
-    answer: "Visit the Timex Ceramic brick tile category page to explore the available collection. Contact the team with your preferred design, application, approximate quantity and project location to discuss suitable products and current availability.",
+    question: "15. How can architects, interior designers and developers source brick tiles from Timex Ceramic?",
+    answer: "Architects, interior designers and developers can explore our curated brick tile collections through our website, Mumbai Experience Centre and pan-India dealer network. Connect with our team for product specifications, design selection, availability and project-related enquiries.",
   },
 ];
 
 export function BrickCollectionContent({ faqs }: BrickCollectionContentProps) {
-  const displayFaqs = faqs && faqs.length > 0 ? faqs : BRICK_DEFAULT_FAQS;
+  const displayFaqs =
+    faqs && faqs.length === 15 && faqs[0]?.question?.startsWith("01.")
+      ? faqs
+      : BRICK_DEFAULT_FAQS;
   const [openFaqIndices, setOpenFaqIndices] = useState<Set<number>>(new Set([0]));
 
   const toggleFaq = (idx: number) => {
@@ -132,243 +110,186 @@ export function BrickCollectionContent({ faqs }: BrickCollectionContentProps) {
       <div className="max-w-5xl mx-auto px-6 md:px-10 text-[#333333]">
         {/* H1 Heading */}
         <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-[#101B38] leading-tight tracking-tight mb-6">
-          Brick Wall Tiles in Mumbai – Premium Designer Brick Tiles for Modern Spaces
+          Brick Wall Tiles – Timeless Character, Contemporary Expression
         </h1>
 
         {/* Introductory Paragraphs */}
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Give your walls a distinctive character with the thoughtfully curated brick tile collection at Timex Ceramic. Whether you are designing a contemporary residence, renovating a commercial interior or creating an impressive building façade, our brick wall tiles bring together the timeless appeal of exposed brickwork and the versatility of modern tile design.
+          Rediscover the architectural charm of brick through a refined collection of imported designer brick wall tiles at Timex Ceramic. From earthy textures and rustic expressions to contemporary finishes, our collection brings depth, warmth and individuality to thoughtfully designed spaces.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          From warm, rustic textures to refined contemporary finishes, brick tiles offer an elegant way to introduce depth, warmth and visual interest into any space. If you are looking for brick wall tiles in Mumbai, explore designs that complement different architectural styles, interior concepts and project requirements.
+          More than a surface finish, brick tiles introduce rhythm, dimension and material character, transforming everyday walls into distinctive architectural features.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          At Timex Ceramic, we help homeowners, architects, interior designers, builders and developers discover brick tile designs for feature walls, kitchen backsplashes, balconies, exterior elevations and selected commercial applications.
+          Explore our premium brick wall tiles in Mumbai and discover design possibilities for residential, commercial and hospitality spaces across India.
         </p>
 
-        {/* Section: Explore Brick Tile Designs in Mumbai for Every Architectural Style */}
+        {/* Section: Designer Brick Tiles for Every Architectural Style */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Explore Brick Tile Designs in Mumbai for Every Architectural Style
+          Designer Brick Tiles for Every Architectural Style
         </h2>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          The right wall finish can transform an ordinary surface into a defining design feature. Our brick tile collection offers inspiration for spaces that call for an industrial aesthetic, rustic warmth or contemporary sophistication.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Whether you prefer the familiar charm of exposed brick or a more understated brick-effect finish, explore brick tile designs that complement your vision.
+          The beauty of brick tiles lies in their versatility. Their distinctive proportions, surface textures and tonal variations allow designers to create spaces that range from understated minimalism to bold architectural expressions.
         </p>
 
         <ul className="space-y-2.5 my-4 pl-5 list-disc text-sm md:text-base text-[#333333]/90 leading-relaxed">
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Rustic brick tiles:</strong> Bring warmth, earthy tones and a timeless character to feature walls and hospitality interiors.
+            <strong className="font-semibold text-[#101B38]">Rustic Brick Tiles:</strong> Earthy tones and natural textures that evoke the timeless appeal of traditional brickwork.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Contemporary brick tiles:</strong> Create a clean, modern look for apartments, offices, retail spaces and contemporary homes.
+            <strong className="font-semibold text-[#101B38]">Contemporary Brick Tiles:</strong> Refined finishes and understated colours for modern architectural spaces.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Textured brick wall tiles:</strong> Add dimension and visual depth to otherwise plain walls.
+            <strong className="font-semibold text-[#101B38]">Textured Brick Tiles:</strong> Expressive surfaces that introduce visual depth, dimension and tactile character.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Decorative brick tiles:</strong> Create distinctive backdrops for living rooms, restaurants, cafes and boutique commercial spaces.
+            <strong className="font-semibold text-[#101B38]">Decorative Brick Tiles:</strong> Distinctive designs that bring personality and individuality to feature walls.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Designer brick tiles:</strong> Complement carefully planned interiors with finishes that balance colour, texture and architectural detail.
+            <strong className="font-semibold text-[#101B38]">Brick-Effect Cladding Tiles:</strong> Architectural surfaces that capture the character of exposed brickwork.
           </li>
         </ul>
 
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mt-4 mb-8 md:mb-10">
-          Discover brick tile designs right here in Mumbai that help turn creative concepts into visually cohesive spaces.
-        </p>
-
-        {/* Section: Premium Brick Tiles in Mumbai for Residential and Commercial Projects */}
+        {/* Section: One Format. Multiple Design Possibilities. */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Premium Brick Tiles in Mumbai for Residential and Commercial Projects
+          One Format. Multiple Design Possibilities.
         </h2>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Brick tiles are a versatile choice for projects where material, colour and texture contribute to the overall design experience. They can introduce a relaxed, natural character into residential interiors while adding an inviting, distinctive finish to commercial environments.
+          The visual identity of brick tiles extends beyond their colour and texture. The way they are laid can completely transform the character of a space.
         </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          At Timex Ceramic, our brick tile collection is suited to design exploration across a variety of applications, subject to the specifications of each product.
-        </p>
-
-        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
-          Brick Wall Tiles for Living Rooms and Feature Walls
-        </h3>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Create a striking focal point with brick wall tiles behind a television unit, sofa or decorative display. Warm brick tones pair beautifully with wood, neutral furnishings, metal accents and layered lighting.
+          Experiment with traditional staggered layouts, horizontal stacking, vertical arrangements and herringbone patterns to create different architectural expressions.
         </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          For modern apartments, a brick feature wall can add character without overwhelming the rest of the interior.
-        </p>
-
-        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
-          Brick Tiles for Kitchens and Cafes
-        </h3>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Introduce an urban, contemporary aesthetic with brick tiles for kitchen backsplashes, breakfast counters and selected decorative walls. Terracotta-inspired shades bring warmth, while grey, white and muted tones suit minimalist and industrial-inspired interiors.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          For kitchens and food-service environments, choose a finish that meets the cleaning, moisture and maintenance requirements of the application.
-        </p>
-
-        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
-          Brick Tiles for Exterior Walls and Building Elevations
-        </h3>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          The exterior of a building establishes its visual identity. Brick-effect wall tiles can create a distinctive finish for entrance walls, selected facade sections, balconies, boundary walls and architectural features.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          When selecting brick tiles for exterior walls in Mumbai, consider exposure to monsoon rain, sunlight, humidity and pollution. Confirm that the chosen product is suitable for outdoor use and that the substrate, fixing system, and installation method meet the project requirements.
-        </p>
-
-        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
-          Brick Cladding Tiles for Architectural Projects
-        </h3>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Brick cladding tiles offer a way to introduce the appearance of brickwork to selected surfaces without constructing an entire wall from conventional bricks. Depending on the product, they can be considered for feature walls, columns, entrance areas and exterior elevations.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          Architects and designers can use brick cladding tiles to create material contrast, highlight architectural forms and establish a consistent visual language across a project.
-        </p>
-
-        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
-          Brick Tiles for Hotels, Restaurants and Retail Spaces
-        </h3>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Sophisticated textures can make commercial spaces feel more distinctive and memorable. Brick tile finishes can complement cafe interiors, restaurant walls, boutique stores, hotel lounges, reception areas and selected hospitality spaces.
+          Complementary grout creates a seamless appearance, while contrasting grout highlights the geometry and individuality of each tile.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          For project applications, consider durability, cleaning requirements, expected usage, installation details and the overall design scheme before finalising the material.
+          Pair brick surfaces with natural wood, marble, concrete, metal or stone-inspired finishes to create layered, material-rich interiors.
         </p>
 
-        {/* Section: Imported Brick Tiles in Mumbai – Design That Makes a Statement */}
+        {/* Section: Brick Wall Tiles for Residential and Commercial Spaces */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Imported Brick Tiles in Mumbai – Design That Makes a Statement
+          Brick Wall Tiles for Residential and Commercial Spaces
         </h2>
 
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          For projects that demand a distinctive finish, imported brick tiles can offer additional design possibilities through variations in colour, texture, format and surface appearance.
+        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
+          Living Rooms &amp; Feature Walls
+        </h3>
+
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
+          Introduce warmth and architectural character through statement walls, entrance foyers, television backdrops and accent surfaces. Brick textures create a striking contrast against contemporary furniture and refined interior materials.
         </p>
 
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Timex Ceramic presents a curated tile collection for customers exploring premium and designer finishes for residential and commercial interiors. Our brick tile range can be considered for projects where the visual character of the material is as important as the surrounding furniture, lighting and architectural detailing.
+        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
+          Kitchens &amp; Dining Spaces
+        </h3>
+
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
+          Create distinctive kitchen backsplashes, breakfast counters and dining area feature walls. From warm, earthy palettes to contemporary neutrals, brick tiles complement a variety of interior styles.
         </p>
 
+        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
+          Cafés, Restaurants &amp; Hospitality Spaces
+        </h3>
+
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
+          Bring a memorable visual identity to restaurants, cafés, boutique hotels, bars and retail environments. The interplay of texture, colour and lighting creates inviting spaces with a distinctive personality.
+        </p>
+
+        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#101B38] leading-snug mt-6 mb-2">
+          Exterior Walls &amp; Architectural Elevations
+        </h3>
+
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          When comparing imported brick tiles in Mumbai, evaluate the individual product's country of origin, finish, dimensions, technical specifications, availability and suitability for the intended application.
+          Selected brick cladding tiles offer an expressive surface solution for façades, entrance walls, balconies and architectural elevations.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
-          The result is a more considered material selection that aligns with your design intent and project requirements.
+          For exterior applications, particularly in Mumbai&apos;s coastal climate, product suitability, weather exposure and installation specifications should be considered before selection.
         </p>
 
-        {/* Section: Exterior Brick Wall Tiles in Mumbai: What Should You Consider? */}
+        {/* Section: Imported Brick Tiles – Beyond the Ordinary */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Exterior Brick Wall Tiles in Mumbai: What Should You Consider?
+          Imported Brick Tiles – Beyond the Ordinary
         </h2>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Mumbai's coastal climate makes material selection particularly important for exterior applications. The appearance of a tile is only one part of the decision; its technical suitability and installation are equally important.
+          At Timex Ceramic, international sourcing goes beyond simply importing tiles. It is about discovering distinctive materials, innovative finishes and design possibilities that bring a fresh perspective to Indian architecture and interiors.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Before choosing exterior brick wall tiles in Mumbai, consider the following:
+          With over 25 years of expertise and a carefully curated portfolio of international tile collections sourced from Spain, Italy and China, Timex Ceramic brings global design sensibilities to the Indian market.
         </p>
+
+        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-8 md:mb-10">
+          Our brick tile collection reflects an appreciation for material authenticity, architectural detailing and timeless design.
+        </p>
+
+        {/* Section: Why Choose Timex Ceramic? */}
+        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
+          Why Choose Timex Ceramic?
+        </h2>
 
         <ul className="space-y-2.5 my-4 pl-5 list-disc text-sm md:text-base text-[#333333]/90 leading-relaxed">
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Weather suitability:</strong> Confirm that the tile is rated for exterior installation and the exposure conditions of the site.
+            Over 25 years of expertise in imported designer tiles.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Moisture management:</strong> Assess water absorption, substrate preparation, drainage and waterproofing requirements.
+            Carefully curated international collections.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Surface finish:</strong> Choose a texture and colour that complement the building's architecture and surrounding materials.
+            A portfolio of over 600 designs across 20+ product categories.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Fixing system:</strong> Ensure the adhesive, grout and installation method are appropriate for the tile, substrate and height of installation.
+            Distinctive formats, textures and surface finishes.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Maintenance:</strong> Consider how dust, rain and urban pollution may affect the finished surface.
+            Design inspiration for residential, commercial and hospitality projects.
           </li>
           <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Sample approval:</strong> Review a physical sample under the project's actual lighting conditions before finalising the specification.
+            A dedicated Experience Centre in Mumbai.
+          </li>
+          <li className="pl-1">
+            An extensive pan-India dealer and distributor network.
           </li>
         </ul>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mt-4 mb-8 md:mb-10">
-          The right combination of product selection and professional installation helps create an exterior finish that is visually appealing and appropriate for the local environment.
+          Whether you are an architect, interior designer, developer or homeowner, discover surfaces that complement your design vision and bring individuality to every project.
         </p>
 
-        {/* Section: Why Choose Timex Ceramic for Brick Tiles in Mumbai? */}
+        {/* Section: Discover Our Brick Tile Collection */}
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Why Choose Timex Ceramic for Brick Tiles in Mumbai?
+          Discover Our Brick Tile Collection
         </h2>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Selecting tiles is an important part of bringing an architectural concept to life. Timex Ceramic offers a curated destination for exploring distinctive wall and floor tile collections in Mumbai.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Our approach is centred on helping customers find designs that complement their spaces and project objectives.
-        </p>
-
-        <ul className="space-y-2.5 my-4 pl-5 list-disc text-sm md:text-base text-[#333333]/90 leading-relaxed">
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Curated design collections:</strong> Explore brick tile styles for different architectural and interior design concepts.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Residential and commercial inspiration:</strong> Consider design options for homes, offices, hospitality interiors, retail environments and selected exterior applications.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Material selection support:</strong> Compare available designs, finishes and specifications to identify suitable options for your project.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Design-led approach:</strong> Coordinate brick-effect surfaces with wood, stone, concrete-inspired finishes and other complementary materials.
-          </li>
-          <li className="pl-1">
-            <strong className="font-semibold text-[#101B38]">Mumbai showroom access:</strong> Connect with our team to discuss available collections and explore suitable options for your requirements.
-          </li>
-        </ul>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mt-4 mb-8 md:mb-10">
-          Whether you are an architect specifying materials, an interior designer developing a concept, a contractor coordinating finishes or a homeowner planning a renovation, Timex Ceramic can help you explore brick tile options aligned with your design brief.
-        </p>
-
-        {/* Section: Find the Right Brick Tiles for Your Next Project */}
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#101B38] leading-snug tracking-tight mt-10 md:mt-14 mb-4 border-b border-[#DED9D0] pb-3">
-          Find the Right Brick Tiles for Your Next Project
-        </h2>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          From a warm, rustic feature wall to a contemporary commercial interior or a carefully designed exterior elevation, brick tiles offer creative possibilities across a wide range of spaces.
-        </p>
-
-        <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-4">
-          Explore the Timex Ceramic Brick Tile Collection to discover available designs and identify options suited to your project.
+          Explore premium imported brick tiles at the Timex Ceramic Experience Centre in Mumbai or connect with our dealer network across India.
         </p>
 
         <p className="text-sm md:text-base text-[#333333]/90 font-normal leading-relaxed mb-6">
-          For enquiries about brick wall tiles in Mumbai, premium brick tiles, imported designs or exterior brick cladding, contact Timex Ceramic to discuss product availability, specifications and project requirements.
+          Discover distinctive textures, explore creative laying possibilities and find the right surface for your next architectural project.
         </p>
 
-        <p className="text-sm md:text-base font-semibold text-[#101B38] italic pt-2 mb-8 md:mb-12">
-          Timex Ceramic Tiles – Distinctive Styles for Thoughtful Spaces.
+        <p className="text-sm md:text-base font-semibold text-[#101B38] pt-2 mb-4">
+          Not just imported. Handpicked.
+        </p>
+
+        <p className="text-sm md:text-base font-semibold text-[#101B38] mb-10 md:mb-14">
+          <a href="/collections">Explore Collection</a>
+          {" | "}
+          <a href="/collections">Visit Our Experience Centre</a>
+          {" | "}
+          Find a Dealer
+          {" | "}
+          <a href="/contact">Enquire Now</a>
         </p>
 
         {/* Horizontal Divider */}
@@ -397,9 +318,8 @@ export function BrickCollectionContent({ faqs }: BrickCollectionContentProps) {
                     {faq.question}
                   </h3>
                   <ChevronDown
-                    className={`w-4 h-4 text-[#101B38] transition-transform duration-300 flex-shrink-0 ${
-                      isOpen ? "rotate-180" : ""
-                    }`}
+                    className={`w-4 h-4 text-[#101B38] transition-transform duration-300 flex-shrink-0 ${isOpen ? "rotate-180" : ""
+                      }`}
                   />
                 </button>
 
